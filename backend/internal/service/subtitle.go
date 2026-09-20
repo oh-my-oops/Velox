@@ -72,9 +72,15 @@ func (s *SubtitleService) resolveFilePath(ctx context.Context, mf *model.MediaFi
 	return s.cloudResolver(ctx, mf.MediaID, mf)
 }
 
-// ListByMediaFile returns all subtitles for a media file
-func (s *SubtitleService) ListByMediaFile(ctx context.Context, mediaFileID int64) ([]model.Subtitle, error) {
-	subtitles, err := s.subtitleRepo.ListByMediaFileID(ctx, mediaFileID)
+// ListByMediaFile returns the subtitles for a media file that the requesting
+// user is allowed to see: public subtitles plus their own uploads. Admins see
+// every upload.
+//
+// The userID/isAdmin parameters are deliberately required rather than optional:
+// this is one of the three places private uploads could leak, and making the
+// signature explicit forces every call site to state who is asking.
+func (s *SubtitleService) ListByMediaFile(ctx context.Context, mediaFileID, userID int64) ([]model.Subtitle, error) {
+	subtitles, err := s.subtitleRepo.ListByMediaFileID(ctx, mediaFileID, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -112,13 +118,95 @@ func (s *SubtitleService) Update(ctx context.Context, subtitle *model.Subtitle) 
 	return s.subtitleRepo.Update(ctx, subtitle)
 }
 
-// Delete deletes a subtitle
-func (s *SubtitleService) Delete(ctx context.Context, id int64) error {
+// Delete removes a subtitle the caller is allowed to remove, along with its file
+// if that file is one this service wrote.
+//
+// Permissions: admins may delete anything; a regular user may delete only their
+// own upload. Public subtitles (embedded, scanner-discovered, provider-downloaded)
+// stay admin-only, which is the behaviour that existed before uploads.
+func (s *SubtitleService) Delete(ctx context.Context, id, userID int64, isAdmin bool) error {
+	sub, err := s.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+
+	switch {
+	case sub.CanBeDeletedBy(userID, isAdmin):
+		// Allowed: admins anything, everyone else their own upload.
+	case sub.IsSystemOwned() || sub.IsShared:
+		// Visible but not theirs to remove.
+		return ErrForbidden
+	default:
+		// Someone else's private upload: report it as missing rather than
+		// confirming that a subtitle exists at this ID.
+		return ErrNotFound
+	}
+
+	// Row first: if this fails the file is still referenced and nothing is lost.
 	if err := s.subtitleRepo.Delete(ctx, id); err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
 			return ErrNotFound
 		}
 		return fmt.Errorf("deleting subtitle %d: %w", id, err)
+	}
+
+	if err := s.removeUploadedFile(sub); err != nil {
+		// The row is already gone, so the subtitle is functionally deleted.
+		// Log and continue rather than reporting a failure the caller cannot act on.
+		slog.Warn("failed to remove subtitle file after deleting record",
+			"subtitle_id", id, "path", sub.FilePath, "error", err)
+	}
+	return nil
+}
+
+// removeUploadedFile deletes the backing file, but only when it lives inside the
+// upload directory.
+//
+// This is the guard that keeps a subtitle row whose file_path points at a real
+// library file — a sidecar .srt next to the video, for instance — from taking
+// that file with it. Only paths this service created are ever removed.
+func (s *SubtitleService) removeUploadedFile(sub *model.Subtitle) error {
+	if sub.IsEmbedded || sub.FilePath == "" || s.subtitleCache == "" {
+		return nil
+	}
+
+	root, err := filepath.Abs(s.uploadDir())
+	if err != nil {
+		return err
+	}
+	path, err := filepath.Abs(sub.FilePath)
+	if err != nil {
+		return err
+	}
+
+	rel, err := filepath.Rel(root, path)
+	if err != nil {
+		return err
+	}
+	// Outside the upload root, or escaping it via "..": leave the file alone.
+	if rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return nil
+	}
+
+	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return nil
+}
+
+// DeleteUploadsForUser removes the subtitle files belonging to a user. The rows
+// themselves cascade away with the user record; this clears the disk so deleted
+// accounts do not leave their uploads behind.
+func (s *SubtitleService) DeleteUploadsForUser(ctx context.Context, userID int64) error {
+	paths, err := s.subtitleRepo.ListUploadPathsByUser(ctx, userID)
+	if err != nil {
+		return err
+	}
+	for _, p := range paths {
+		if err := s.removeUploadedFile(&model.Subtitle{FilePath: p}); err != nil {
+			slog.Warn("failed to remove uploaded subtitle for deleted user",
+				"user_id", userID, "path", p, "error", err)
+		}
 	}
 	return nil
 }
@@ -153,10 +241,18 @@ func (s *SubtitleService) SetDefault(ctx context.Context, mediaFileID, subtitleI
 }
 
 // ServeContent returns subtitle content as WebVTT-compatible bytes.
-func (s *SubtitleService) ServeContent(ctx context.Context, subtitleID int64) ([]byte, error) {
+//
+// A caller that is not allowed to see the subtitle gets ErrNotFound rather than
+// a permission error: a distinct 403 would confirm that a subtitle exists at
+// that ID, which is itself information about another user's uploads.
+func (s *SubtitleService) ServeContent(ctx context.Context, subtitleID, userID int64) ([]byte, error) {
 	sub, err := s.Get(ctx, subtitleID)
 	if err != nil {
 		return nil, err
+	}
+
+	if !sub.IsVisibleTo(userID) {
+		return nil, ErrNotFound
 	}
 
 	if sub.IsEmbedded {

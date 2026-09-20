@@ -307,7 +307,7 @@ Track scan progress per library.
 ### Migration 006: Subtitles & Audio Tracks
 
 #### `subtitles`
-All known subtitle tracks (embedded + external sidecar files).
+All known subtitle tracks (embedded + external sidecar files + user uploads).
 
 | Column | Type | Constraints | Description |
 |--------|------|-------------|-------------|
@@ -322,6 +322,8 @@ All known subtitle tracks (embedded + external sidecar files).
 | is_forced | INTEGER | DEFAULT 0 | Forced subtitle (foreign language parts) |
 | is_default | INTEGER | DEFAULT 0 | Default track flag |
 | is_sdh | INTEGER | DEFAULT 0 | Subtitles for Deaf/Hard of Hearing |
+| uploaded_by | INTEGER | FK → users(id) CASCADE, NULL | NULL = public; set = private to that user (migration 047) |
+| created_at | TEXT | NOT NULL DEFAULT '' | RFC3339; empty for rows predating migration 047 |
 
 **Constraints:**
 - UNIQUE (media_file_id, stream_index) WHERE is_embedded = 1 — idempotent rescan for embedded subs
@@ -330,6 +332,36 @@ All known subtitle tracks (embedded + external sidecar files).
 **Indexes:**
 - `idx_sub_mediafile` ON (media_file_id)
 - `idx_sub_lang` ON (language)
+- `idx_sub_uploaded_by` ON (uploaded_by)
+
+**Visibility (`uploaded_by`):**
+
+`uploaded_by` encodes ownership and visibility without a separate `is_private` flag:
+
+| Value | Meaning | Who sees it |
+|-------|---------|-------------|
+| `NULL` | Public — embedded, scanner-discovered, or provider-downloaded | Everyone |
+| user id | Private upload | That user + admins |
+
+Every row created before migration 047 is `NULL`, so the migration does not change
+existing behaviour. Reads must be scoped:
+
+```sql
+SELECT ... FROM subtitles
+WHERE media_file_id = ?
+  AND (uploaded_by IS NULL OR ? = 1 OR uploaded_by = ?)
+--                            ^is_admin     ^user_id
+```
+
+Three call paths serve subtitles to a user and all three filter:
+`SubtitleService.ListByMediaFile`, the playback-info handler, and
+`SubtitleService.ServeContent`. Background jobs (auto-translate, auto-download)
+use `ListPublicByMediaFileID` instead — anything they derive becomes public, so a
+private upload must never be an input.
+
+**Uploaded files on disk:** `{DataDir}/subtitles/uploaded/{media_file_id}/{random}.srt`,
+deliberately separate from provider downloads and the embedded-extraction cache so
+deletion can be restricted to paths the server itself wrote.
 
 **Subtitle type detection:**
 - `codec` in ('subrip', 'ass', 'ssa', 'webvtt', 'mov_text') → **text-based** → extract to VTT, render in browser

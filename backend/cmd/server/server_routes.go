@@ -299,12 +299,16 @@ func (app *serverApp) registerSubtitleRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/media-files/{media_file_id}/subtitles/{subtitle_id}/serve", app.handlers.subtitle.Serve)
 	mux.Handle("POST /api/subtitles", middleware.RequireAdmin(http.HandlerFunc(app.handlers.subtitle.Create)))
 	mux.Handle("PATCH /api/subtitles/{id}", middleware.RequireAdmin(http.HandlerFunc(app.handlers.subtitle.Update)))
-	mux.Handle("DELETE /api/subtitles/{id}", middleware.RequireAdmin(http.HandlerFunc(app.handlers.subtitle.Delete)))
+	// Ownership is checked in the service: a user may delete their own upload,
+	// everything else stays admin-only.
+	mux.HandleFunc("DELETE /api/subtitles/{id}", app.handlers.subtitle.Delete)
 	mux.Handle("POST /api/media-files/{media_file_id}/subtitles/{subtitle_id}/default", middleware.RequireAdmin(http.HandlerFunc(app.handlers.subtitle.SetDefault)))
 	mux.HandleFunc("POST /api/subtitles/{id}/translate", app.handlers.subtitle.Translate)
 	mux.HandleFunc("GET /api/media/{id}/subtitles/search", app.handlers.subtitleSearch.Search)
 	mux.HandleFunc("POST /api/media/{id}/subtitles/download", app.handlers.subtitleSearch.Download)
 	mux.HandleFunc("POST /api/media/{id}/subtitles/auto-download", app.handlers.subtitleSearch.AutoDownload)
+	// Not admin-gated: any signed-in user may upload, and the result is private to them.
+	mux.HandleFunc("POST /api/media/{id}/subtitles/upload", app.handlers.subtitle.Upload)
 }
 
 func (app *serverApp) registerNotificationRoutes(mux *http.ServeMux) {

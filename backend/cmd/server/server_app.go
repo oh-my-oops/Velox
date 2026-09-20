@@ -366,6 +366,8 @@ func (app *serverApp) initServices() error {
 	app.services.subtitle = service.NewSubtitleService(app.db, repos.subtitle, repos.mediaFile, repos.media, repos.genre)
 	app.services.subtitle.SetSettingsRepo(repos.appSettings)
 	app.services.subtitle.SetCacheDir(app.cfg.SubtitleCachePath)
+	// Remove a user's uploaded subtitle files before their rows cascade away.
+	app.services.auth.SetUserDataCleanup(app.services.subtitle.DeleteUploadsForUser)
 	app.services.audioTrack = service.NewAudioTrackService(app.db, repos.audioTrack)
 	app.services.setup = service.NewSetupService(app.services.auth, repos.appSettings)
 	app.services.settings = service.NewSettingsService(repos.appSettings, builtinSettingsPresence(app.cfg))

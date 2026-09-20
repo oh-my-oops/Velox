@@ -11,8 +11,30 @@ import com.velox.app.data.model.toDomain
 import com.velox.app.domain.model.*
 import com.velox.app.domain.repository.MediaRepository
 import com.velox.app.domain.repository.SubtitleSearchResult
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import javax.inject.Inject
 import javax.inject.Singleton
+
+private val TEXT_PLAIN = "text/plain".toMediaType()
+
+/**
+ * Pulls the message out of the backend's `{"error": "..."}` body. Falls back to
+ * a generic string when the body is missing or is not the expected shape.
+ */
+private fun subtitleUploadError(errorBody: String?): String {
+    val body = errorBody?.takeIf { it.isNotBlank() } ?: return "Failed to upload subtitle"
+    return try {
+        Json.parseToJsonElement(body).jsonObject["error"]?.jsonPrimitive?.content
+            ?: "Failed to upload subtitle"
+    } catch (e: Exception) {
+        "Failed to upload subtitle"
+    }
+}
 
 @Singleton
 class MediaRepositoryImpl @Inject constructor(
@@ -710,6 +732,7 @@ class MediaRepositoryImpl @Inject constructor(
                                 format = track.format,
                                 isDefault = track.isDefault,
                                 isImage = track.isImage,
+                                isOwnUpload = track.isOwnUpload,
                             )
                         } ?: emptyList(),
                         skipSegments = dto.skipSegments?.map { segment ->
@@ -860,9 +883,13 @@ class MediaRepositoryImpl @Inject constructor(
     }
 
     // Subtitles
-    override suspend fun searchSubtitles(mediaId: Int, lang: String): Result<List<SubtitleSearchResult>> {
+    override suspend fun searchSubtitles(
+        mediaId: Int,
+        lang: String,
+        query: String?,
+    ): Result<List<SubtitleSearchResult>> {
         return try {
-            val response = api.searchSubtitles(mediaId, lang)
+            val response = api.searchSubtitles(mediaId, lang, query?.takeIf { it.isNotBlank() })
             if (response.isSuccessful) {
                 val items = response.body()?.data?.map { dto ->
                     SubtitleSearchResult(
@@ -914,6 +941,54 @@ class MediaRepositoryImpl @Inject constructor(
                 Result.success(Unit)
             } else {
                 Result.failure(Exception("Failed to auto download subtitle"))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun uploadSubtitle(
+        mediaId: Int,
+        fileName: String,
+        bytes: ByteArray,
+        language: String,
+        title: String?,
+        isShared: Boolean,
+    ): Result<Unit> {
+        return try {
+            val filePart = MultipartBody.Part.createFormData(
+                "file",
+                fileName,
+                bytes.toRequestBody("text/plain".toMediaType()),
+            )
+            val response = api.uploadSubtitle(
+                mediaId = mediaId,
+                file = filePart,
+                language = language.toRequestBody(TEXT_PLAIN),
+                title = title?.takeIf { it.isNotBlank() }?.toRequestBody(TEXT_PLAIN),
+                // Only sent when true: the backend treats an absent part as private.
+                isShared = "true".toRequestBody(TEXT_PLAIN).takeIf { isShared },
+            )
+            if (response.isSuccessful) {
+                Result.success(Unit)
+            } else {
+                // The backend explains exactly why an upload was rejected
+                // (wrong format, bad encoding, quota); pass that through so the
+                // user sees something actionable.
+                Result.failure(Exception(subtitleUploadError(response.errorBody()?.string())))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun deleteSubtitle(subtitleId: Int): Result<Unit> {
+        return try {
+            val response = api.deleteSubtitle(subtitleId)
+            if (response.isSuccessful) {
+                Result.success(Unit)
+            } else {
+                Result.failure(Exception("Failed to delete subtitle"))
             }
         } catch (e: Exception) {
             Result.failure(e)

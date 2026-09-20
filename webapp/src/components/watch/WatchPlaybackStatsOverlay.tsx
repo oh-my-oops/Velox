@@ -1,5 +1,5 @@
 import { memo, useEffect, useState, type RefObject } from 'react'
-import { LuActivity, LuX } from 'react-icons/lu'
+import { LuX } from 'react-icons/lu'
 import type { PlaybackInfo } from '@/types/api'
 import { formatChannelLayout } from './watchHelpers'
 

@@ -74,7 +74,9 @@ func (s *SubtitleSearchService) AutoDownload(ctx context.Context, mediaID, media
 	// Check which languages already have text-based subtitles (srt/ass/vtt).
 	// Image-based subs (PGS, VOBSUB) can't be used with Direct Play,
 	// so they don't count as "having" a subtitle for auto-download purposes.
-	existing, err := s.subtitleRepo.ListByMediaFileID(ctx, mediaFileID)
+	// Public only: a user's private upload must not suppress an auto-download
+	// that every other user would benefit from.
+	existing, err := s.subtitleRepo.ListSystemByMediaFileID(ctx, mediaFileID)
 	if err != nil {
 		return fmt.Errorf("listing existing subtitles: %w", err)
 	}
@@ -97,7 +99,7 @@ func (s *SubtitleSearchService) AutoDownload(ctx context.Context, mediaID, media
 		}
 
 		// Phase 1: Fast API providers (Subdl, Podnapisi, BSPlayer)
-		results, err := s.Search(ctx, mediaID, lang)
+		results, err := s.Search(ctx, mediaID, lang, "")
 		if err != nil {
 			log.Printf("auto-sub: search failed for media %d lang %s: %v", mediaID, lang, err)
 		}

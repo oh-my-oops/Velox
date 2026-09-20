@@ -83,8 +83,10 @@ func (s *SubtitleService) AutoTranslateAll(ctx context.Context) error {
 				continue
 			}
 
-			// Get subtitles for media
-			subs, err := s.subtitleRepo.ListByMediaFileID(ctx, mf.ID)
+			// Get subtitles for media. Public only: a translation produced here
+			// is visible to everyone, so it must never be derived from a user's
+			// private upload.
+			subs, err := s.subtitleRepo.ListSystemByMediaFileID(ctx, mf.ID)
 			if err != nil || len(subs) == 0 {
 				continue // If no subtitles exist at all -> skip it (can't translate logic)
 			}

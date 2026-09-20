@@ -128,7 +128,12 @@ func analyzeSubtitleTiming(path string) (subtitleTimingStats, bool) {
 	if err != nil {
 		return subtitleTimingStats{}, false
 	}
+	return analyzeSubtitleTimingBytes(data)
+}
 
+// analyzeSubtitleTimingBytes is the in-memory form, used when validating an
+// upload before it is written to disk.
+func analyzeSubtitleTimingBytes(data []byte) (subtitleTimingStats, bool) {
 	matches := subtitleCuePattern.FindAllStringSubmatch(string(data), -1)
 	if len(matches) == 0 {
 		return subtitleTimingStats{}, false

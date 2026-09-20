@@ -1,9 +1,12 @@
 package ophim
 
 // PageResponse is the response from /v1/api/danh-sach/phim-moi-cap-nhat
+//
+// status is a boolean and the message field is "msg", matching
+// MovieDetailResponse. Decoding it as a string made every list request fail.
 type PageResponse struct {
-	Status  string `json:"status"`
-	Message string `json:"message"`
+	Status  bool   `json:"status"`
+	Message string `json:"msg"`
 	Data    struct {
 		Items  []MovieItem `json:"items"`
 		Params struct {

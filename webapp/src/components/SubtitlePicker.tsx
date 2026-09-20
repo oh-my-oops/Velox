@@ -1,6 +1,4 @@
-import { useState } from 'react'
-import { LuCaptions, LuSearch } from 'react-icons/lu'
-import { SubtitleSearchModal } from '@/components/SubtitleSearchModal'
+import { LuCaptions, LuSearch, LuUpload } from 'react-icons/lu'
 import { SubtitleTranslate } from '@/components/SubtitleTranslate'
 import { Select } from '@/components/ui/Select'
 import { parseSubtitleLabel, languageMatches, buildVisibleSubtitles } from '@/lib/languages'
@@ -18,8 +16,13 @@ interface SubtitlePickerProps {
   onSelectSecondarySource?: (trackId: number | null) => void
   dualMode?: boolean
   allowImageSubtitles?: boolean
-  mediaId: number
   onSubtitleAdded?: () => void
+  /**
+   * Search and upload open full-player overlays, so the owner renders them
+   * outside this popover — a 288px `overflow-hidden` box would clip them.
+   */
+  onRequestSearch: () => void
+  onRequestUpload: () => void
 }
 
 export function SubtitlePicker({
@@ -34,10 +37,10 @@ export function SubtitlePicker({
   onSelectSecondarySource,
   dualMode = false,
   allowImageSubtitles = false,
-  mediaId,
   onSubtitleAdded,
+  onRequestSearch,
+  onRequestUpload,
 }: SubtitlePickerProps) {
-  const [showSearch, setShowSearch] = useState(false)
   const allSubs = buildVisibleSubtitles(subtitles, allowImageSubtitles)
   const primarySources = buildSubtitleSources(subtitles, primaryLanguage, allowImageSubtitles)
   const secondarySources = buildSubtitleSources(subtitles, secondaryLanguage, false)
@@ -135,25 +138,21 @@ export function SubtitlePicker({
 
       {/* Search for Subtitles */}
       <button
-        onClick={() => setShowSearch(true)}
+        onClick={onRequestSearch}
         className="flex w-full items-center gap-3 px-4 py-3 text-sm text-white/50 transition-colors hover:bg-white/8 hover:text-white/80"
       >
         <LuSearch size={18} className="shrink-0" />
         <span>Search for Subtitles</span>
       </button>
 
-      {/* Search modal */}
-      {showSearch && (
-        <SubtitleSearchModal
-          mediaId={mediaId}
-          defaultLang={primaryLanguage}
-          onClose={() => setShowSearch(false)}
-          onSubtitleDownloaded={() => {
-            onSubtitleAdded?.()
-            setShowSearch(false)
-          }}
-        />
-      )}
+      {/* Upload your own subtitle */}
+      <button
+        onClick={onRequestUpload}
+        className="flex w-full items-center gap-3 border-t border-white/10 px-4 py-3 text-sm text-white/50 transition-colors hover:bg-white/8 hover:text-white/80"
+      >
+        <LuUpload size={18} className="shrink-0" />
+        <span>Upload Subtitle</span>
+      </button>
     </div>
   )
 }

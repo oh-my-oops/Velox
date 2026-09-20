@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useParams, Link } from 'react-router'
 import {
   useMediaWithFiles,
@@ -17,6 +18,7 @@ import {
   useDownloadToNas,
   useRemoveDownloadFromNas,
   useCloudProbe,
+  streamingKeys,
 } from '@/hooks/stores/useMedia'
 import { useAuthStore } from '@/stores/auth'
 import { usePlayerStore } from '@/stores/player'
@@ -34,10 +36,16 @@ import {
   LuDownload,
   LuLoaderCircle,
   LuScanSearch,
+  LuSearch,
   LuTrash,
+  LuUpload,
+  LuCaptions,
 } from 'react-icons/lu'
 
 import { ActionMenu } from '@/components/ActionMenu'
+import { SubtitleUploadModal } from '@/components/SubtitleUploadModal'
+import { SubtitleSearchModal } from '@/components/SubtitleSearchModal'
+import { SubtitleManagerModal } from '@/components/SubtitleManagerModal'
 import type { ActionMenuItem } from '@/components/ActionMenu'
 import { useToast } from '@/components/Toast'
 import { copyTextToClipboard } from '@/lib/clipboard'
@@ -52,6 +60,7 @@ export default function MediaDetailPage() {
   const { id } = useParams<{ id: string }>()
   const mediaId = Number(id)
   const { t } = useTranslation('media')
+  const queryClient = useQueryClient()
 
   const { data: media, isLoading } = useMediaWithFiles(mediaId)
   const { data: progress } = useProgress(mediaId)
@@ -89,6 +98,9 @@ export default function MediaDetailPage() {
   const { subtitleLanguage, setSubtitleLanguage } = usePlayerStore()
   const { data: subtitles = [] } = useSubtitles(mediaId)
   const [showEditor, setShowEditor] = useState(false)
+  const [showSubtitleUpload, setShowSubtitleUpload] = useState(false)
+  const [showSubtitleSearch, setShowSubtitleSearch] = useState(false)
+  const [showSubtitleManager, setShowSubtitleManager] = useState(false)
 
   if (isLoading) {
     return (
@@ -359,6 +371,21 @@ export default function MediaDetailPage() {
                         disabled: isDownloadingSub,
                       },
                       {
+                        label: t('subtitles.search', 'Search subtitles'),
+                        icon: <LuSearch size={16} />,
+                        onClick: () => setShowSubtitleSearch(true),
+                      },
+                      {
+                        label: t('subtitles.upload', 'Upload subtitle'),
+                        icon: <LuUpload size={16} />,
+                        onClick: () => setShowSubtitleUpload(true),
+                      },
+                      {
+                        label: t('subtitles.manage', 'Manage subtitles'),
+                        icon: <LuCaptions size={16} />,
+                        onClick: () => setShowSubtitleManager(true),
+                      },
+                      {
                         label: 'Edit metadata',
                         icon: <LuPencil size={16} />,
                         onClick: () => setShowEditor(true),
@@ -522,6 +549,37 @@ export default function MediaDetailPage() {
           </div>
         </div>
       </div>
+
+      {/* Subtitle upload */}
+      {showSubtitleUpload && (
+        <SubtitleUploadModal
+          mediaId={mediaId}
+          position="fixed"
+          onClose={() => setShowSubtitleUpload(false)}
+          onSubtitleUploaded={() => {
+            setShowSubtitleUpload(false)
+            // The upload hook deliberately invalidates nothing — it is also used
+            // from the player, where a refetch would reload the video. Here there
+            // is no player, so refresh this title's tracks; otherwise the manager
+            // opens on a cached list without the file just uploaded.
+            queryClient.refetchQueries({ queryKey: streamingKeys.playbackInfo(mediaId) })
+          }}
+        />
+      )}
+
+      {showSubtitleManager && (
+        <SubtitleManagerModal mediaId={mediaId} onClose={() => setShowSubtitleManager(false)} />
+      )}
+
+      {/* Subtitle search */}
+      {showSubtitleSearch && (
+        <SubtitleSearchModal
+          mediaId={mediaId}
+          position="fixed"
+          onClose={() => setShowSubtitleSearch(false)}
+          onSubtitleDownloaded={() => setShowSubtitleSearch(false)}
+        />
+      )}
 
       {/* Metadata Editor Panel */}
       {showEditor && media && (

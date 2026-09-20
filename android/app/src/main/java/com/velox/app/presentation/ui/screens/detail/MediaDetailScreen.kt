@@ -52,9 +52,13 @@ import com.velox.app.presentation.ui.components.ActionMenu
 import com.velox.app.presentation.ui.components.ActionMenuButton
 import com.velox.app.presentation.ui.components.ActionMenuItem
 import com.velox.app.presentation.ui.components.LucideIcons
+import com.velox.app.presentation.ui.components.SubtitleManagerDialog
+import com.velox.app.presentation.ui.components.SubtitleSearchModal
+import com.velox.app.presentation.ui.components.rememberSubtitleUploadFlow
 import com.velox.app.presentation.ui.components.YouTubePlayer
 import com.velox.app.presentation.viewmodel.MediaDetailUiState
 import com.velox.app.presentation.viewmodel.MediaDetailViewModel
+import com.velox.app.presentation.viewmodel.SubtitleActionsViewModel
 import com.velox.app.ui.theme.NetflixBlack
 import com.velox.app.ui.theme.NetflixDark
 import com.velox.app.ui.theme.NetflixGray
@@ -80,6 +84,25 @@ fun MediaDetailScreen(
     val copiedMessage = stringResource(R.string.stream_url_copied)
     val copyFailedMessage = stringResource(R.string.stream_url_copy_failed)
 
+    val subtitleActions: SubtitleActionsViewModel = hiltViewModel()
+    val subtitleState by subtitleActions.uiState.collectAsStateWithLifecycle()
+
+    val launchSubtitleUpload = rememberSubtitleUploadFlow(
+        defaultLanguage = subtitleState.lang,
+        onRejected = { reason ->
+            coroutineScope.launch { snackbarHostState.showSnackbar(reason) }
+        },
+        onConfirmed = { fileName, bytes, language, title, isShared ->
+            coroutineScope.launch { snackbarHostState.showSnackbar("Uploading $fileName…") }
+            subtitleActions.upload(mediaId, fileName, bytes, language, title, isShared) { error ->
+                if (error == null) viewModel.refresh()
+                coroutineScope.launch {
+                    snackbarHostState.showSnackbar(error ?: "Subtitle uploaded.")
+                }
+            }
+        },
+    )
+
     MediaDetailContent(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
@@ -103,10 +126,49 @@ fun MediaDetailScreen(
         },
         onRefreshMetadata = { viewModel.refreshMetadata() },
         onAutoDownloadSubtitle = { onResult -> viewModel.autoDownloadSubtitle(onResult) },
+        onSearchSubtitle = { subtitleActions.openSearch(mediaId) },
+        onUploadSubtitle = launchSubtitleUpload,
+        onManageSubtitles = { subtitleActions.openManager(mediaId) },
         onCloudProbe = { onResult -> viewModel.cloudProbe(onResult) },
         onDownloadMedia = { onResult -> viewModel.downloadMedia(onResult) },
         onDeleteDownload = { onResult -> viewModel.deleteDownload(onResult) },
     )
+
+    if (subtitleState.showManager) {
+        SubtitleManagerDialog(
+            subtitles = subtitleState.subtitles,
+            isLoading = subtitleState.isLoadingSubtitles,
+            deletingId = subtitleState.deletingId,
+            deleteError = subtitleState.deleteError,
+            onDelete = { subtitleId ->
+                subtitleActions.deleteSubtitle(subtitleId) { error ->
+                    if (error == null) viewModel.refresh()
+                }
+            },
+            onDismiss = { subtitleActions.closeManager() },
+        )
+    }
+
+    if (subtitleState.showSearch) {
+        SubtitleSearchModal(
+            mediaId = mediaId,
+            onDismiss = { subtitleActions.closeSearch() },
+            onDownloaded = { subtitleActions.closeSearch() },
+            searchSubtitles = { _, lang, query -> subtitleActions.search(lang, query) },
+            downloadSubtitle = { _, externalId, lang ->
+                subtitleActions.download("opensubtitles", externalId, lang) { error ->
+                    if (error == null) viewModel.refresh()
+                    coroutineScope.launch {
+                        snackbarHostState.showSnackbar(error ?: "Subtitle downloaded.")
+                    }
+                }
+            },
+            isSearching = subtitleState.isSearching,
+            isDownloading = subtitleState.isDownloading,
+            searchResults = subtitleState.results,
+            selectedLang = subtitleState.lang,
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -123,6 +185,9 @@ private fun MediaDetailContent(
     onCopyStreamUrl: () -> Unit = {},
     onRefreshMetadata: () -> Unit = {},
     onAutoDownloadSubtitle: ((Boolean) -> Unit) -> Unit = {},
+    onSearchSubtitle: () -> Unit = {},
+    onUploadSubtitle: () -> Unit = {},
+    onManageSubtitles: () -> Unit = {},
     onCloudProbe: ((Boolean) -> Unit) -> Unit = {},
     onDownloadMedia: ((Boolean) -> Unit) -> Unit = {},
     onDeleteDownload: ((Boolean) -> Unit) -> Unit = {},
@@ -359,6 +424,9 @@ private fun MediaDetailContent(
                             onCopyStreamUrl = onCopyStreamUrl,
                             onRefreshMetadata = onRefreshMetadata,
                             onAutoDownloadSubtitle = onAutoDownloadSubtitle,
+                            onSearchSubtitle = onSearchSubtitle,
+                            onUploadSubtitle = onUploadSubtitle,
+                            onManageSubtitles = onManageSubtitles,
                             onCloudProbe = onCloudProbe,
                             onDownloadMedia = onDownloadMedia,
                             onDeleteDownload = onDeleteDownload,
@@ -386,6 +454,9 @@ private fun MediaDetailInfo(
     onCopyStreamUrl: () -> Unit = {},
     onRefreshMetadata: () -> Unit = {},
     onAutoDownloadSubtitle: ((Boolean) -> Unit) -> Unit = {},
+    onSearchSubtitle: () -> Unit = {},
+    onUploadSubtitle: () -> Unit = {},
+    onManageSubtitles: () -> Unit = {},
     onCloudProbe: ((Boolean) -> Unit) -> Unit = {},
     onDownloadMedia: ((Boolean) -> Unit) -> Unit = {},
     onDeleteDownload: ((Boolean) -> Unit) -> Unit = {},
@@ -624,6 +695,21 @@ private fun MediaDetailInfo(
                                 }
                             }
                         }
+                    ))
+                    add(ActionMenuItem.Custom(
+                        label = "Search subtitles",
+                        icon = LucideIcons.Search,
+                        onClick = { showActionMenu = false; onSearchSubtitle() },
+                    ))
+                    add(ActionMenuItem.Custom(
+                        label = "Upload subtitle",
+                        icon = LucideIcons.Upload,
+                        onClick = { showActionMenu = false; onUploadSubtitle() },
+                    ))
+                    add(ActionMenuItem.Custom(
+                        label = "Manage subtitles",
+                        icon = LucideIcons.Subtitles,
+                        onClick = { showActionMenu = false; onManageSubtitles() },
                     ))
                     if (isCloudMedia) {
                         add(ActionMenuItem.Custom(

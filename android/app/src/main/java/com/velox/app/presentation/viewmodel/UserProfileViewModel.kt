@@ -240,6 +240,20 @@ class UserProfileViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Signs out and then invokes [onSignedOut] so the caller can navigate away.
+     *
+     * The repository clears the local tokens even when the server call fails,
+     * so there is no failure path worth reporting — a user who taps Sign Out
+     * ends up signed out either way.
+     */
+    fun signOut(onSignedOut: () -> Unit) {
+        viewModelScope.launch {
+            authRepository.logout()
+            onSignedOut()
+        }
+    }
+
     fun clearMessages() {
         _uiState.update {
             it.copy(

@@ -75,7 +75,7 @@ export function useRemoveSeriesDownloadFromNas(seriesId: number) {
     mutationFn: () => api.delete<unknown>(`/series/${seriesId}/download`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['downloads'] })
-      queryClient.invalidateQueries({ queryKey: mediaKeys.all() }) // series and episodes might be updated
+      queryClient.invalidateQueries({ queryKey: mediaKeys.all }) // series and episodes might be updated
     },
   })
 }

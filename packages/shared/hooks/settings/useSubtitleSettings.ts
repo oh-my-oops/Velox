@@ -15,12 +15,15 @@ interface DeepLSettings {
   api_key: string;
 }
 
+/** Empty string means AI translation is not configured. */
+export type AITranslationProvider =
+  | ""
+  | "openai_compatible"
+  | "gemini_compatible"
+  | "anthropic_compatible";
+
 interface AITranslationSettings {
-  provider:
-    | ""
-    | "openai_compatible"
-    | "gemini_compatible"
-    | "anthropic_compatible";
+  provider: AITranslationProvider;
   api_key: string;
   base_url: string;
   model: string;

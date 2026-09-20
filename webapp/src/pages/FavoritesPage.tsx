@@ -15,6 +15,11 @@ export default function FavoritesPage() {
 
   const { data: alphabetCounts } = useFavoritesAlphabet()
 
+  // Letters that actually have favorites; the rest render as disabled.
+  const activeLetters = new Set(
+    alphabetCounts?.filter((a) => a.count > 0).map((a) => a.letter) || [],
+  )
+
   const favorites = data?.pages.flat() || []
 
   const { targetRef, isIntersecting } = useIntersectionObserver({
@@ -88,7 +93,11 @@ export default function FavoritesPage() {
         {!isLoading && (favorites.length > 0 || alphabetCounts?.length) && (
           <div className="w-10 flex-shrink-0">
             <div className="sticky top-24">
-              <AlphaIndex counts={alphabetCounts} activeChar={startChar} onChange={setStartChar} />
+              <AlphaIndex
+                activeLetters={activeLetters}
+                currentLetter={startChar}
+                onSelect={setStartChar}
+              />
             </div>
           </div>
         )}

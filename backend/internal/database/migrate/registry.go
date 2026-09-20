@@ -282,6 +282,18 @@ func All() []Migration {
 			Up:      up046,
 			Down:    down046,
 		},
+		{
+			Version: 47,
+			Name:    "subtitle_uploads",
+			Up:      up047,
+			Down:    down047,
+		},
+		{
+			Version: 48,
+			Name:    "subtitle_sharing",
+			Up:      up048,
+			Down:    down048,
+		},
 	}
 }
 

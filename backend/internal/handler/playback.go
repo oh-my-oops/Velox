@@ -125,4 +125,14 @@ type SubtitleTrackInfo struct {
 	Format    string `json:"format"`
 	IsDefault bool   `json:"is_default"`
 	IsImage   bool   `json:"is_image"`
+	// IsOwnUpload marks a subtitle this user uploaded, which is what clients key
+	// their delete control off: nobody is offered a button for the server's own
+	// subtitles or for someone else's upload, admins included.
+	//
+	// This is narrower than what the delete endpoint permits — an admin may
+	// still remove anything through the API — because a delete icon on every
+	// row of a playback menu is an accident waiting to happen.
+	//
+	// Which user uploaded a shared subtitle stays unexposed either way.
+	IsOwnUpload bool `json:"is_own_upload"`
 }

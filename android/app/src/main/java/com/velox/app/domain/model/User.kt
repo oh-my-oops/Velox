@@ -224,6 +224,8 @@ data class SubtitleTrack(
     val format: String?,
     val isDefault: Boolean,
     val isImage: Boolean,
+    /** True only for a track this user uploaded; decided by the server. */
+    val isOwnUpload: Boolean = false,
 )
 
 data class SkipSegment(

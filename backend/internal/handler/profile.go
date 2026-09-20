@@ -6,7 +6,6 @@ import (
 	"net/http"
 
 	"github.com/thawng/velox/internal/auth"
-	"github.com/thawng/velox/internal/model"
 	"github.com/thawng/velox/internal/service"
 )
 
@@ -48,15 +47,24 @@ func (h *ProfileHandler) UpdatePreferences(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	var prefs model.UserPreferences
-	if err := json.NewDecoder(r.Body).Decode(&prefs); err != nil {
+	// Load the stored preferences first and decode the request on top of them.
+	// The repository upserts every column, so a body carrying only one field
+	// would otherwise blank out the rest — decoding into a populated struct
+	// leaves absent fields at their current values.
+	prefs, err := h.profileSvc.GetPreferences(r.Context(), userID)
+	if err != nil {
+		respondError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	if err := json.NewDecoder(r.Body).Decode(prefs); err != nil {
 		respondError(w, http.StatusBadRequest, "invalid request body")
 		return
 	}
 
 	prefs.UserID = userID
 
-	if err := h.profileSvc.UpdatePreferences(r.Context(), &prefs); err != nil {
+	if err := h.profileSvc.UpdatePreferences(r.Context(), prefs); err != nil {
 		respondError(w, http.StatusInternalServerError, err.Error())
 		return
 	}

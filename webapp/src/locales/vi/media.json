@@ -60,12 +60,19 @@
     "noEpisodes": "Không có tập nào",
     "percentWatched": "Đã xem {{percent}}%",
     "metadataLocked": "Metadata đã khóa",
-    "seriesNotFound": "Không tìm thấy series"
+    "seriesNotFound": "Không tìm thấy series",
+    "watched": "Đã xem xong"
   },
   "browse": {
     "title": "Duyệt phim",
     "back": "Quay lại",
     "empty": "Không có media trong thư mục này",
     "folders": "Thư mục ({{count}})"
+  },
+  "subtitles": {
+    "autoDownload": "Tự động tải phụ đề",
+    "search": "Tìm phụ đề",
+    "upload": "Tải phụ đề lên",
+    "manage": "Quản lý phụ đề"
   }
 }

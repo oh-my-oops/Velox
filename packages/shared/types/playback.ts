@@ -67,6 +67,12 @@ export interface PlaybackSubtitleTrack {
   format: string
   is_default: boolean
   is_image: boolean
+  /**
+   * True only for a track this user uploaded. Delete controls key off this, so
+   * the server's own subtitles and other people's uploads never show one — not
+   * even for an admin, who can still remove them through the API.
+   */
+  is_own_upload: boolean
 }
 
 export interface PlaybackAudioTrack {

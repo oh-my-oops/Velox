@@ -30,6 +30,7 @@ import com.velox.app.ui.theme.VeloxTheme
 fun ProfileScreen(
     onBackClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    onSignedOut: () -> Unit,
     viewModel: UserProfileViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -37,6 +38,7 @@ fun ProfileScreen(
         uiState = uiState,
         onBackClick = onBackClick,
         onSettingsClick = onSettingsClick,
+        onSignOut = { viewModel.signOut(onSignedOut) },
     )
 }
 
@@ -46,6 +48,7 @@ fun ProfileScreenContent(
     uiState: UserProfileUiState,
     onBackClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    onSignOut: () -> Unit = {},
 ) {
     Scaffold(
         topBar = {
@@ -177,7 +180,7 @@ fun ProfileScreenContent(
                 icon = LucideIcons.Logout,
                 title = "Sign Out",
                 subtitle = "Sign out of your account",
-                onClick = { /* TODO: Implement sign out */ },
+                onClick = onSignOut,
                 danger = true,
             )
         }

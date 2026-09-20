@@ -76,6 +76,11 @@ data class SubtitleTrackDto(
     @SerialName("is_default") val isDefault: Boolean = false,
     @SerialName("is_image") val isImage: Boolean = false,
     @SerialName("file_path") val filePath: String? = null,
+    /**
+     * True only for a track this user uploaded. Defaults to false so an older
+     * server that does not send it simply offers no delete control.
+     */
+    @SerialName("is_own_upload") val isOwnUpload: Boolean = false,
 )
 
 @Serializable

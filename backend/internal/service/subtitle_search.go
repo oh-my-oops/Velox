@@ -115,7 +115,10 @@ func (s *SubtitleSearchService) resolveEpisodeInfo(ctx context.Context, mediaID 
 // Uses the original video filename (without extension) as the search query — providers
 // match best on release names which are closer to the filename than the parsed title.
 // For episodes, resolves series-level tmdb_id and passes season/episode numbers.
-func (s *SubtitleSearchService) Search(ctx context.Context, mediaID int64, lang string) ([]subprovider.Result, error) {
+// Search finds subtitles for a media item. userQuery is optional: when empty the
+// query is derived from the media's own metadata, and when set it replaces both
+// the query and every metadata-derived filter (see below).
+func (s *SubtitleSearchService) Search(ctx context.Context, mediaID int64, lang, userQuery string) ([]subprovider.Result, error) {
 	media, err := s.mediaRepo.GetByID(ctx, mediaID)
 	if err != nil {
 		return nil, fmt.Errorf("loading media %d: %w", mediaID, err)
@@ -129,9 +132,19 @@ func (s *SubtitleSearchService) Search(ctx context.Context, mediaID int64, lang 
 		query = strings.TrimSuffix(base, filepath.Ext(base))
 	}
 
-	// For episodes, resolve series-level metadata (series tmdb_id, season/episode numbers)
+	// A typed query means our stored metadata is wrong or unwanted, so it must
+	// also suppress the imdb/tmdb/season filters built from that same metadata:
+	// every provider ranks an id match above free text, so leaving them in would
+	// quietly return the same results no matter what the user typed.
+	manual := strings.TrimSpace(userQuery) != ""
+	if manual {
+		query = strings.TrimSpace(userQuery)
+	}
+
+	// For episodes, resolve series-level metadata (series tmdb_id, season/episode numbers).
+	// Left nil for manual queries, which also disables the exact-episode result filter.
 	var epInfo *episodeInfo
-	if media.MediaType == "episode" {
+	if media.MediaType == "episode" && !manual {
 		epInfo = s.resolveEpisodeInfo(ctx, mediaID)
 	}
 
@@ -142,14 +155,16 @@ func (s *SubtitleSearchService) Search(ctx context.Context, mediaID int64, lang 
 	if osErr == nil && osClient != nil {
 		// REST v2 (user has configured API key + credentials)
 		osParams := opensubs.SearchParams{Query: query, Language: lang}
-		if media.ImdbID != nil && *media.ImdbID != "" {
-			osParams.ImdbID = *media.ImdbID
-		}
-		if media.TmdbID != nil && *media.TmdbID > 0 {
-			osParams.TmdbID = int(*media.TmdbID)
-		}
-		if year := extractYear(media.ReleaseDate); year > 0 {
-			osParams.Year = year
+		if !manual {
+			if media.ImdbID != nil && *media.ImdbID != "" {
+				osParams.ImdbID = *media.ImdbID
+			}
+			if media.TmdbID != nil && *media.TmdbID > 0 {
+				osParams.TmdbID = int(*media.TmdbID)
+			}
+			if year := extractYear(media.ReleaseDate); year > 0 {
+				osParams.Year = year
+			}
 		}
 		osResults, err := osClient.Search(ctx, osParams)
 		if err != nil {
@@ -157,8 +172,9 @@ func (s *SubtitleSearchService) Search(ctx context.Context, mediaID int64, lang 
 		} else {
 			results = append(results, osResults...)
 		}
-	} else {
-		// Legacy API (no key needed, search by IMDB ID)
+	} else if !manual {
+		// Legacy API (no key needed, search by IMDB ID). It has no free-text
+		// parameter at all, so a manual query cannot be honoured here.
 		imdbID := ""
 		if media.ImdbID != nil {
 			imdbID = *media.ImdbID
@@ -193,11 +209,17 @@ func (s *SubtitleSearchService) Search(ctx context.Context, mediaID int64, lang 
 	}
 	if subdlClient != nil {
 		sdParams := buildSubdlSearchParams(media, epInfo, lang, "")
+		if manual {
+			sdParams.FilmName = query
+			sdParams.ImdbID = ""
+			sdParams.TmdbID = 0
+			sdParams.Year = 0
+		}
 		sdResults, err := subdlClient.Search(ctx, sdParams)
 		if err != nil {
 			log.Printf("subdl search error: %v", err)
 		}
-		if len(sdResults) == 0 && shouldFallbackToSubdlFileNameSearch(media, epInfo) {
+		if !manual && len(sdResults) == 0 && shouldFallbackToSubdlFileNameSearch(media, epInfo) {
 			fallbackParams := buildSubdlSearchParams(media, epInfo, lang, query)
 			fallbackResults, fallbackErr := subdlClient.Search(ctx, fallbackParams)
 			if fallbackErr != nil {
@@ -217,7 +239,7 @@ func (s *SubtitleSearchService) Search(ctx context.Context, mediaID int64, lang 
 		Keywords: query,
 		Language: lang,
 	}
-	if year := extractYear(media.ReleaseDate); year > 0 {
+	if year := extractYear(media.ReleaseDate); year > 0 && !manual {
 		podParams.Year = year
 	}
 	if epInfo != nil {
@@ -232,8 +254,9 @@ func (s *SubtitleSearchService) Search(ctx context.Context, mediaID int64, lang 
 		results = append(results, podResults...)
 	}
 
-	// BSPlayer (no API key needed, searches by IMDB ID)
-	if media.ImdbID != nil && *media.ImdbID != "" {
+	// BSPlayer (no API key needed, searches by IMDB ID — no free-text parameter,
+	// so it sits out manual queries for the same reason as the legacy API)
+	if !manual && media.ImdbID != nil && *media.ImdbID != "" {
 		bsClient := bsplayer.New()
 		bsParams := bsplayer.SearchParams{
 			ImdbID:   *media.ImdbID,
@@ -367,7 +390,7 @@ func (s *SubtitleSearchService) Download(ctx context.Context, mediaID int64, pro
 // downloads the highest-ranked result for an explicit user request.
 func (s *SubtitleSearchService) AutoDownloadBestMatch(ctx context.Context, mediaID int64, language string) (*model.Subtitle, error) {
 	// First search for available subtitles
-	results, err := s.Search(ctx, mediaID, language)
+	results, err := s.Search(ctx, mediaID, language, "")
 	if err != nil {
 		return nil, fmt.Errorf("searching subtitles: %w", err)
 	}

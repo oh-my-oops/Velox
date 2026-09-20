@@ -27,11 +27,5 @@
     "android/**/*.{kt,kts}": [
       "bash -c 'cd android && ./gradlew ktlintFormat detekt --no-daemon'"
     ]
-  },
-  "pnpm": {
-    "overrides": {
-      "wrap-ansi": "7.0.0",
-      "string-width": "4.2.3"
-    }
   }
 }

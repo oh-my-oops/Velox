@@ -5,6 +5,8 @@ import com.velox.app.R
 import androidx.compose.foundation.background
 import com.velox.app.presentation.ui.components.LucideIcons
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -18,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -37,27 +40,17 @@ fun SubtitleSearchModal(
     mediaId: Int,
     onDismiss: () -> Unit,
     onDownloaded: () -> Unit,
-    searchSubtitles: (Int, String) -> Unit,
+    /** (mediaId, language, freeTextQuery) — a blank query defers to the server. */
+    searchSubtitles: (Int, String, String) -> Unit,
     downloadSubtitle: (Int, String, String) -> Unit,
     isSearching: Boolean,
     isDownloading: Boolean,
     searchResults: List<SubtitleSearchResultUi>,
     selectedLang: String,
-    onLangSelected: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val languages = listOf(
-        "en" to "English",
-        "vi" to "Vietnamese",
-        "fr" to "French",
-        "de" to "German",
-        "es" to "Spanish",
-        "ja" to "Japanese",
-        "ko" to "Korean",
-        "zh" to "Chinese",
-    )
-
     var downloadingId by remember { mutableStateOf<String?>(null) }
+    var query by remember { mutableStateOf("") }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -90,10 +83,12 @@ fun SubtitleSearchModal(
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(languages) { (code, name) ->
+                items(SUBTITLE_LANGUAGES) { (code, name) ->
                     FilterChip(
                         selected = selectedLang == code,
-                        onClick = { onLangSelected(code) },
+                        // Searching also sets the language in the view model, so
+                        // the chip selection follows from the same call.
+                        onClick = { searchSubtitles(mediaId, code, query.trim()) },
                         label = { Text(name) },
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = Color(0xFF2A2A2A),
@@ -107,9 +102,24 @@ fun SubtitleSearchModal(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            // Free-text query — blank matches on the video's file name instead
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                singleLine = true,
+                placeholder = { Text("Title — leave empty to match the file name") },
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(
+                    onSearch = { searchSubtitles(mediaId, selectedLang, query.trim()) },
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
             // Search button
             Button(
-                onClick = { searchSubtitles(mediaId, selectedLang) },
+                onClick = { searchSubtitles(mediaId, selectedLang, query.trim()) },
                 colors = ButtonDefaults.buttonColors(containerColor = NetflixRed),
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(8.dp),

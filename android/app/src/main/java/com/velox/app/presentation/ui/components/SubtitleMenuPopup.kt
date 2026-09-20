@@ -40,6 +40,7 @@ fun SubtitleMenuPopup(
     onSelectSecondary: (Int) -> Unit,
     onSearchSubtitles: () -> Unit,
     onTranslateSubtitles: () -> Unit,
+    onUploadSubtitle: () -> Unit,
 ) {
     Popup(
         alignment = Alignment.BottomEnd,
@@ -130,6 +131,15 @@ fun SubtitleMenuPopup(
                         onDismiss()
                     }
                 )
+
+                ActionMenuItem(
+                    icon = LucideIcons.Upload,
+                    text = "Upload Subtitle",
+                    onClick = {
+                        onUploadSubtitle()
+                        onDismiss()
+                    }
+                )
             }
         }
     }
@@ -184,6 +194,7 @@ private fun SubtitleMenuItem(
             modifier = Modifier.defaultMinSize(minWidth = 16.dp),
             textAlign = TextAlign.Center
         )
+
     }
 }
 

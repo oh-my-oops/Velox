@@ -59,11 +59,17 @@ export function useAlphaScroll(items: { sort_title?: string; title: string }[] |
     if (current) setCurrentLetter(current)
   }, [])
 
+  // itemCount is the dependency that matters: the markers this hook reads live
+  // in the rendered list, which arrives asynchronously and grows as more pages
+  // load. Without it the scan runs once against an empty DOM and the highlighted
+  // letter stays blank until the user scrolls.
+  const itemCount = items?.length ?? 0
+
   useEffect(() => {
     window.addEventListener('scroll', handleScroll, { passive: true })
     requestAnimationFrame(handleScroll)
     return () => window.removeEventListener('scroll', handleScroll)
-  }, [handleScroll])
+  }, [handleScroll, itemCount])
 
   return { currentLetter, getLetterForTitle }
 }

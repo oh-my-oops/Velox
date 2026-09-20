@@ -7,14 +7,17 @@ import {
   useSessions,
   useRevokeSession,
   useChangePassword,
+  useLogout,
 } from '@/hooks/stores/useAuth'
-import { useAuthStore } from '@/stores/auth'
 import { useUIStore } from '@/stores/ui'
 import { Select } from '@/components/ui/Select'
 import { LuLogOut, LuMonitor } from 'react-icons/lu'
 
 export default function ProfilePage() {
-  const { logout } = useAuthStore()
+  // useLogout (not the raw store action): it revokes the refresh token
+  // server-side and clears the React Query cache, so the next user to sign in
+  // on this tab cannot be served this one's cached data.
+  const { mutate: logout } = useLogout()
 
   const [activeTab, setActiveTab] = useState<'profile' | 'preferences' | 'security' | 'sessions'>(
     'profile',
@@ -29,7 +32,7 @@ export default function ProfilePage() {
           <p className="text-gray-400">Manage your account and preferences</p>
         </div>
         <button
-          onClick={logout}
+          onClick={() => logout()}
           className="flex items-center gap-2 rounded bg-netflix-gray px-4 py-2 text-white transition-colors hover:bg-red-600"
         >
           <LuLogOut size={16} />

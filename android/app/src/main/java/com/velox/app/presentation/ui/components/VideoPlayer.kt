@@ -423,7 +423,7 @@ fun VideoPlayer(
                 mediaId = actions.mediaId,
                 onDismiss = { actions.hideSubtitleSearch() },
                 onDownloaded = { actions.hideSubtitleSearch() },
-                searchSubtitles = { id, lang -> actions.searchSubtitles(lang) },
+                searchSubtitles = { _, lang, query -> actions.searchSubtitles(lang, query) },
                 downloadSubtitle = { id, externalId, lang ->
                     actions.downloadSubtitle("opensubtitles", externalId, lang)
                 },
@@ -431,7 +431,6 @@ fun VideoPlayer(
                 isDownloading = uiState.isDownloadingSubtitle,
                 searchResults = uiState.subtitleSearchResults,
                 selectedLang = uiState.subtitleSearchLang,
-                onLangSelected = { lang -> actions.searchSubtitles(lang) },
                 modifier = Modifier.fillMaxSize(),
             )
         }

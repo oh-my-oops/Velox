@@ -38,7 +38,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.Dialog
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -53,10 +52,14 @@ import com.velox.app.domain.model.WatchProgress
 import com.velox.app.presentation.ui.components.ActionMenu
 import com.velox.app.presentation.ui.components.ActionMenuButton
 import com.velox.app.presentation.ui.components.ActionMenuItem
+import com.velox.app.presentation.ui.components.SubtitleManagerDialog
 import com.velox.app.presentation.ui.components.LucideIcons
 import com.velox.app.presentation.ui.components.YouTubePlayer
+import com.velox.app.presentation.ui.components.SubtitleSearchModal
+import com.velox.app.presentation.ui.components.rememberSubtitleUploadFlow
 import com.velox.app.presentation.viewmodel.SeriesDetailUiState
 import com.velox.app.presentation.viewmodel.SeriesDetailViewModel
+import com.velox.app.presentation.viewmodel.SubtitleActionsViewModel
 import com.velox.app.ui.theme.NetflixBlack
 import com.velox.app.ui.theme.NetflixDark
 import com.velox.app.ui.theme.NetflixGray
@@ -75,6 +78,35 @@ fun SeriesDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
+    val subtitleActions: SubtitleActionsViewModel = hiltViewModel()
+    val subtitleState by subtitleActions.uiState.collectAsStateWithLifecycle()
+
+    // Which episode the file picker was opened for — the launcher itself lives
+    // at screen level, but every episode row can start it.
+    var uploadTargetMediaId by remember { mutableStateOf<Int?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val uploadScope = rememberCoroutineScope()
+    val launchSubtitleUpload = rememberSubtitleUploadFlow(
+        defaultLanguage = subtitleState.lang,
+        // The dialog stays open after a rejected file so the pick can be retried,
+        // which means the target episode has to survive it.
+        onRejected = { reason ->
+            uploadScope.launch { snackbarHostState.showSnackbar(reason) }
+        },
+        onConfirmed = { fileName, bytes, language, title, isShared ->
+            uploadTargetMediaId?.let { mediaId ->
+                uploadTargetMediaId = null
+                uploadScope.launch { snackbarHostState.showSnackbar("Uploading $fileName…") }
+                subtitleActions.upload(mediaId, fileName, bytes, language, title, isShared) { error ->
+                    if (error == null) viewModel.refresh()
+                    uploadScope.launch {
+                        snackbarHostState.showSnackbar(error ?: "Subtitle uploaded.")
+                    }
+                }
+            }
+        },
+    )
+
     SeriesDetailContent(
         uiState = uiState,
         onBackClick = onBackClick,
@@ -85,11 +117,55 @@ fun SeriesDetailScreen(
         onAutoDownloadSubtitle = { mediaId, onResult ->
             viewModel.autoDownloadSubtitle(mediaId, onResult)
         },
+        onSearchSubtitle = { mediaId -> subtitleActions.openSearch(mediaId) },
+        onManageSubtitles = { mediaId -> subtitleActions.openManager(mediaId) },
+        onUploadSubtitle = { mediaId ->
+            uploadTargetMediaId = mediaId
+            launchSubtitleUpload()
+        },
         onDownloadSeries = { onResult -> viewModel.downloadSeries(onResult) },
         onDeleteSeriesDownload = { onResult -> viewModel.deleteSeriesDownload(onResult) },
         onDownloadEpisode = { mediaId, onResult -> viewModel.downloadEpisode(mediaId, onResult) },
         onDeleteEpisodeDownload = { mediaId, onResult -> viewModel.deleteEpisodeDownload(mediaId, onResult) },
+        snackbarHostState = snackbarHostState,
     )
+
+    if (subtitleState.showManager) {
+        SubtitleManagerDialog(
+            subtitles = subtitleState.subtitles,
+            isLoading = subtitleState.isLoadingSubtitles,
+            deletingId = subtitleState.deletingId,
+            deleteError = subtitleState.deleteError,
+            onDelete = { subtitleId ->
+                subtitleActions.deleteSubtitle(subtitleId) { error ->
+                    if (error == null) viewModel.refresh()
+                }
+            },
+            onDismiss = { subtitleActions.closeManager() },
+        )
+    }
+
+    val searchMediaId = subtitleState.mediaId
+    if (subtitleState.showSearch && searchMediaId != null) {
+        SubtitleSearchModal(
+            mediaId = searchMediaId,
+            onDismiss = { subtitleActions.closeSearch() },
+            onDownloaded = { subtitleActions.closeSearch() },
+            searchSubtitles = { _, lang, query -> subtitleActions.search(lang, query) },
+            downloadSubtitle = { _, externalId, lang ->
+                subtitleActions.download("opensubtitles", externalId, lang) { error ->
+                    if (error == null) viewModel.refresh()
+                    uploadScope.launch {
+                        snackbarHostState.showSnackbar(error ?: "Subtitle downloaded.")
+                    }
+                }
+            },
+            isSearching = subtitleState.isSearching,
+            isDownloading = subtitleState.isDownloading,
+            searchResults = subtitleState.results,
+            selectedLang = subtitleState.lang,
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -103,6 +179,11 @@ fun SeriesDetailContent(
     onSeasonSelect: (Season) -> Unit,
     onEditEpisode: ((Episode) -> Unit)? = null,
     onAutoDownloadSubtitle: (Int, (Boolean) -> Unit) -> Unit = { _, _ -> },
+    onSearchSubtitle: (Int) -> Unit = {},
+    onUploadSubtitle: (Int) -> Unit = {},
+    onManageSubtitles: (Int) -> Unit = {},
+    // Hoisted so the screen can post upload progress into this same host.
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     onDownloadSeries: ((Boolean) -> Unit) -> Unit = {},
     onDeleteSeriesDownload: ((Boolean) -> Unit) -> Unit = {},
     onDownloadEpisode: (Int, (Boolean) -> Unit) -> Unit = { _, _ -> },
@@ -155,7 +236,6 @@ fun SeriesDetailContent(
     }
 
     Box(modifier = Modifier.fillMaxSize().background(NetflixBlack)) {
-        val snackbarHostState = remember { SnackbarHostState() }
         val coroutineScope = rememberCoroutineScope()
         // Fixed Background Backdrop
         val series = uiState.series
@@ -625,6 +705,9 @@ fun SeriesDetailContent(
                                     }
                                 }
                             },
+                            onSearchSubtitle = onSearchSubtitle,
+                            onUploadSubtitle = onUploadSubtitle,
+                            onManageSubtitles = onManageSubtitles,
                             onDownloadEpisode = { mediaId, onResult ->
                                 coroutineScope.launch {
                                     snackbarHostState.showSnackbar("Starting download to NAS...")
@@ -718,6 +801,9 @@ fun EpisodeCard(
     onClick: () -> Unit,
     onEditClick: (() -> Unit)? = null,
     onAutoDownloadSubtitle: (Int, (Boolean) -> Unit) -> Unit = { _, _ -> },
+    onSearchSubtitle: (Int) -> Unit = {},
+    onUploadSubtitle: (Int) -> Unit = {},
+    onManageSubtitles: (Int) -> Unit = {},
     onDownloadEpisode: (Int, (Boolean) -> Unit) -> Unit = { _, _ -> },
     onDeleteEpisodeDownload: (Int, (Boolean) -> Unit) -> Unit = { _, _ -> },
     isAdmin: Boolean = false,
@@ -892,6 +978,21 @@ fun EpisodeCard(
                                     showActionMenu = false
                                 }
                             }
+                        ))
+                        add(ActionMenuItem.Custom(
+                            label = "Search subtitles",
+                            icon = LucideIcons.Search,
+                            onClick = { showActionMenu = false; onSearchSubtitle(episode.mediaId) },
+                        ))
+                        add(ActionMenuItem.Custom(
+                            label = "Upload subtitle",
+                            icon = LucideIcons.Upload,
+                            onClick = { showActionMenu = false; onUploadSubtitle(episode.mediaId) },
+                        ))
+                        add(ActionMenuItem.Custom(
+                            label = "Manage subtitles",
+                            icon = LucideIcons.Subtitles,
+                            onClick = { showActionMenu = false; onManageSubtitles(episode.mediaId) },
                         ))
                         if (isCloudMedia && isAdmin) {
                             add(ActionMenuItem.Custom(

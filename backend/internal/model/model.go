@@ -91,6 +91,51 @@ type Subtitle struct {
 	IsForced    bool   `json:"is_forced"`
 	IsDefault   bool   `json:"is_default"`
 	IsSDH       bool   `json:"is_sdh"` // Subtitles for Deaf/Hard of Hearing
+	// UploadedBy is nil for system subtitles (embedded, scanned, provider-downloaded)
+	// and set for subtitles a user uploaded.
+	UploadedBy *int64 `json:"uploaded_by"`
+	// IsShared publishes an upload to every user. Ignored when UploadedBy is nil,
+	// since system subtitles are visible to everyone already.
+	IsShared  bool   `json:"is_shared"`
+	CreatedAt string `json:"created_at"` // RFC3339, empty for rows predating migration 047
+}
+
+// IsOwnedBy reports whether the subtitle is an upload belonging to userID.
+func (s *Subtitle) IsOwnedBy(userID int64) bool {
+	return s.UploadedBy != nil && *s.UploadedBy == userID
+}
+
+// IsSystemOwned reports whether the subtitle came from the server itself rather
+// than from a user. Background jobs key off this rather than off visibility:
+// a shared upload is readable by everyone but is still not something the server
+// vouches for, so it must not seed an auto-translation or suppress a download.
+func (s *Subtitle) IsSystemOwned() bool {
+	return s.UploadedBy == nil
+}
+
+// IsVisibleTo reports whether userID may see this subtitle.
+//
+// There is deliberately no admin escape hatch: a private upload is visible to
+// its owner and to nobody else. Being an administrator of the server is not a
+// reason to read what someone chose not to publish.
+func (s *Subtitle) IsVisibleTo(userID int64) bool {
+	return s.IsSystemOwned() || s.IsShared || s.IsOwnedBy(userID)
+}
+
+// CanBeDeletedBy reports whether userID may remove this subtitle.
+//
+// Anyone may remove their own upload. An admin may additionally remove what the
+// server itself produced and what a user published to everyone — but never
+// another user's private upload, which they cannot even see.
+//
+// This is what the endpoint enforces. It is wider than what the clients offer:
+// they show a delete control only for the caller's own uploads, so an admin
+// clearing out a shared subtitle is a considered act, not a stray tap.
+func (s *Subtitle) CanBeDeletedBy(userID int64, isAdmin bool) bool {
+	if s.IsOwnedBy(userID) {
+		return true
+	}
+	return isAdmin && (s.IsSystemOwned() || s.IsShared)
 }
 
 // AudioTrack represents an audio track in a media file

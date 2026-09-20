@@ -664,3 +664,66 @@ func TestRealMigrations_Rollback(t *testing.T) {
 		t.Error("media table was dropped by rollback of 004")
 	}
 }
+
+// Migration 047 is the only one that drops an indexed column on the way down,
+// which SQLite refuses unless the index goes first. Exercise the round trip.
+func TestUp047_AddsAndRemovesUploadColumns(t *testing.T) {
+	db := openTestDB(t)
+
+	if _, err := db.Exec(`
+		CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT NOT NULL);
+		CREATE TABLE media_files (id INTEGER PRIMARY KEY AUTOINCREMENT);
+		CREATE TABLE subtitles (
+			id            INTEGER PRIMARY KEY AUTOINCREMENT,
+			media_file_id INTEGER NOT NULL REFERENCES media_files(id) ON DELETE CASCADE,
+			language      TEXT DEFAULT '',
+			is_embedded   INTEGER DEFAULT 1,
+			file_path     TEXT DEFAULT ''
+		);
+		INSERT INTO media_files (id) VALUES (1);
+		INSERT INTO subtitles (media_file_id, language) VALUES (1, 'en');
+	`); err != nil {
+		t.Fatalf("seeding schema: %v", err)
+	}
+
+	runMigration(t, db, up047, "up047")
+
+	for _, col := range []string{"uploaded_by", "created_at"} {
+		if !hasColumn(t, db, "subtitles", col) {
+			t.Errorf("column subtitles.%s missing after up047", col)
+		}
+	}
+
+	// Pre-existing rows must come out public, otherwise the migration would
+	// hide subtitles that everyone could see before.
+	var uploadedBy sql.NullInt64
+	if err := db.QueryRow("SELECT uploaded_by FROM subtitles WHERE media_file_id = 1").Scan(&uploadedBy); err != nil {
+		t.Fatalf("reading migrated row: %v", err)
+	}
+	if uploadedBy.Valid {
+		t.Errorf("uploaded_by = %d for a pre-existing row, want NULL (public)", uploadedBy.Int64)
+	}
+
+	runMigration(t, db, down047, "down047")
+
+	for _, col := range []string{"uploaded_by", "created_at"} {
+		if hasColumn(t, db, "subtitles", col) {
+			t.Errorf("column subtitles.%s still present after down047", col)
+		}
+	}
+}
+
+func runMigration(t *testing.T, db *sql.DB, fn func(*sql.Tx) error, name string) {
+	t.Helper()
+	tx, err := db.Begin()
+	if err != nil {
+		t.Fatalf("begin tx for %s: %v", name, err)
+	}
+	if err := fn(tx); err != nil {
+		tx.Rollback()
+		t.Fatalf("%s: %v", name, err)
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatalf("commit %s: %v", name, err)
+	}
+}

@@ -45,6 +45,8 @@ import { getCapabilities } from '@/lib/capabilities'
 import { getPlatform } from '@velox/shared/platform'
 import { DualSubtitleOverlay } from '@/components/DualSubtitleOverlay'
 import { SubtitlePicker } from '@/components/SubtitlePicker'
+import { SubtitleSearchModal } from '@/components/SubtitleSearchModal'
+import { SubtitleUploadModal } from '@/components/SubtitleUploadModal'
 import { AudioPicker } from '@/components/AudioPicker'
 import { TrickplayPreview } from '@/components/TrickplayPreview'
 import { api } from '@velox/shared/api'
@@ -684,7 +686,9 @@ export default function WatchPage() {
   // Seek feedback
   const [seekFeedback, setSeekFeedback] = useState<{ dir: 'back' | 'fwd'; n: number } | null>(null)
   const seekAccumulatorRef = useRef(0)
-  const seekExecuteTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  // ReturnType<typeof setTimeout> rather than NodeJS.Timeout: this is browser
+  // code and the Node type definitions are not part of the app's tsconfig.
+  const seekExecuteTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Progress bar hover/drag
   const [isHoveringBar, setIsHoveringBar] = useState(false)
@@ -696,6 +700,8 @@ export default function WatchPage() {
 
   // Menus
   const [showSubtitleMenu, setShowSubtitleMenu] = useState(false)
+  const [showSubtitleSearch, setShowSubtitleSearch] = useState(false)
+  const [showSubtitleUpload, setShowSubtitleUpload] = useState(false)
   const [showAudioMenu, setShowAudioMenu] = useState(false)
   const [showSpeedMenu, setShowSpeedMenu] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
@@ -1870,7 +1876,9 @@ export default function WatchPage() {
           setIsPlaying(false)
           updateProgress({ mediaId, data: { position: duration, completed: true } })
         }}
-        onError={(e) => {
+        onError={() => {
+          // The React synthetic event carries no detail for media errors; the
+          // useful information is on the element itself.
           const rawErr = videoRef.current?.error
           log.error(
             `[Native <video> ERROR] code=${rawErr?.code}, message=${rawErr?.message}, source=${playbackSource}`,
@@ -2207,9 +2215,29 @@ export default function WatchPage() {
                           }
                           dualMode={true}
                           allowImageSubtitles={allowsImageSubtitles}
-                          mediaId={mediaId}
                           onSubtitleAdded={() => {
                             queryClient.refetchQueries({ queryKey: streamingKeys.all })
+                          }}
+                          onRequestSearch={() => {
+                            setShowSubtitleMenu(false)
+                            // The results modal covers the player, so keep the
+                            // video from running on behind it.
+                            if (isPlaying) {
+                              if (isDesktop) player.pause()
+                              else videoRef.current?.pause()
+                              setIsPlaying(false)
+                            }
+                            setShowSubtitleSearch(true)
+                          }}
+                          onRequestUpload={() => {
+                            setShowSubtitleMenu(false)
+                            // Same reason as search: the modal covers the player.
+                            if (isPlaying) {
+                              if (isDesktop) player.pause()
+                              else videoRef.current?.pause()
+                              setIsPlaying(false)
+                            }
+                            setShowSubtitleUpload(true)
                           }}
                         />
                       </div>
@@ -2709,6 +2737,32 @@ export default function WatchPage() {
           </div>
         </div>
       </div>
+
+      {/* Subtitle search / upload — full-player overlays, kept inside the
+          fullscreen container so they survive entering fullscreen. */}
+      {showSubtitleSearch && (
+        <SubtitleSearchModal
+          mediaId={mediaId}
+          defaultLang={effectiveSubtitleLanguage}
+          onClose={() => setShowSubtitleSearch(false)}
+          onSubtitleDownloaded={() => {
+            queryClient.refetchQueries({ queryKey: streamingKeys.all })
+            setShowSubtitleSearch(false)
+          }}
+        />
+      )}
+
+      {showSubtitleUpload && (
+        <SubtitleUploadModal
+          mediaId={mediaId}
+          defaultLang={effectiveSubtitleLanguage}
+          onClose={() => setShowSubtitleUpload(false)}
+          onSubtitleUploaded={() => {
+            queryClient.refetchQueries({ queryKey: streamingKeys.all })
+            setShowSubtitleUpload(false)
+          }}
+        />
+      )}
 
       {/* Watched Warning Overlay */}
       {showWatchedWarning && (

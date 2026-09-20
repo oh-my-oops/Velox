@@ -33,6 +33,18 @@ type AuthService struct {
 	sessionRepo      *repository.SessionRepo
 	jwtManager       *auth.JWTManager
 	db               *sql.DB
+
+	// userDataCleanup runs just before a user record is deleted, while their
+	// rows are still present. Optional; see SetUserDataCleanup.
+	userDataCleanup func(context.Context, int64) error
+}
+
+// SetUserDataCleanup registers a callback invoked immediately before a user is
+// deleted. It exists so on-disk artefacts owned by the user (uploaded subtitles,
+// for instance) can be removed while the rows naming them still exist, without
+// AuthService having to know about those services.
+func (s *AuthService) SetUserDataCleanup(fn func(context.Context, int64) error) {
+	s.userDataCleanup = fn
 }
 
 // NewAuthService creates a new auth service
@@ -407,6 +419,15 @@ func (s *AuthService) DeleteUser(ctx context.Context, id int64, deletedBy int64)
 
 	// Delete all sessions first
 	_ = s.LogoutAll(ctx, id)
+
+	// Run registered cleanup while the user's rows are still queryable — after
+	// the delete, ON DELETE CASCADE has already removed the records that say
+	// which files on disk belonged to them.
+	if s.userDataCleanup != nil {
+		if err := s.userDataCleanup(ctx, id); err != nil {
+			log.Printf("user %d data cleanup failed, continuing with account deletion: %v", id, err)
+		}
+	}
 
 	return s.userRepo.Delete(ctx, id)
 }

@@ -44,6 +44,8 @@ export {
   useSubtitleSearch,
   useDownloadSubtitle,
   useAutoDownloadSubtitle,
+  useUploadSubtitle,
+  useDeleteSubtitle,
   useTranslateSubtitle,
   // Metadata ops
   useRefreshMetadata,

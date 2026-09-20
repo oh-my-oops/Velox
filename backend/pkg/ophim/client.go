@@ -19,6 +19,9 @@ const (
 // Client is a HTTP Client to communicate with OPhim public API
 type Client struct {
 	httpClient *http.Client
+	// baseURL is overridable so tests can point at a local server instead of
+	// depending on the live API being reachable and unchanged.
+	baseURL string
 }
 
 // New creates a new OPhim client
@@ -27,6 +30,7 @@ func New() *Client {
 		httpClient: &http.Client{
 			Timeout: 10 * time.Second,
 		},
+		baseURL: baseURL,
 	}
 }
 
@@ -54,6 +58,10 @@ func (c *Client) GetRecentMovies(ctx context.Context, page int) (*PageResponse, 
 		return nil, err
 	}
 
+	if !results.Status {
+		return nil, fmt.Errorf("ophim api error: %s", results.Message)
+	}
+
 	return &results, nil
 }
 
@@ -78,7 +86,7 @@ func (c *Client) GetMovieDetails(ctx context.Context, slug string) (*MovieDetail
 
 // newRequest creates a new HTTP request with context
 func (c *Client) newRequest(ctx context.Context, method, path string, params url.Values) (*http.Request, error) {
-	u := baseURL + path
+	u := c.baseURL + path
 	if params != nil {
 		u += "?" + params.Encode()
 	}

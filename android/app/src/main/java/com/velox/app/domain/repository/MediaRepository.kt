@@ -74,9 +74,29 @@ interface MediaRepository {
     suspend fun getMediaWithFilesInfo(mediaId: Int): Result<MediaWithFilesInfo>
 
     // Subtitles
-    suspend fun searchSubtitles(mediaId: Int, lang: String): Result<List<SubtitleSearchResult>>
+    suspend fun searchSubtitles(
+        mediaId: Int,
+        lang: String,
+        query: String? = null,
+    ): Result<List<SubtitleSearchResult>>
     suspend fun downloadSubtitle(mediaId: Int, provider: String, externalId: String, language: String): Result<Unit>
     suspend fun autoDownloadSubtitle(mediaId: Int): Result<Unit>
+
+    /**
+     * Uploads a user-supplied subtitle. Callers pass the already-read bytes so
+     * that reading the content URI, which needs a ContentResolver, stays in the
+     * presentation layer.
+     */
+    suspend fun uploadSubtitle(
+        mediaId: Int,
+        fileName: String,
+        bytes: ByteArray,
+        language: String,
+        title: String? = null,
+        isShared: Boolean = false,
+    ): Result<Unit>
+    /** Removes a subtitle. Only offered for tracks the server marked can_delete. */
+    suspend fun deleteSubtitle(subtitleId: Int): Result<Unit>
     suspend fun translateSubtitle(subtitleId: Int, targetLanguage: String): Result<Unit>
     suspend fun getSubtitleContent(fileId: Int, subId: Int): Result<String>
 

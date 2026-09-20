@@ -59,11 +59,26 @@ function normalizeLangCode(code: string | null | undefined): string {
   return ISO_639_2_TO_1[lower] ?? lower
 }
 
+// Spelled out in full because Tailwind only picks up class names it can find
+// literally in the source — an interpolated `${position}` would not be emitted.
+const OVERLAY_CLASSES = {
+  absolute:
+    'pointer-events-auto absolute inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm',
+  fixed:
+    'pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm',
+} as const
+
 interface SubtitleSearchModalProps {
   mediaId: number
   defaultLang?: string | null
   onClose: () => void
   onSubtitleDownloaded: () => void
+  /**
+   * 'absolute' fills the nearest positioned ancestor, which is what the player
+   * overlay needs so the modal stays inside the fullscreened element.
+   * 'fixed' covers the viewport, for use on a normal scrolling page.
+   */
+  position?: 'absolute' | 'fixed'
 }
 
 function subtitleFormatPriority(format: string): number {
@@ -88,13 +103,19 @@ export function SubtitleSearchModal({
   defaultLang,
   onClose,
   onSubtitleDownloaded,
+  position = 'absolute',
 }: SubtitleSearchModalProps) {
   const [lang, setLang] = useState(normalizeLangCode(defaultLang))
   const [downloaded, setDownloaded] = useState<Set<string>>(new Set())
   const [downloadError, setDownloadError] = useState<string | null>(null)
   const { error: showToastError } = useToast()
 
-  const { data: results, isLoading, refetch } = useSubtitleSearch(mediaId, lang)
+  // `queryInput` is what the user is typing; `query` is what was submitted and
+  // feeds the request key, so results don't refetch on every keystroke.
+  const [queryInput, setQueryInput] = useState('')
+  const [query, setQuery] = useState('')
+
+  const { data: results, isLoading, refetch } = useSubtitleSearch(mediaId, lang, query)
   const downloadMutation = useDownloadSubtitle(mediaId)
 
   // Re-search when language changes
@@ -137,7 +158,7 @@ export function SubtitleSearchModal({
   })
 
   return (
-    <div className="pointer-events-auto absolute inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+    <div className={OVERLAY_CLASSES[position]}>
       <div className="w-[480px] max-h-[80vh] rounded-xl bg-[#1a1a1a] shadow-2xl ring-1 ring-white/10 overflow-hidden flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5">
@@ -169,6 +190,35 @@ export function SubtitleSearchModal({
           </Select>
         </div>
 
+        {/* Free-text query — empty means "match on the video's file name" */}
+        <form
+          className="flex items-center gap-2 border-b border-white/10 px-5 py-3"
+          onSubmit={(e) => {
+            e.preventDefault()
+            setDownloadError(null)
+            const next = queryInput.trim()
+            // Re-submitting the same text leaves the request key untouched, so
+            // nothing would refetch within staleTime — force it by hand.
+            if (next === query) refetch()
+            else setQuery(next)
+          }}
+        >
+          <input
+            type="text"
+            value={queryInput}
+            onChange={(e) => setQueryInput(e.target.value)}
+            placeholder="Search by title — leave empty to match the file name"
+            className="min-w-0 flex-1 rounded-lg bg-white/8 px-3 py-2 text-sm text-white outline-none ring-1 ring-white/10 placeholder:text-white/30 focus:ring-white/30"
+          />
+          <button
+            type="submit"
+            disabled={isLoading}
+            className="shrink-0 rounded-lg bg-white/10 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-white/20 disabled:opacity-40"
+          >
+            <LuSearch size={16} />
+          </button>
+        </form>
+
         {downloadError && (
           <div className="border-b border-red-500/20 bg-red-500/10 px-5 py-3 text-sm text-red-300">
             {downloadError}
@@ -185,7 +235,9 @@ export function SubtitleSearchModal({
 
           {!isLoading && results?.length === 0 && (
             <div className="py-12 text-center text-sm text-white/40">
-              No subtitles found for this language.
+              {query
+                ? `No subtitles found for “${query}” in this language.`
+                : 'No subtitles found for this language.'}
             </div>
           )}
 

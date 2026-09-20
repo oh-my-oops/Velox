@@ -20,7 +20,9 @@ async function bootstrap() {
     const serverUrl = await getServerUrl()
     if (!serverUrl) {
       const platform = (await import('@velox/shared/platform')).getPlatform()
-      await platform.secureStorage.removeItem('velox-auth').catch(() => {})
+      // removeItem is allowed to be sync or async depending on the adapter, so
+      // normalise before attaching the handler.
+      await Promise.resolve(platform.secureStorage.removeItem('velox-auth')).catch(() => {})
     }
   }
 

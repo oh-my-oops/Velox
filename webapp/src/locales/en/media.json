@@ -60,12 +60,19 @@
     "noEpisodes": "No episodes found",
     "percentWatched": "{{percent}}% watched",
     "metadataLocked": "Metadata locked",
-    "seriesNotFound": "Series not found"
+    "seriesNotFound": "Series not found",
+    "watched": "Watched"
   },
   "browse": {
     "title": "Browse",
     "back": "Back",
     "empty": "No media in this folder",
     "folders": "Folders ({{count}})"
+  },
+  "subtitles": {
+    "autoDownload": "Auto-download subtitles",
+    "search": "Search subtitles",
+    "upload": "Upload subtitle",
+    "manage": "Manage subtitles"
   }
 }

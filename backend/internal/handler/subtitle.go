@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/thawng/velox/internal/auth"
 	"github.com/thawng/velox/internal/model"
 	"github.com/thawng/velox/internal/service"
 )
@@ -27,7 +28,13 @@ func (h *SubtitleHandler) ListByMediaFile(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	subtitles, err := h.svc.ListByMediaFile(r.Context(), mediaFileID)
+	userID, _, ok := auth.UserFromContext(r.Context())
+	if !ok {
+		respondError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	subtitles, err := h.svc.ListByMediaFile(r.Context(), mediaFileID, userID)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -159,9 +166,19 @@ func (h *SubtitleHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.svc.Delete(r.Context(), id); err != nil {
+	userID, isAdmin, ok := auth.UserFromContext(r.Context())
+	if !ok {
+		respondError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	if err := h.svc.Delete(r.Context(), id, userID, isAdmin); err != nil {
 		if errors.Is(err, service.ErrNotFound) {
 			respondError(w, http.StatusNotFound, "subtitle not found")
+			return
+		}
+		if errors.Is(err, service.ErrForbidden) {
+			respondError(w, http.StatusForbidden, "only an admin can delete this subtitle")
 			return
 		}
 		respondError(w, http.StatusInternalServerError, err.Error())
@@ -178,10 +195,19 @@ func (h *SubtitleHandler) Serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	w.Header().Set("Content-Type", "text/vtt; charset=utf-8")
-	w.Header().Set("Cache-Control", "public, max-age=3600")
+	userID, _, ok := auth.UserFromContext(r.Context())
+	if !ok {
+		respondError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
 
-	data, err := h.svc.ServeContent(r.Context(), subtitleID)
+	w.Header().Set("Content-Type", "text/vtt; charset=utf-8")
+	// "private": subtitles can be a user's own upload, so a shared cache must
+	// never hold one and hand it to a different user. Browser caching, which is
+	// where the win actually is, still applies.
+	w.Header().Set("Cache-Control", "private, max-age=3600")
+
+	data, err := h.svc.ServeContent(r.Context(), subtitleID, userID)
 	if errors.Is(err, service.ErrNotFound) {
 		respondError(w, http.StatusNotFound, "subtitle content not found")
 		return

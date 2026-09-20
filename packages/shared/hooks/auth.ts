@@ -67,7 +67,9 @@ const profileApi = {
   getProfile: () => api.get<User>('/profile'),
   updateProfile: (data: UpdateProfileRequest) => api.patch<User>('/profile', data),
   getPreferences: () => api.get<UserPreferences>('/profile/preferences'),
-  updatePreferences: (data: UserPreferences) =>
+  // Partial: the server merges the body onto the stored preferences, so callers
+  // may send only the fields they are changing.
+  updatePreferences: (data: Partial<UserPreferences>) =>
     api.put<UserPreferences>('/profile/preferences', data),
 }
 

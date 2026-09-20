@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router'
 import {
   useDismissProgress,
@@ -8,6 +10,7 @@ import {
   useAutoDownloadSubtitle,
   useDownloadToNas,
   useRemoveDownloadFromNas,
+  streamingKeys,
 } from '@/hooks/stores/useMedia'
 import { usePlayerStore } from '@/stores/player'
 import {
@@ -21,12 +24,18 @@ import {
   LuDownload,
   LuLoaderCircle,
   LuTrash,
+  LuUpload,
+  LuCaptions,
+  LuSearch,
 } from 'react-icons/lu'
 import { useToast } from '@/components/Toast'
 import { copyTextToClipboard } from '@/lib/clipboard'
 import { ResponsiveImage } from '@/components/ResponsiveImage'
 import { ActionMenu } from '@/components/ActionMenu'
 import type { ActionMenuItem } from '@/components/ActionMenu'
+import { SubtitleUploadModal } from '@/components/SubtitleUploadModal'
+import { SubtitleSearchModal } from '@/components/SubtitleSearchModal'
+import { SubtitleManagerModal } from '@/components/SubtitleManagerModal'
 import type { Episode } from '@/types/api'
 import { useTranslation } from '@/hooks/useTranslation'
 
@@ -39,6 +48,7 @@ interface EpisodeCardProps {
 export function EpisodeCard({ episode, isAdmin, onEdit }: EpisodeCardProps) {
   const { t } = useTranslation('media')
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const { data: progress } = useProgress(episode.media_id)
   const { mutate: updateProgress } = useUpdateProgress()
   const { mutate: dismissProgress } = useDismissProgress()
@@ -57,6 +67,9 @@ export function EpisodeCard({ episode, isAdmin, onEdit }: EpisodeCardProps) {
     onError: () => showToastError(t('actions.copyStreamUrlFailed')),
   })
   const [copied, setCopied] = useState(false)
+  const [showSubtitleUpload, setShowSubtitleUpload] = useState(false)
+  const [showSubtitleSearch, setShowSubtitleSearch] = useState(false)
+  const [showSubtitleManager, setShowSubtitleManager] = useState(false)
   const { mutate: autoDownloadSub, isPending: isDownloadingSub } = useAutoDownloadSubtitle(
     episode.media_id,
   )
@@ -99,7 +112,7 @@ export function EpisodeCard({ episode, isAdmin, onEdit }: EpisodeCardProps) {
       },
     },
     {
-      label: t('actions.playFromBeginning', { defaultValue: 'Xem từ đầu' }),
+      label: t('actions.fromBeginning'),
       icon: <LuRotateCcw size={16} />,
       onClick: () => {
         usePlayerStore.getState().setLastPosition(episode.media_id, 0)
@@ -126,6 +139,21 @@ export function EpisodeCard({ episode, isAdmin, onEdit }: EpisodeCardProps) {
         })
       },
       disabled: isDownloadingSub,
+    },
+    {
+      label: t('subtitles.search', 'Search subtitles'),
+      icon: <LuSearch size={16} />,
+      onClick: () => setShowSubtitleSearch(true),
+    },
+    {
+      label: t('subtitles.upload', 'Upload subtitle'),
+      icon: <LuUpload size={16} />,
+      onClick: () => setShowSubtitleUpload(true),
+    },
+    {
+      label: t('subtitles.manage', 'Manage subtitles'),
+      icon: <LuCaptions size={16} />,
+      onClick: () => setShowSubtitleManager(true),
     },
     {
       label: t('actions.editMetadata'),
@@ -277,6 +305,47 @@ export function EpisodeCard({ episode, isAdmin, onEdit }: EpisodeCardProps) {
         </Link>
         <ActionMenu items={menuItems} isAdmin={isAdmin} size={18} />
       </div>
+
+      {/* Portalled to body: the card sets backdrop-blur, which would otherwise
+          become the containing block for these modals' fixed overlay. */}
+      {showSubtitleUpload &&
+        createPortal(
+          <SubtitleUploadModal
+            mediaId={episode.media_id}
+            position="fixed"
+            onClose={() => setShowSubtitleUpload(false)}
+            onSubtitleUploaded={() => {
+              setShowSubtitleUpload(false)
+              // The upload hook deliberately invalidates nothing — it is also used
+              // from the player, where a refetch would reload the video. Here there
+              // is no player, so refresh this title's tracks; otherwise the manager
+              // opens on a cached list without the file just uploaded.
+              queryClient.refetchQueries({
+                queryKey: streamingKeys.playbackInfo(episode.media_id),
+              })
+            }}
+          />,
+          document.body,
+        )}
+
+      {/* Already portals itself, so it needs no wrapper here. */}
+      {showSubtitleManager && (
+        <SubtitleManagerModal
+          mediaId={episode.media_id}
+          onClose={() => setShowSubtitleManager(false)}
+        />
+      )}
+
+      {showSubtitleSearch &&
+        createPortal(
+          <SubtitleSearchModal
+            mediaId={episode.media_id}
+            position="fixed"
+            onClose={() => setShowSubtitleSearch(false)}
+            onSubtitleDownloaded={() => setShowSubtitleSearch(false)}
+          />,
+          document.body,
+        )}
     </div>
   )
 }

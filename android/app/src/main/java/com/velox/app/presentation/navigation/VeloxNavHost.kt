@@ -331,6 +331,14 @@ fun VeloxNavHost(
                     onSettingsClick = {
                         navController.navigate(Screen.Settings.route)
                     },
+                    onSignedOut = {
+                        // Clear the whole stack: nothing behind login should be
+                        // reachable with the back button once signed out.
+                        navController.navigate(Screen.Login.route) {
+                            popUpTo(navController.graph.id) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
                 )
             }
 

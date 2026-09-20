@@ -99,8 +99,14 @@ data class PlayerUiState(
     val showSubtitleSearch: Boolean = false,
     val subtitleSearchResults: List<SubtitleSearchResultUi> = emptyList(),
     val subtitleSearchLang: String = "en",
+    val subtitleSearchQuery: String = "",
     val isSearchingSubtitles: Boolean = false,
     val isDownloadingSubtitle: Boolean = false,
+
+    // Subtitle upload
+    val isUploadingSubtitle: Boolean = false,
+    /** One-shot outcome of the last upload, shown then cleared by the UI. */
+    val subtitleUploadMessage: String? = null,
 
     // Up next / next episode
     val showUpNext: Boolean = false,
@@ -204,6 +210,9 @@ interface PlayerActions {
 
     fun loadPlaybackInfo()
     fun togglePlayPause()
+
+    /** Pauses if playing, no-op otherwise. For overlays that hide the video. */
+    fun pausePlayback()
     fun seekTo(positionMs: Long)
     fun seekForward(seconds: Int = 5)
     fun seekBackward(seconds: Int = 5)
@@ -241,8 +250,21 @@ interface PlayerActions {
     fun saveProgress(completed: Boolean = false)
     fun showSubtitleSearch()
     fun hideSubtitleSearch()
-    fun searchSubtitles(lang: String)
+    /** query is free text; blank means "derive it from the media's metadata". */
+    fun searchSubtitles(lang: String, query: String = "")
     fun downloadSubtitle(provider: String, externalId: String, language: String)
+
+    /**
+     * Uploads a subtitle the user picked from storage. The caller reads the
+     * content URI into [bytes] because doing so needs a ContentResolver, which
+     * the ViewModel deliberately does not hold.
+     */
+    fun uploadSubtitle(fileName: String, bytes: ByteArray, language: String, title: String?, isShared: Boolean)
+
+    /** Reports a client-side rejection (bad extension, too large) to the user. */
+    fun showSubtitleUploadMessage(message: String)
+
+    fun consumeSubtitleUploadMessage()
     fun translateSubtitle(subtitleId: Int, targetLanguage: String)
     fun showWatchedWarning()
     fun hideWatchedWarning()
@@ -691,6 +713,13 @@ class PlayerViewModel @Inject constructor(
         return PlaybackMetadata(title = title, subtitle = subtitle, artwork = artwork)
     }
 
+    override fun pausePlayback() {
+        _player?.takeIf { it.isPlaying }?.let { player ->
+            player.pause()
+            _uiState.update { it.copy(showControls = true) }
+        }
+    }
+
     override fun togglePlayPause() {
         _player?.let { player ->
             if (player.isPlaying) {
@@ -1106,6 +1135,8 @@ class PlayerViewModel @Inject constructor(
 
     // Subtitle search
     override fun showSubtitleSearch() {
+        // The results sheet covers the video, so don't leave it playing behind.
+        pausePlayback()
         _uiState.update { it.copy(showSubtitleSearch = true) }
     }
 
@@ -1113,10 +1144,17 @@ class PlayerViewModel @Inject constructor(
         _uiState.update { it.copy(showSubtitleSearch = false) }
     }
 
-    override fun searchSubtitles(lang: String) {
-        _uiState.update { it.copy(isSearchingSubtitles = true, subtitleSearchLang = lang, subtitleSearchResults = emptyList()) }
+    override fun searchSubtitles(lang: String, query: String) {
+        _uiState.update {
+            it.copy(
+                isSearchingSubtitles = true,
+                subtitleSearchLang = lang,
+                subtitleSearchQuery = query,
+                subtitleSearchResults = emptyList(),
+            )
+        }
         viewModelScope.launch {
-            mediaRepository.searchSubtitles(mediaId, lang)
+            mediaRepository.searchSubtitles(mediaId, lang, query)
                 .onSuccess { results ->
                     _uiState.update { state ->
                         state.copy(
@@ -1152,6 +1190,45 @@ class PlayerViewModel @Inject constructor(
                     _uiState.update { it.copy(isDownloadingSubtitle = false) }
                 }
         }
+    }
+
+    override fun uploadSubtitle(
+        fileName: String,
+        bytes: ByteArray,
+        language: String,
+        title: String?,
+        isShared: Boolean,
+    ) {
+        _uiState.update {
+            it.copy(isUploadingSubtitle = true, subtitleUploadMessage = "Uploading $fileName…")
+        }
+        viewModelScope.launch {
+            mediaRepository.uploadSubtitle(mediaId, fileName, bytes, language, title, isShared)
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(isUploadingSubtitle = false, subtitleUploadMessage = "Subtitle uploaded.")
+                    }
+                    // Refresh playback info to pick up the new subtitle track
+                    loadPlaybackInfo()
+                }
+                .onFailure { error ->
+                    // The backend says exactly why it was rejected; show that.
+                    _uiState.update {
+                        it.copy(
+                            isUploadingSubtitle = false,
+                            subtitleUploadMessage = error.message ?: "Failed to upload subtitle.",
+                        )
+                    }
+                }
+        }
+    }
+
+    override fun showSubtitleUploadMessage(message: String) {
+        _uiState.update { it.copy(subtitleUploadMessage = message) }
+    }
+
+    override fun consumeSubtitleUploadMessage() {
+        _uiState.update { it.copy(subtitleUploadMessage = null) }
     }
 
     // Subtitle translate

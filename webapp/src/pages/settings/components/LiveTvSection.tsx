@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useTranslation } from '@/hooks/useTranslation'
 import { useLiveTVPlaylists } from '@/hooks/stores/useLiveTV'
 import type { LivePlaylist } from '@/hooks/stores/useLiveTV'
 import { useQueryClient, useMutation } from '@tanstack/react-query'
@@ -7,7 +6,6 @@ import { api } from '@velox/shared/api'
 import { LuTv, LuPlus, LuRefreshCw, LuTrash2 } from 'react-icons/lu'
 
 export function LiveTvSection() {
-  const { t } = useTranslation('settings')
   const { data: playlists = [], isLoading } = useLiveTVPlaylists()
   const queryClient = useQueryClient()
 

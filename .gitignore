@@ -65,3 +65,12 @@ desktop/dist/
 pnpm-lock.yaml
 .pnpm-store/
 deploy-nas.sh
+
+# === Build artifacts (release outputs) ===
+/dist/
+*.apk
+
+# === Local scratch / experiments ===
+.scratch/
+*.m3u
+filter_m3u*.py

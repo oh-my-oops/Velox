@@ -5,6 +5,8 @@ import com.velox.app.data.dto.livetv.LiveGroupDto
 import com.velox.app.data.dto.livetv.LiveProgramDto
 import com.velox.app.data.dto.livetv.ToggleHiddenResponse
 import com.velox.app.data.model.*
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import retrofit2.Response
 import retrofit2.http.*
 
@@ -495,10 +497,13 @@ interface VeloxApi {
     suspend fun refreshAllMetadata(): Response<DataWrapper<Map<String, Int>>>
 
     // Subtitles - Search
+    // query is optional: null lets the server derive one from the media's own
+    // metadata, a value overrides it along with the imdb/tmdb/season filters.
     @GET("media/{id}/subtitles/search")
     suspend fun searchSubtitles(
         @Path("id") mediaId: Int,
         @Query("lang") lang: String,
+        @Query("q") query: String? = null,
     ): Response<DataWrapper<List<SubtitleSearchResultDto>>>
 
     // Subtitles - Download
@@ -512,6 +517,30 @@ interface VeloxApi {
     suspend fun autoDownloadSubtitle(
         @Path("id") mediaId: Int,
     ): Response<DataWrapper<Any>>
+
+    // Subtitles - Upload (multipart). The uploaded subtitle is private to the
+    // uploading user unless is_shared is sent, which publishes it to everyone.
+    @Multipart
+    @POST("media/{id}/subtitles/upload")
+    suspend fun uploadSubtitle(
+        @Path("id") mediaId: Int,
+        @Part file: MultipartBody.Part,
+        @Part("language") language: RequestBody,
+        @Part("title") title: RequestBody? = null,
+        @Part("is_shared") isShared: RequestBody? = null,
+    ): Response<DataWrapper<SubtitleDto>>
+
+    // Subtitles - Delete. The server decides who may: admins anything, everyone
+    // else only their own upload.
+    //
+    // MessageResponse, like every other DELETE here. Not DataWrapper<Any>: the
+    // converter is built when Retrofit creates this proxy, and kotlinx.serialization
+    // has no serializer for Any, so that fails before a request is ever sent. The
+    // server answers 204 with no body, so nothing is decoded either way.
+    @DELETE("subtitles/{id}")
+    suspend fun deleteSubtitle(
+        @Path("id") subtitleId: Int,
+    ): Response<MessageResponse>
 
     // Subtitles - Translate
     @POST("subtitles/{id}/translate")

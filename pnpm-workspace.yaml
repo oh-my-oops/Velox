@@ -4,3 +4,10 @@ packages:
   - 'webapp'
   - 'mobile'
   - 'desktop'
+
+# pnpm 10+ reads overrides from here, not from the "pnpm" field in package.json.
+# Leaving them in package.json makes `pnpm install --frozen-lockfile` fail on a
+# clean checkout: the config resolves to no overrides while the lockfile has two.
+overrides:
+  wrap-ansi: 7.0.0
+  string-width: 4.2.3

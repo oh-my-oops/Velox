@@ -188,10 +188,12 @@ async function fetchWithAuth<T>(endpoint: string, options: RequestInit = {}): Pr
 export const api = {
   get: <T>(endpoint: string) => fetchWithAuth<T>(endpoint, { method: 'GET' }),
 
-  post: <T>(endpoint: string, body: unknown) =>
+  // body is optional: several endpoints are pure triggers (auto-download,
+  // refresh, probe) that take no payload.
+  post: <T>(endpoint: string, body?: unknown) =>
     fetchWithAuth<T>(endpoint, {
       method: 'POST',
-      body: JSON.stringify(body),
+      body: body === undefined ? undefined : JSON.stringify(body),
     }),
 
   patch: <T>(endpoint: string, body: unknown) =>
@@ -206,7 +208,9 @@ export const api = {
       body: JSON.stringify(body),
     }),
 
-  delete: (endpoint: string) => fetchWithAuth<void>(endpoint, { method: 'DELETE' }),
+  // Defaults to void, but some delete endpoints return a summary payload
+  // (how many items were removed, for instance).
+  delete: <T = void>(endpoint: string) => fetchWithAuth<T>(endpoint, { method: 'DELETE' }),
 
   uploadFormData: <T>(endpoint: string, formData: FormData): Promise<T> =>
     fetchWithAuth<T>(endpoint, { method: 'POST', body: formData }),

@@ -28,8 +28,10 @@ func (h *SubtitleSearchHandler) Search(w http.ResponseWriter, r *http.Request) {
 	}
 
 	lang := r.URL.Query().Get("lang")
+	// Optional free-text override; empty means "derive the query from metadata".
+	query := r.URL.Query().Get("q")
 
-	results, err := h.svc.Search(r.Context(), mediaID, lang)
+	results, err := h.svc.Search(r.Context(), mediaID, lang, query)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, "subtitle search failed")
 		return

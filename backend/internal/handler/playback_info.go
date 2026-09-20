@@ -108,7 +108,10 @@ func (h *PlaybackHandler) GetPlaybackInfo(w http.ResponseWriter, r *http.Request
 
 	go func() {
 		defer wg.Done()
-		subtitles, subtitleErr = h.subtitleSvc.ListByMediaFile(ctx, primaryFile.ID)
+		// Scoped to the requesting user: this is the list WatchPage actually
+		// renders, so private uploads must be filtered here too, not only on
+		// the /api/media-files/{id}/subtitles endpoint.
+		subtitles, subtitleErr = h.subtitleSvc.ListByMediaFile(ctx, primaryFile.ID, userID)
 		subtitles = filterPlayableSubtitles(subtitles, supportsSubtitleBurnIn())
 	}()
 
@@ -488,12 +491,13 @@ func (h *PlaybackHandler) GetPlaybackInfo(w http.ResponseWriter, r *http.Request
 			continue
 		}
 		resp.SubtitleTracks = append(resp.SubtitleTracks, SubtitleTrackInfo{
-			ID:        int(sub.ID),
-			Language:  sub.Language,
-			Label:     sub.Title,
-			Format:    normalized,
-			IsDefault: sub.IsDefault,
-			IsImage:   isImage,
+			ID:          int(sub.ID),
+			Language:    sub.Language,
+			Label:       sub.Title,
+			Format:      normalized,
+			IsDefault:   sub.IsDefault,
+			IsImage:     isImage,
+			IsOwnUpload: sub.IsOwnedBy(userID),
 		})
 	}
 

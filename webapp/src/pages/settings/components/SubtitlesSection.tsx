@@ -15,6 +15,7 @@ import {
   useAutoTranslateSettings,
   useUpdateAutoTranslateSettings,
 } from '@/hooks/stores/useSettings'
+import type { AITranslationProvider } from '@/hooks/stores/useSettings'
 import { useTranslation } from '@/hooks/useTranslation'
 import { SectionHeader, Field, Spinner, inputClass } from './shared'
 
@@ -303,7 +304,7 @@ function AITranslationCard() {
   const { t } = useTranslation('settings')
   const { data: settings, isLoading } = useAITranslationSettings()
   const { mutate: updateSettings, isPending: isSaving } = useUpdateAITranslationSettings()
-  const [editedProvider, setEditedProvider] = useState<string | null>(null)
+  const [editedProvider, setEditedProvider] = useState<AITranslationProvider | null>(null)
   const [editedApiKey, setEditedApiKey] = useState<string | null>(null)
   const [editedBaseUrl, setEditedBaseUrl] = useState<string | null>(null)
   const [editedModel, setEditedModel] = useState<string | null>(null)
@@ -324,7 +325,8 @@ function AITranslationCard() {
   const model = editedModel ?? settings?.model ?? ''
   const isEnabled = provider !== ''
 
-  const providerOptions = [
+  // Typed so the select can only ever offer values the settings API accepts.
+  const providerOptions: { value: AITranslationProvider; label: string }[] = [
     { value: '', label: t('providers.aiTranslation.disabled') },
     { value: 'openai_compatible', label: t('providers.aiTranslation.providers.openai') },
     { value: 'gemini_compatible', label: t('providers.aiTranslation.providers.gemini') },
@@ -349,7 +351,7 @@ function AITranslationCard() {
     )
   }
 
-  const handleProviderChange = (nextProvider: string) => {
+  const handleProviderChange = (nextProvider: AITranslationProvider) => {
     setEditedProvider(nextProvider)
     setEditedBaseUrl(
       nextProvider === ''
@@ -384,7 +386,9 @@ function AITranslationCard() {
         <Field label={t('providers.aiTranslation.provider')} compact>
           <Select
             value={provider}
-            onChange={(e) => handleProviderChange(e.target.value)}
+            // Safe narrowing: every option below comes from providerOptions,
+            // which is typed to the same union.
+            onChange={(e) => handleProviderChange(e.target.value as AITranslationProvider)}
             className="w-full"
           >
             {providerOptions.map((option) => (
@@ -705,9 +709,7 @@ function AutoTranslateCard() {
         </label>
       </div>
 
-      <p className="mb-4 text-xs text-gray-400">
-        {t('subtitles.autoTranslateDescription')}
-      </p>
+      <p className="mb-4 text-xs text-gray-400">{t('subtitles.autoTranslateDescription')}</p>
 
       <div
         className={`transition-opacity ${enabled ? 'opacity-100' : 'pointer-events-none opacity-50'}`}

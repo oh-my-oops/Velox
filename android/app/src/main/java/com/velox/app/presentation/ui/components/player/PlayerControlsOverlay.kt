@@ -1,5 +1,7 @@
 package com.velox.app.presentation.ui.components.player
 
+import android.widget.Toast
+import com.velox.app.presentation.ui.components.rememberSubtitleUploadFlow
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -22,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.buildAnnotatedString
@@ -95,6 +98,24 @@ internal fun PlayerControlsOverlay(
     var showSettingsMenu by remember { mutableStateOf(false) }
     var showRemainingTime by remember { mutableStateOf(true) }
     val isTranslatingSubtitle by actions.isTranslatingSubtitle.collectAsStateWithLifecycle()
+
+    val context = LocalContext.current
+    val launchSubtitleUpload = rememberSubtitleUploadFlow(
+        defaultLanguage = uiState.subtitleSearchLang,
+        onRejected = { actions.showSubtitleUploadMessage(it) },
+        onConfirmed = { fileName, bytes, language, title, isShared ->
+            actions.uploadSubtitle(fileName, bytes, language, title, isShared)
+        },
+    )
+
+    // The player has no snackbar host, and uiState.error replaces the whole
+    // control layer, so upload outcomes go out as a toast over the video.
+    uiState.subtitleUploadMessage?.let { message ->
+        LaunchedEffect(message) {
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            actions.consumeSubtitleUploadMessage()
+        }
+    }
 
     LaunchedEffect(showSubtitleMenu, showSubtitleTranslate, showAudioMenu, showSpeedMenu, showSettingsMenu) {
         onMenuOpenChange(showSubtitleMenu || showSubtitleTranslate || showAudioMenu || showSpeedMenu || showSettingsMenu)
@@ -211,7 +232,13 @@ internal fun PlayerControlsOverlay(
                                         onSelectPrimary = { actions.selectSubtitleTrack(it) },
                                         onSelectSecondary = { actions.selectSecondarySubtitleTrack(it) },
                                         onSearchSubtitles = { actions.showSubtitleSearch() },
-                                        onTranslateSubtitles = { showSubtitleTranslate = true }
+                                        onTranslateSubtitles = { showSubtitleTranslate = true },
+                                        onUploadSubtitle = {
+                                            // The system picker takes over the screen, so stop
+                                            // the video rather than let it play out of sight.
+                                            actions.pausePlayback()
+                                            launchSubtitleUpload()
+                                        }
                                     )
                                 }
                             }

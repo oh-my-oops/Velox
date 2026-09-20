@@ -67,8 +67,11 @@ export function useLibraryAccess(userId: number) {
 export function useSetLibraryAccess() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ userId, libraryId, accessType }: { userId: number; libraryId: number; accessType: string }) =>
-      api.put(`/users/${userId}/library-access`, { library_ids: [libraryId] }),
+    // The endpoint replaces the user's whole access list, so pass every library
+    // the user should keep — sending a single id revokes access to the rest.
+    // There is no per-library access type on the server.
+    mutationFn: ({ userId, libraryIds }: { userId: number; libraryIds: number[] }) =>
+      api.put(`/users/${userId}/library-access`, { library_ids: libraryIds }),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: userKeys.libraryAccess(variables.userId) })
     },

@@ -1,4 +1,3 @@
-import { useTranslation } from '@/hooks/useTranslation'
 import { useState } from 'react'
 import { Select } from '@/components/ui/Select'
 import {
@@ -73,8 +72,6 @@ const DEFAULT_LIB_FORM: LibraryFormData = {
 }
 
 export function LibrariesSection() {
-  const { t } = useTranslation('settings')
-
   const { data: libraries, isLoading } = useLibraries()
   const { mutate: createLibrary, isPending: isCreating } = useCreateLibrary()
   const { mutate: deleteLibrary } = useDeleteLibrary()

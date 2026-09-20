@@ -38,7 +38,10 @@ export const LiveTVPlayer = forwardRef<LiveTVPlayerHandle, LiveTVPlayerProps>(fu
   const [isBuffering, setIsBuffering] = useState(false)
   const [isPaused, setIsPaused] = useState(false)
 
-  const { isFullscreen, toggleFullscreen } = useFullscreen(containerRef, videoRef, showToastInfo)
+  // Called for its side effects: the hook wires up the fullscreen change and
+  // keyboard listeners. This component drives fullscreen from its own controls,
+  // so neither return value is needed here.
+  useFullscreen(containerRef, videoRef, showToastInfo)
 
   useImperativeHandle(
     ref,
