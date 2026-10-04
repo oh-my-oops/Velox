@@ -2,7 +2,12 @@
 
 **Goal:** Cho phép user tự upload file phụ đề (`.srt` / `.vtt`) lên server và dùng ngay trong player, trên cả Web / Android / Desktop.
 
-**Trạng thái:** ⬜ Planned — chưa code dòng nào.
+**Trạng thái:** 🟡 Code xong Phase 0–5 (commit `4a527dd` + fix lỗ rò qua nút Dịch). Còn: test tay Android, smoke-test Desktop trên macOS, CHANGELOG (viết lúc release).
+
+**Đã đổi so với plan bên dưới (chốt trong code):**
+- Admin **không** xem/xoá được sub riêng tư của user khác — không có nhánh admin trong query.
+- Thêm cột `is_shared` (migration 048): user chọn "Chia sẻ với mọi người" lúc upload. Chưa có API đổi sau khi upload.
+- Chokepoint thứ 4: `POST /api/subtitles/{id}/translate` — chặn nếu không thấy sub gốc (404); bản dịch kế thừa `uploaded_by` + `is_shared` của sub gốc.
 
 ---
 

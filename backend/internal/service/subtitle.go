@@ -121,9 +121,9 @@ func (s *SubtitleService) Update(ctx context.Context, subtitle *model.Subtitle) 
 // Delete removes a subtitle the caller is allowed to remove, along with its file
 // if that file is one this service wrote.
 //
-// Permissions: admins may delete anything; a regular user may delete only their
-// own upload. Public subtitles (embedded, scanner-discovered, provider-downloaded)
-// stay admin-only, which is the behaviour that existed before uploads.
+// Permissions follow model.Subtitle.CanBeDeletedBy: anyone may delete their own
+// upload; an admin may also delete system subtitles (embedded, scanner-discovered,
+// provider-downloaded) and shared uploads, but never another user's private one.
 func (s *SubtitleService) Delete(ctx context.Context, id, userID int64, isAdmin bool) error {
 	sub, err := s.Get(ctx, id)
 	if err != nil {
@@ -132,7 +132,7 @@ func (s *SubtitleService) Delete(ctx context.Context, id, userID int64, isAdmin 
 
 	switch {
 	case sub.CanBeDeletedBy(userID, isAdmin):
-		// Allowed: admins anything, everyone else their own upload.
+		// Allowed: their own upload, or a system or shared subtitle for an admin.
 	case sub.IsSystemOwned() || sub.IsShared:
 		// Visible but not theirs to remove.
 		return ErrForbidden
@@ -310,8 +310,26 @@ func (s *SubtitleService) ServeContent(ctx context.Context, subtitleID, userID i
 	return data, nil
 }
 
-// Translate translates a subtitle using configured provider settings.
-func (s *SubtitleService) Translate(ctx context.Context, subtitleID int64, targetLang string) (*model.Subtitle, error) {
+// Translate translates a subtitle on behalf of userID using configured provider
+// settings.
+//
+// A caller who cannot see the source gets ErrNotFound, as with ServeContent:
+// translating it would otherwise hand them a readable copy.
+func (s *SubtitleService) Translate(ctx context.Context, subtitleID, userID int64, targetLang string) (*model.Subtitle, error) {
+	source, err := s.Get(ctx, subtitleID)
+	if err != nil {
+		return nil, err
+	}
+	if !source.IsVisibleTo(userID) {
+		return nil, ErrNotFound
+	}
+	return s.translate(ctx, subtitleID, targetLang)
+}
+
+// translate translates a subtitle using configured provider settings without
+// checking who asked. Only background jobs call it directly, and they pick
+// system subtitles as their source.
+func (s *SubtitleService) translate(ctx context.Context, subtitleID int64, targetLang string) (*model.Subtitle, error) {
 	deeplAPIKey := ""
 	aiConfig := translate.AIConfig{}
 	if s.settingsRepo != nil {
@@ -492,7 +510,9 @@ func (s *SubtitleService) TranslateSubtitle(
 		return nil, fmt.Errorf("saving translated subtitle: %w", err)
 	}
 
-	// Create DB record
+	// Create DB record. The translation takes the source's ownership so it is
+	// visible to exactly who can see the source: a private upload's translation
+	// stays private to its owner, a shared one stays shared.
 	title := fmt.Sprintf("%s (%s auto)", langName, translator.Name())
 	sub := &model.Subtitle{
 		MediaFileID: source.MediaFileID,
@@ -502,6 +522,8 @@ func (s *SubtitleService) TranslateSubtitle(
 		IsEmbedded:  false,
 		StreamIndex: -1,
 		FilePath:    savePath,
+		UploadedBy:  source.UploadedBy,
+		IsShared:    source.IsShared,
 	}
 	if err := s.subtitleRepo.Create(ctx, sub); err != nil {
 		return nil, fmt.Errorf("saving subtitle record: %w", err)

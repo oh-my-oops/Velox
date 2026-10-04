@@ -265,8 +265,18 @@ func (h *SubtitleHandler) Translate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sub, err := h.svc.Translate(r.Context(), subtitleID, req.TargetLanguage)
+	userID, _, ok := auth.UserFromContext(r.Context())
+	if !ok {
+		respondError(w, http.StatusUnauthorized, "unauthorized")
+		return
+	}
+
+	sub, err := h.svc.Translate(r.Context(), subtitleID, userID, req.TargetLanguage)
 	if err != nil {
+		if errors.Is(err, service.ErrNotFound) {
+			respondError(w, http.StatusNotFound, "subtitle not found")
+			return
+		}
 		respondError(w, http.StatusInternalServerError, err.Error())
 		return
 	}

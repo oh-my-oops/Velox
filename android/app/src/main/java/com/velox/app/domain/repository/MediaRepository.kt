@@ -95,7 +95,7 @@ interface MediaRepository {
         title: String? = null,
         isShared: Boolean = false,
     ): Result<Unit>
-    /** Removes a subtitle. Only offered for tracks the server marked can_delete. */
+    /** Removes a subtitle. Only offered for tracks the server marked is_own_upload. */
     suspend fun deleteSubtitle(subtitleId: Int): Result<Unit>
     suspend fun translateSubtitle(subtitleId: Int, targetLanguage: String): Result<Unit>
     suspend fun getSubtitleContent(fileId: Int, subId: Int): Result<String>

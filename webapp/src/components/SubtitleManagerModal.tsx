@@ -17,7 +17,7 @@ interface SubtitleManagerModalProps {
  * that are theirs to remove.
  *
  * The list comes from the playback response, which already marks each track with
- * can_delete, so this never has to work out who owns what.
+ * is_own_upload, so this never has to work out who owns what.
  */
 export function SubtitleManagerModal({ mediaId, onClose, onDeleted }: SubtitleManagerModalProps) {
   const { data: subtitles = [], isLoading } = useSubtitles(mediaId)

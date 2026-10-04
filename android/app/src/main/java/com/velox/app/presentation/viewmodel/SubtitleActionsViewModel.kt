@@ -197,7 +197,7 @@ class SubtitleActionsViewModel @Inject constructor(
         }
     }
 
-    // The playback response is what carries can_delete, so the manager reads its
+    // The playback response is what carries is_own_upload, so the manager reads its
     // list from there rather than from a separate subtitle endpoint.
     //
     // The server orders subtitles by language, which buries an upload wherever its

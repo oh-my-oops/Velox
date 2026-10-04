@@ -322,7 +322,8 @@ All known subtitle tracks (embedded + external sidecar files + user uploads).
 | is_forced | INTEGER | DEFAULT 0 | Forced subtitle (foreign language parts) |
 | is_default | INTEGER | DEFAULT 0 | Default track flag |
 | is_sdh | INTEGER | DEFAULT 0 | Subtitles for Deaf/Hard of Hearing |
-| uploaded_by | INTEGER | FK → users(id) CASCADE, NULL | NULL = public; set = private to that user (migration 047) |
+| uploaded_by | INTEGER | FK → users(id) CASCADE, NULL | NULL = system subtitle; set = uploaded by that user (migration 047) |
+| is_shared | INTEGER | NOT NULL DEFAULT 0 | 1 = upload published to everyone; ignored when uploaded_by is NULL (migration 048) |
 | created_at | TEXT | NOT NULL DEFAULT '' | RFC3339; empty for rows predating migration 047 |
 
 **Constraints:**
@@ -334,30 +335,36 @@ All known subtitle tracks (embedded + external sidecar files + user uploads).
 - `idx_sub_lang` ON (language)
 - `idx_sub_uploaded_by` ON (uploaded_by)
 
-**Visibility (`uploaded_by`):**
+**Visibility (`uploaded_by` + `is_shared`):**
 
-`uploaded_by` encodes ownership and visibility without a separate `is_private` flag:
+| `uploaded_by` | `is_shared` | Meaning | Who sees it |
+|---------------|-------------|---------|-------------|
+| `NULL` | — | System — embedded, scanner-discovered, or provider-downloaded | Everyone |
+| user id | 0 | Private upload | That user only — admins included, there is no admin bypass |
+| user id | 1 | Shared upload | Everyone |
 
-| Value | Meaning | Who sees it |
-|-------|---------|-------------|
-| `NULL` | Public — embedded, scanner-discovered, or provider-downloaded | Everyone |
-| user id | Private upload | That user + admins |
-
-Every row created before migration 047 is `NULL`, so the migration does not change
+Every row created before migration 047 is `NULL`, so the migrations do not change
 existing behaviour. Reads must be scoped:
 
 ```sql
 SELECT ... FROM subtitles
 WHERE media_file_id = ?
-  AND (uploaded_by IS NULL OR ? = 1 OR uploaded_by = ?)
---                            ^is_admin     ^user_id
+  AND (uploaded_by IS NULL OR is_shared = 1 OR uploaded_by = ?)
+--                                                       ^user_id
 ```
 
-Three call paths serve subtitles to a user and all three filter:
-`SubtitleService.ListByMediaFile`, the playback-info handler, and
-`SubtitleService.ServeContent`. Background jobs (auto-translate, auto-download)
-use `ListPublicByMediaFileID` instead — anything they derive becomes public, so a
-private upload must never be an input.
+Four call paths hand a subtitle to a user and all four check visibility:
+`SubtitleService.ListByMediaFile`, the playback-info handler,
+`SubtitleService.ServeContent` and `SubtitleService.Translate`. Someone else's
+private upload reads as not found (404), never 403. Background jobs
+(auto-translate, auto-download) use `ListSystemByMediaFileID` instead, so a user
+upload is never their input.
+
+A translation copies `uploaded_by` and `is_shared` from its source, so it is
+visible to exactly who can see the source.
+
+**Deletion:** anyone may delete their own upload; an admin may also delete system
+subtitles and shared uploads, but never another user's private upload.
 
 **Uploaded files on disk:** `{DataDir}/subtitles/uploaded/{media_file_id}/{random}.srt`,
 deliberately separate from provider downloads and the embedded-extraction cache so

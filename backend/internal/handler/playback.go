@@ -130,8 +130,8 @@ type SubtitleTrackInfo struct {
 	// subtitles or for someone else's upload, admins included.
 	//
 	// This is narrower than what the delete endpoint permits — an admin may
-	// still remove anything through the API — because a delete icon on every
-	// row of a playback menu is an accident waiting to happen.
+	// still remove system and shared subtitles through the API — because a
+	// delete icon on every row of a playback menu is an accident waiting to happen.
 	//
 	// Which user uploaded a shared subtitle stays unexposed either way.
 	IsOwnUpload bool `json:"is_own_upload"`

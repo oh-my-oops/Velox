@@ -130,7 +130,7 @@ func (s *SubtitleService) AutoTranslateAll(ctx context.Context) error {
 						"target", target,
 					)
 
-					_, err := s.Translate(ctx, sourceSub.ID, target)
+					_, err := s.translate(ctx, sourceSub.ID, target)
 					if err != nil {
 						slog.Warn("auto-translate: failed to translate",
 							"subtitle_id", sourceSub.ID,
