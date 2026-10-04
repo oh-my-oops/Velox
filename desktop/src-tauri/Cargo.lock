@@ -5108,7 +5108,7 @@ dependencies = [
 
 [[package]]
 name = "velox-desktop"
-version = "0.1.0"
+version = "0.1.9"
 dependencies = [
  "cocoa",
  "gl",

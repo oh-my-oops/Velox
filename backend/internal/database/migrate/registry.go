@@ -294,6 +294,12 @@ func All() []Migration {
 			Up:      up048,
 			Down:    down048,
 		},
+		{
+			Version: 49,
+			Name:    "seed_version_019",
+			Up:      up049,
+			Down:    down049,
+		},
 	}
 }
 

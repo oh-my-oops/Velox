@@ -1,5 +1,89 @@
 # Changelog
 
+## v0.1.9 [2026-10-04]
+
+8 commits since v0.1.8 (`880734f`, `f84bb61`, `62fd86d`, `8308e61`, `4a527dd`, `96114d6`, `b6b0298`, `a94c8b8`) — 211 files, ~17.8k LOC (6.3k of it `desktop/src-tauri/Cargo.lock`). Highlights: user subtitle upload (private or shared) on web + Android, a native desktop app for macOS, Linux and Windows that direct-plays HDR and Dolby Vision, subtitle search by title.
+
+### Added
+
+#### User subtitle upload (`4a527dd`, `96114d6`) — primary feature
+
+**Backend**
+- `POST /api/media/{id}/subtitles/upload` (multipart, any signed-in user): `.srt` or `.vtt`, max 2 MB, at most 5 uploads per user per media file. Stored under random file names in a directory of its own.
+- `pkg/subtitle/encoding.go`: uploads are converted to UTF-8 (UTF-8/UTF-16 BOM, Windows-1258 Vietnamese, Windows-1252) and NFC-normalised. A file whose encoding can't be worked out, or that contains binary data, is rejected with a message the UI shows as-is.
+- Migrations:
+  - `047_subtitle_uploads`: `subtitles.uploaded_by` (FK → `users`, `ON DELETE CASCADE`) + `created_at`.
+  - `048_subtitle_sharing`: `subtitles.is_shared`.
+- Visibility:
+  - System subtitle (`uploaded_by IS NULL`: embedded, scanned, provider-downloaded) → everyone.
+  - Private upload → only its uploader. Admins included; there is no admin bypass.
+  - Shared upload → everyone.
+  - Enforced in all four paths that hand a subtitle to a user: subtitle list, playback info, subtitle content, translate. Someone else's private upload reads as 404.
+- Translations inherit `uploaded_by` + `is_shared` from their source. Background auto-translate and auto-download only take system subtitles as input.
+- `DELETE /api/subtitles/{id}` is no longer admin-only: users delete their own uploads; admins can also delete system and shared subtitles, never another user's private upload.
+- Playback info marks each track with `is_own_upload`.
+- Deleting a user removes their uploaded files from disk before the cascade drops the rows (`AuthService.SetUserDataCleanup`).
+
+**Webapp**
+- `SubtitleUploadModal` (language, title, "share with everyone") and `SubtitleManagerModal` (delete your own uploads), reachable from `SubtitlePicker`, `MediaDetailPage`, `EpisodeCard` and `WatchPage`. vi/en strings.
+
+**Android**
+- `SubtitleUploadDialog`, `SubtitleManagerDialog`, `SubtitleActionsViewModel`, `SubtitleFileReader`. Upload from the media and series detail screens, and from the player's subtitle menu.
+
+#### Desktop app — macOS, Linux, Windows (`62fd86d`, `8308e61`, `b6b0298`)
+
+Tauri 2 + libmpv client that pairs with a Velox server and direct-plays what browsers can't: HEVC, HDR10, HLG, Dolby Vision, TrueHD/DTS, MKV.
+
+**Desktop (`desktop/`)**
+- The video is drawn natively under a transparent webview: NSOpenGLView (macOS), GtkGLArea (Linux), a D3D11 child window (Windows).
+- Dolby Vision Profile 5 is reshaped on the client, so the NAS doesn't tonemap it for this app. macOS and Linux link libmpv against jellyfin-ffmpeg and run its `tonemapx` filter on the CPU; Windows uses mpv's gpu-next renderer on the GPU.
+- Onboarding page to pair with a server URL, `velox://` deep links, native menu on macOS, Desktop section in Settings (libmpv/FFmpeg/libplacebo versions, hardware decoders, config and log folders).
+- HLS pre-warm waits for the first segment before mpv opens a transcoded stream, and gives up at once on an HTTP error.
+- Installers:
+  - macOS `.dmg` (`scripts/bundle-mac-libs.sh`).
+  - Linux `.deb` / `.rpm` / `.AppImage`, built in Ubuntu 22.04 so they run on glibc 2.35+ (`scripts/build-linux.sh`). Tested on Ubuntu 22.04/24.04, Debian 12/13, Fedora 42/43.
+  - Windows NSIS `.exe`, cross-compiled from Linux with cargo-xwin (`scripts/build-windows.sh`). Tested on NVIDIA and AMD integrated graphics.
+- Velox "V" icon set for every platform.
+
+**Backend**
+- `VeloxDesktop` device profile, picked from the `VeloxDesktop/<ver>` User-Agent: all common video/audio codecs and containers, no resolution or bitrate cap, HDR + Dolby Vision.
+- `WaitForSegment` waits until a playlist lists its first segment (`#EXTINF`), so players never get a header-only playlist ("no streams").
+
+**Webapp**
+- `PlatformAdapter` (web vs desktop) picked at startup. The player is split into `WebPlayer` (hls.js) and `DesktopPlayer` (libmpv through Tauri).
+
+#### Subtitle search by title (`4a527dd`)
+- `GET /api/media/{id}/subtitles/search?q=`: a typed title replaces the query built from metadata and drops the IMDb/TMDb/season filters, which providers rank above free text. Providers without free-text search (the legacy OpenSubtitles API, BSPlayer) sit those searches out.
+- Search box in the webapp and Android subtitle search dialogs; empty matches on the file name as before.
+
+#### Tooling (`f84bb61`)
+- `/release` skill (`.claude/skills/release/SKILL.md`): the steps and checks for cutting a release.
+
+### Changed
+- App version `0.1.9` (`versionCode=109`), seeded as **non-mandatory** in `app_versions`: the new endpoints and fields are additive and older clients keep working.
+- Dolby Vision Profile 5 is direct-played only by clients whose profile sets the new `SupportsDolbyVision` flag (Android native, desktop). Every other client gets it tonemapped on the server — before, any HDR-capable client got the untouched DV stream.
+- `VELOX_CORS_ORIGIN` takes a comma-separated list; the server echoes the matching origin. The defaults add `tauri://localhost` and `http://tauri.localhost`.
+- Behind the bundled nginx, the activity log and sessions record the real client IP (`X-Real-IP` / `X-Forwarded-For`, trusted from private ranges only), and stream URLs keep the public port (`X-Forwarded-Host` / `X-Forwarded-Port`).
+- Playback decisions estimate 4K ultrawide sources (e.g. 3840×1600) at the 4K bitrate (25 Mbps) instead of the 1080p one (8 Mbps).
+- VAAPI HDR tonemap detection runs a real 1080p `h264_vaapi` encode, catching Intel drivers that passed the old trivial probe but failed real transcodes; those fall back to software `tonemapx`.
+
+### Fixed
+- Backend: `PATCH` profile preferences merges the body onto the stored values instead of blanking every column the body leaves out.
+- Backend: Ophim list responses decode `status` as a bool and the message from `msg`; every list request failed before.
+- Webapp: the app no longer stops at "Failed to initialize Velox" without internet — the Google Fonts `@import` failed the whole stylesheet; the font is now a `<link>` in `index.html` (`a94c8b8`).
+- Webapp: signing out from the profile page revokes the refresh token on the server and clears the React Query cache, so the next user on that browser tab can't be served cached data.
+- Webapp: the user library-access mutation sends the full list of library IDs; the endpoint replaces the list, so sending one ID revoked access to the others.
+- Webapp: the A–Z index highlights the current letter once the list loads, and the Favorites page wires it with the props it takes.
+- Android: the Sign Out button on the profile screen works (it was a no-op).
+- Android: `assembleRelease` no longer crashes in the `NullSafeMutableLiveData` lint detector, which had made `scripts/release.sh` ship a stale APK (`880734f`).
+- Build: pnpm overrides moved to `pnpm-workspace.yaml`; pnpm 10 ignores them in `package.json`, which broke `pnpm install --frozen-lockfile` on a clean checkout.
+
+### Notes
+- Android devices with the `0.1.9-beta2` test build (`versionCode=110`) must uninstall it before installing `0.1.9` (`109`); Android refuses a lower versionCode.
+- Desktop installers attached to this release: Linux `.deb` / `.rpm` / `.AppImage` and the Windows `.exe`. They are not code-signed, so Windows SmartScreen warns on first launch.
+- Desktop, not verified yet: keyboard/mouse input and fullscreen on Windows, Linux on NVIDIA, HDR output to an HDR display. Linux without a GPU (VMs, llvmpipe) can show black video.
+- Desktop known issue: when a `velox://` link switches to another title, the watch page can keep the previous title's error overlay and duration.
+
 ## v0.1.8 [2026-04-28]
 
 5 commits since v0.1.7 (`dbe76cf`, `cee3ef0`, `de43089`, `18a86e4`, `4cacbbc`) — 184 files, ~22k LOC. Highlights: Live TV / IPTV across all platforms, NAS download + delete pipeline, Android TV launcher, first comprehensive backend test pass, design tokens v2.
