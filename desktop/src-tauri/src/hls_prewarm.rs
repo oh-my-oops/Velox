@@ -46,6 +46,12 @@ pub fn wait_for_first_segment(start_url: &str, total_timeout: Duration) -> Resul
 
         let resp = match agent.get(&current).call() {
             Ok(r) => r,
+            // Velox serves a playlist that is still warming up as 200, so an
+            // error status won't go away by polling. Fail now and let the
+            // front-end move on to its next source.
+            Err(ureq::Error::Status(code, _)) => {
+                return Err(format!("server returned HTTP {code}"));
+            }
             Err(e) => {
                 eprintln!("[hls_prewarm] fetch err {} — retrying", e);
                 std::thread::sleep(POLL_INTERVAL);

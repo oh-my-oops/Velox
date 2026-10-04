@@ -8,7 +8,16 @@ use tauri::{AppHandle, Emitter};
 
 pub struct Player {
     pub inner: Mpv,
+    // Set while a DV file waits for copy-back decoding before its reshape
+    // filter goes in (Linux, see set_dv_reshape).
+    dv_reshape_pending: bool,
 }
+
+// tonemapx asserts on input pixfmt yuv420p10 for the DV reshape path.
+// VideoToolbox-copy (and VAAPI-copy) hands us p010le (NV12-style 10-bit), so
+// prepend a swscale conversion before tonemapx; the trailing format=yuv420p
+// caps the output at 8-bit SDR for the OpenGL renderer.
+const DV_RESHAPE_VF: &str = "lavfi=[setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc,format=yuv420p10,tonemapx=tonemap=bt2390:desat=0:peak=100:t=bt709:m=bt709:p=bt709,format=yuv420p]";
 
 impl Player {
     pub fn new() -> Result<Self, libmpv2::Error> {
@@ -16,8 +25,14 @@ impl Player {
         // mpv noisy diagnostics on stderr while we debug the embed pipeline.
         let _ = mpv.set_property("terminal", "yes");
         let _ = mpv.set_property("msg-level", "all=v");
-        // Render-context embedding: surface is provided by host (NSOpenGLView).
+        // Render-context embedding: surface is provided by host (NSOpenGLView on
+        // macOS, GtkGLArea on Linux).
+        #[cfg(not(target_os = "windows"))]
         mpv.set_property("vo", "libmpv")?;
+        // Windows: mpv draws with its own D3D11 renderer into the window from
+        // windows_embed.rs, which becomes its `wid` once the main window exists.
+        #[cfg(target_os = "windows")]
+        mpv.set_property("vo", "gpu-next")?;
         // -copy variant copies decoded frames back to CPU together with their
         // side data. HDR10/HLG mastering metadata travels in HEVC SEI, which
         // VideoToolbox preserves. DV P5 (IPT-PQ-C2) RPU side data also rides
@@ -25,7 +40,13 @@ impl Player {
         // which consumes AV_FRAME_DATA_DOVI_METADATA and reshapes IPT→BT.709
         // on CPU. The reshape is wired below in run_event_loop, gated by the
         // observed `video-params/colormatrix` value.
+        #[cfg(target_os = "macos")]
         mpv.set_property("hwdec", "videotoolbox-copy")?;
+        // Linux and Windows: let mpv pick whatever the GPU offers (NVDEC, VAAPI,
+        // D3D11VA, ...) and fall back to software decoding when nothing works
+        // with the renderer.
+        #[cfg(not(target_os = "macos"))]
+        mpv.set_property("hwdec", "auto-safe")?;
         mpv.set_property("target-colorspace-hint", "yes")?;
         mpv.set_property("tone-mapping", "bt.2390")?;
         mpv.set_property("keep-open", "yes")?;
@@ -41,7 +62,10 @@ impl Player {
         // Velox renders subtitles via DualSubtitleOverlay (React) so mpv's own
         // text render is hidden by default. Set per-load via player_sub_visible.
         let _ = mpv.set_property("sub-visibility", "yes");
-        Ok(Self { inner: mpv })
+        Ok(Self {
+            inner: mpv,
+            dv_reshape_pending: false,
+        })
     }
 
     pub fn load(&mut self, path: &str, start_time: Option<f64>) -> Result<(), libmpv2::Error> {
@@ -49,7 +73,8 @@ impl Player {
             // libmpv loadfile syntax: loadfile <url> [<flags>] [<options>]
             // options is a comma-separated key=value string.
             let opts = format!("start={}", t);
-            self.inner.command("loadfile", &[path, "replace", "0", &opts])
+            self.inner
+                .command("loadfile", &[path, "replace", "0", &opts])
         } else {
             self.inner.command("loadfile", &[path])
         }
@@ -164,6 +189,8 @@ impl Player {
         self.inner.get_property(key)
     }
 
+    // Windows hands mpv a window (`wid`) instead of a render context.
+    #[cfg(not(target_os = "windows"))]
     pub fn raw_handle(&self) -> *mut libmpv2_sys::mpv_handle {
         self.inner.ctx.as_ptr()
     }
@@ -177,23 +204,24 @@ impl Player {
         const ID_DURATION: u64 = 3;
         const ID_BUFFERING: u64 = 4;
         const ID_COLORMATRIX: u64 = 5;
+        const ID_HWDEC_CURRENT: u64 = 6;
         self.inner
             .observe_property("time-pos", libmpv2::Format::Double, ID_TIME_POS)?;
         self.inner
             .observe_property("pause", libmpv2::Format::Flag, ID_PAUSE)?;
         self.inner
             .observe_property("duration", libmpv2::Format::Double, ID_DURATION)?;
-        self.inner.observe_property(
-            "paused-for-cache",
-            libmpv2::Format::Flag,
-            ID_BUFFERING,
-        )?;
+        self.inner
+            .observe_property("paused-for-cache", libmpv2::Format::Flag, ID_BUFFERING)?;
         // Used to gate the DV P5 reshape filter chain — see set_dv_reshape.
         self.inner.observe_property(
             "video-params/colormatrix",
             libmpv2::Format::String,
             ID_COLORMATRIX,
         )?;
+        // Tells when a DV decoder switch has finished — see on_hwdec_current.
+        self.inner
+            .observe_property("hwdec-current", libmpv2::Format::String, ID_HWDEC_CURRENT)?;
         Ok(())
     }
 
@@ -207,17 +235,51 @@ impl Player {
     /// server-side fallback that used to handle DV P5 for this client).
     /// Toggle is observed in run_event_loop via `video-params/colormatrix`.
     pub fn set_dv_reshape(&mut self, enable: bool) -> Result<(), libmpv2::Error> {
-        // tonemapx asserts on input pixfmt yuv420p10 for the DV reshape path.
-        // VideoToolbox-copy hands us p010le (NV12-style 10-bit), so prepend a
-        // swscale conversion before tonemapx; the trailing format=yuv420p caps
-        // the output at 8-bit SDR for the OpenGL renderer.
-        const DV_RESHAPE_VF: &str = "lavfi=[setparams=color_primaries=bt2020:color_trc=smpte2084:colorspace=bt2020nc,format=yuv420p10,tonemapx=tonemap=bt2390:desat=0:peak=100:t=bt709:m=bt709:p=bt709,format=yuv420p]";
-        if enable {
-            self.inner.set_property("vf", DV_RESHAPE_VF)
-        } else {
-            self.inner.set_property("vf", "")
+        // `tonemapx` only exists in jellyfin-ffmpeg. The macOS build always links
+        // it; on Linux only the libmpv from scripts/build-libmpv-linux.sh does. A
+        // distro libmpv uses stock FFmpeg, so there is nothing to toggle there.
+        // Windows' libmpv uses stock FFmpeg too, and its gpu-next renderer
+        // reshapes DV on the GPU by itself.
+        if cfg!(not(target_os = "macos"))
+            && !self
+                .get_str("ffmpeg-version")
+                .is_ok_and(|v| v.contains("Jellyfin"))
+        {
+            return Ok(());
         }
+        if !enable {
+            self.dv_reshape_pending = false;
+            // Back to zero-copy decoding; a no-op unless a DV file switched it.
+            #[cfg(not(target_os = "macos"))]
+            self.inner.set_property("hwdec", "auto-safe")?;
+            return self.inner.set_property("vf", "");
+        }
+        // Linux decodes straight into GPU surfaces, which tonemapx can't read,
+        // and mpv disables the filter for good on the first such frame. Switch
+        // to copy-back decoding first; on_hwdec_current adds the filter once
+        // the decoder has switched.
+        #[cfg(not(target_os = "macos"))]
+        if !decodes_to_ram(&self.get_str("hwdec-current").unwrap_or_default()) {
+            self.dv_reshape_pending = true;
+            return self.inner.set_property("hwdec", "auto-copy-safe");
+        }
+        self.inner.set_property("vf", DV_RESHAPE_VF)
     }
+
+    /// Finishes a DV switch started by set_dv_reshape once `hwdec-current`
+    /// shows that decoded frames land in RAM.
+    pub fn on_hwdec_current(&mut self, current: &str) -> Result<(), libmpv2::Error> {
+        if self.dv_reshape_pending && decodes_to_ram(current) {
+            self.dv_reshape_pending = false;
+            return self.inner.set_property("vf", DV_RESHAPE_VF);
+        }
+        Ok(())
+    }
+}
+
+// "no" is software decoding; the "-copy" modes copy decoded frames back to RAM.
+fn decodes_to_ram(hwdec_current: &str) -> bool {
+    hwdec_current == "no" || hwdec_current.ends_with("-copy")
 }
 
 #[derive(Serialize, Clone)]
@@ -273,6 +335,7 @@ pub fn run_event_loop(player: Arc<Mutex<Player>>, handle: AppHandle) {
                 // value into a flag and defer set_dv_reshape until after the
                 // match drops the borrow.
                 let mut dv_reshape: Option<bool> = None;
+                let mut hwdec_current: Option<String> = None;
                 let mut drained = false;
                 let payload = match p.inner.wait_event(0.0) {
                     Some(Ok(event)) => match event {
@@ -282,6 +345,14 @@ pub fn run_event_loop(player: Arc<Mutex<Player>>, handle: AppHandle) {
                             ..
                         } => {
                             dv_reshape = Some(s == "dolbyvision");
+                            None
+                        }
+                        Event::PropertyChange {
+                            name: "hwdec-current",
+                            change: PropertyData::Str(s),
+                            ..
+                        } => {
+                            hwdec_current = Some(s.to_string());
                             None
                         }
                         other => translate_event(other),
@@ -300,11 +371,25 @@ pub fn run_event_loop(player: Arc<Mutex<Player>>, handle: AppHandle) {
                         eprintln!("[velox-desktop] set_dv_reshape failed: {e}");
                     }
                 }
+                if let Some(current) = hwdec_current {
+                    if let Err(e) = p.on_hwdec_current(&current) {
+                        eprintln!("[velox-desktop] on_hwdec_current failed: {e}");
+                    }
+                }
                 if let Some(payload) = payload {
                     if payload.kind == "shutdown" {
                         shutdown = true;
                     }
+                    let file_loaded = payload.kind == "file-loaded";
                     batch.push(payload);
+                    // mpv reports `pause` once when it is observed, before the
+                    // webview listens, and keeps it across loads. Re-send it per
+                    // file so the front-end's play/pause state starts out right.
+                    if file_loaded {
+                        if let Ok(paused) = p.paused() {
+                            batch.push(PlayerEvent::flag("pause", paused));
+                        }
+                    }
                 }
             }
             (batch, shutdown)
@@ -333,9 +418,7 @@ fn translate_event(event: Event) -> Option<PlayerEvent> {
             ("time-pos", PropertyData::Double(v)) => Some(PlayerEvent::float("time-pos", v)),
             ("duration", PropertyData::Double(v)) => Some(PlayerEvent::float("duration", v)),
             ("pause", PropertyData::Flag(v)) => Some(PlayerEvent::flag("pause", v)),
-            ("paused-for-cache", PropertyData::Flag(v)) => {
-                Some(PlayerEvent::flag("buffering", v))
-            }
+            ("paused-for-cache", PropertyData::Flag(v)) => Some(PlayerEvent::flag("buffering", v)),
             _ => None,
         },
         _ => None,

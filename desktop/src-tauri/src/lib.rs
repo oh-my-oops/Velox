@@ -8,8 +8,15 @@ mod gl_view;
 #[cfg(target_os = "macos")]
 mod mac_embed;
 
+#[cfg(target_os = "linux")]
+mod linux_embed;
+
+#[cfg(target_os = "windows")]
+mod windows_embed;
+
 use parking_lot::Mutex;
 use serde::Serialize;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem, Submenu},
@@ -18,6 +25,9 @@ use tauri::{
 
 pub struct AppState {
     player: Arc<Mutex<player::Player>>,
+    // Bumped by every load and stop, so a load that finishes its HLS prewarm
+    // after the user has moved on doesn't replace what is playing now.
+    load_generation: AtomicU64,
 }
 
 #[derive(Serialize)]
@@ -39,12 +49,11 @@ fn get_versions(state: State<AppState>) -> Result<VersionInfo, String> {
     })
 }
 
-#[tauri::command]
-fn player_load(
-    url: String,
-    start_time: Option<f64>,
-    state: State<AppState>,
-) -> Result<(), String> {
+// `async` runs this off the main thread: the HLS prewarm below can block for
+// up to a minute, which froze the whole window when it ran on the main thread.
+#[tauri::command(async)]
+fn player_load(url: String, start_time: Option<f64>, state: State<AppState>) -> Result<(), String> {
+    let generation = state.load_generation.fetch_add(1, Ordering::SeqCst) + 1;
     if hls_prewarm::looks_like_hls(&url) {
         eprintln!("[player_load] pre-warming HLS playlist for {}", url);
         if let Err(e) =
@@ -54,11 +63,12 @@ fn player_load(
         }
         eprintln!("[player_load] pre-warm done — handing off to mpv");
     }
-    state
-        .player
-        .lock()
-        .load(&url, start_time)
-        .map_err(|e| e.to_string())
+    let mut player = state.player.lock();
+    // A newer load or a stop came in while we were waiting.
+    if state.load_generation.load(Ordering::SeqCst) != generation {
+        return Ok(());
+    }
+    player.load(&url, start_time).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -73,7 +83,9 @@ fn player_pause(state: State<AppState>) -> Result<(), String> {
 
 #[tauri::command]
 fn player_stop(state: State<AppState>) -> Result<(), String> {
-    state.player.lock().stop().map_err(|e| e.to_string())
+    let mut player = state.player.lock();
+    state.load_generation.fetch_add(1, Ordering::SeqCst);
+    player.stop().map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -101,7 +113,11 @@ fn player_set_muted(muted: bool, state: State<AppState>) -> Result<(), String> {
 
 #[tauri::command]
 fn player_set_rate(rate: f64, state: State<AppState>) -> Result<(), String> {
-    state.player.lock().set_rate(rate).map_err(|e| e.to_string())
+    state
+        .player
+        .lock()
+        .set_rate(rate)
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -217,6 +233,7 @@ pub fn run() {
     tauri::Builder::default()
         .manage(AppState {
             player: Arc::new(Mutex::new(player)),
+            load_generation: AtomicU64::new(0),
         })
         .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
             // Forward velox:// args from the second instance to the running app.
@@ -274,6 +291,34 @@ pub fn run() {
                 }
             }
 
+            // Native video view + render context (Linux).
+            #[cfg(target_os = "linux")]
+            {
+                if let Some(window) = app.get_webview_window("main") {
+                    let mpv_handle = state.player.lock().raw_handle();
+                    if let Err(e) = linux_embed::install_video_layer(&window, mpv_handle) {
+                        eprintln!("[velox-desktop] failed to install video layer: {e}");
+                    }
+                }
+            }
+
+            // Native video window (Windows): mpv draws into it with its own renderer.
+            #[cfg(target_os = "windows")]
+            {
+                if let Some(window) = app.get_webview_window("main") {
+                    let installed = windows_embed::install_video_layer(&window).and_then(|wid| {
+                        let player = state.player.lock();
+                        player
+                            .inner
+                            .set_property("wid", wid)
+                            .map_err(|e| e.to_string())
+                    });
+                    if let Err(e) = installed {
+                        eprintln!("[velox-desktop] failed to install video layer: {e}");
+                    }
+                }
+            }
+
             // Mac native menu bar (File / View / Playback / Window / Help).
             #[cfg(target_os = "macos")]
             {
@@ -288,8 +333,7 @@ pub fn run() {
                 let handle_clone = handle.clone();
                 use tauri_plugin_deep_link::DeepLinkExt;
                 let _ = handle.deep_link().on_open_url(move |event| {
-                    let urls: Vec<String> =
-                        event.urls().iter().map(|u| u.to_string()).collect();
+                    let urls: Vec<String> = event.urls().iter().map(|u| u.to_string()).collect();
                     eprintln!("[velox-desktop] deep-link: {:?}", urls);
                     let _ = handle_clone.emit("velox-deep-link", urls);
                 });
@@ -366,7 +410,13 @@ fn install_menu(handle: &AppHandle) -> tauri::Result<()> {
         "View",
         true,
         &[
-            &MenuItem::with_id(handle, "toggle-fullscreen", "Enter Full Screen", true, Some("Cmd+Ctrl+F"))?,
+            &MenuItem::with_id(
+                handle,
+                "toggle-fullscreen",
+                "Enter Full Screen",
+                true,
+                Some("Cmd+Ctrl+F"),
+            )?,
             &MenuItem::with_id(handle, "reload", "Reload", true, Some("Cmd+R"))?,
         ],
     )?;
@@ -376,10 +426,28 @@ fn install_menu(handle: &AppHandle) -> tauri::Result<()> {
         "Playback",
         true,
         &[
-            &MenuItem::with_id(handle, "playback-play-pause", "Play / Pause", true, Some("Space"))?,
+            &MenuItem::with_id(
+                handle,
+                "playback-play-pause",
+                "Play / Pause",
+                true,
+                Some("Space"),
+            )?,
             &PredefinedMenuItem::separator(handle)?,
-            &MenuItem::with_id(handle, "playback-seek-back", "Seek -10s", true, Some("Left"))?,
-            &MenuItem::with_id(handle, "playback-seek-fwd", "Seek +10s", true, Some("Right"))?,
+            &MenuItem::with_id(
+                handle,
+                "playback-seek-back",
+                "Seek -10s",
+                true,
+                Some("Left"),
+            )?,
+            &MenuItem::with_id(
+                handle,
+                "playback-seek-fwd",
+                "Seek +10s",
+                true,
+                Some("Right"),
+            )?,
         ],
     )?;
 
@@ -395,7 +463,14 @@ fn install_menu(handle: &AppHandle) -> tauri::Result<()> {
 
     let menu = Menu::with_items(
         handle,
-        &[&app_menu, &file_menu, &edit_menu, &view_menu, &playback_menu, &window_menu],
+        &[
+            &app_menu,
+            &file_menu,
+            &edit_menu,
+            &view_menu,
+            &playback_menu,
+            &window_menu,
+        ],
     )?;
     handle.set_menu(menu)?;
 

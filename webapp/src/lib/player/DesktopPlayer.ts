@@ -66,7 +66,7 @@ export class DesktopPlayer implements IPlayer {
   // ── Lifecycle ───────────────────────────────────────────────────────────────
 
   mount(_container: HTMLElement): void {
-    // libmpv renders into a native NSOpenGLView mounted by Rust during setup.
+    // libmpv renders into a native GL view mounted by Rust during setup.
     // Nothing to do here; the container should be transparent so the view shows.
   }
 

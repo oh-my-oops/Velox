@@ -1,0 +1,35 @@
+# Build environment for the Windows installer, cross-compiled on Linux;
+# build-windows.sh drives it. cargo-xwin downloads the MSVC CRT and Windows SDK
+# on first use, into the cache that build-windows.sh mounts.
+FROM docker.io/library/ubuntu:24.04
+
+ARG RUST_VERSION=1.96.0
+ARG NODE_VERSION=24.16.0
+# Prebuilt libmpv (stock FFmpeg + libplacebo) from shinchiro/mpv-winbuild-cmake.
+ARG LIBMPV_URL=https://github.com/shinchiro/mpv-winbuild-cmake/releases/download/20261004/mpv-dev-x86_64-20261004-git-413ff0b1cd.7z
+ARG LIBMPV_SHA256=445fc72a8aa10980504355a5d99c9a0a128c2fa177e029996fb312d9d3193d45
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        curl ca-certificates xz-utils clang lld llvm nsis p7zip-full \
+    && rm -rf /var/lib/apt/lists/*
+
+# Ubuntu keeps the unversioned LLVM tools (llvm-rc, clang-cl, lld-link, ...) here.
+ENV RUSTUP_HOME=/usr/local/rustup CARGO_HOME=/usr/local/cargo \
+    PATH=/usr/local/cargo/bin:/usr/lib/llvm-18/bin:$PATH
+RUN curl -fsSL https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal \
+        --default-toolchain $RUST_VERSION --target x86_64-pc-windows-msvc \
+    && cargo install --locked cargo-xwin
+
+# Runs the Tauri CLI from desktop/node_modules.
+RUN curl -fsSL https://nodejs.org/dist/v$NODE_VERSION/node-v$NODE_VERSION-linux-x64.tar.xz \
+    | tar -xJ -C /usr/local --strip-components=1
+
+# libmpv-2.dll, plus an MSVC import library (mpv.lib) made from its exports.
+RUN curl -fsSL -o /tmp/mpv-dev.7z "$LIBMPV_URL" \
+    && echo "$LIBMPV_SHA256  /tmp/mpv-dev.7z" | sha256sum -c \
+    && 7z x -o/opt/libmpv-win /tmp/mpv-dev.7z >/dev/null && rm /tmp/mpv-dev.7z \
+    && cd /opt/libmpv-win \
+    && { echo 'LIBRARY libmpv-2.dll'; echo EXPORTS; \
+         llvm-readobj --coff-exports libmpv-2.dll | sed -n 's/^ *Name: //p'; } > mpv.def \
+    && llvm-dlltool -m i386:x86-64 -d mpv.def -l mpv.lib

@@ -60,6 +60,10 @@ mobile/modules/
 desktop/src-tauri/target/
 desktop/src-tauri/gen/schemas/
 desktop/dist/
+desktop/build/
+desktop/src-tauri/libmpv-linux/
+desktop/src-tauri/libmpv-win/
+desktop/src-tauri/libva-linux/
 
 # === pnpm ===
 pnpm-lock.yaml
