@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/settingserr"
 	"github.com/thawng/velox/internal/model"
 	"github.com/thawng/velox/internal/repository"
 )
@@ -211,7 +213,7 @@ func (s *SettingsService) GetPlayback(ctx context.Context) (*PlaybackSettings, e
 // UpdatePlayback saves the playback policy.
 func (s *SettingsService) UpdatePlayback(ctx context.Context, playbackMode string) (*PlaybackSettings, error) {
 	if playbackMode != "auto" && playbackMode != "direct_play" {
-		return nil, fmt.Errorf("playback_mode must be 'auto' or 'direct_play'")
+		return nil, apperror.Validation("playback_mode", "playback_mode must be 'auto' or 'direct_play'")
 	}
 
 	if err := s.repo.Set(ctx, model.SettingPlaybackMode, playbackMode); err != nil {
@@ -317,15 +319,15 @@ func (s *SettingsService) UpdateAITranslation(
 	switch provider {
 	case "", "openai_compatible", "gemini_compatible", "anthropic_compatible":
 	default:
-		return nil, fmt.Errorf("provider must be empty, openai_compatible, gemini_compatible, or anthropic_compatible")
+		return nil, apperror.Validation("provider", "provider must be empty, openai_compatible, gemini_compatible, or anthropic_compatible")
 	}
 
 	if provider != "" {
 		if apiKey == "" {
-			return nil, fmt.Errorf("api_key is required when provider is enabled")
+			return nil, settingserr.AIKeyRequired()
 		}
 		if modelName == "" {
-			return nil, fmt.Errorf("model is required when provider is enabled")
+			return nil, settingserr.AIModelRequired()
 		}
 		if baseURL == "" {
 			baseURL = defaultAITranslationBaseURL(provider)

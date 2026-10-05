@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/thawng/velox/internal/apperror/metadataerr"
 	"github.com/thawng/velox/internal/model"
 	"github.com/thawng/velox/internal/repository"
 	"github.com/thawng/velox/pkg/anilist"
@@ -79,7 +80,7 @@ func (s *MetadataService) matchAnime(ctx context.Context, parsed nameparser.Pars
 	for _, query := range queries {
 		page, err := s.anilistClient.SearchAnime(ctx, query, 1, 10)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("search AniList: %w: %w", metadataerr.ProviderUnavailable(), err)
 		}
 
 		for i := range page.Media {

@@ -2,6 +2,7 @@ package storage
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"image"
 	"image/jpeg"
@@ -15,6 +16,10 @@ import (
 	"github.com/disintegration/imaging"
 	_ "golang.org/x/image/webp"
 )
+
+// ErrInvalidImage is returned by Save when data is not a JPEG, PNG or WebP
+// image it can decode.
+var ErrInvalidImage = errors.New("invalid image")
 
 // ImageStorage manages local image files under {dataDir}/images/.
 type ImageStorage struct {
@@ -42,13 +47,13 @@ func (s *ImageStorage) Save(entityType string, id int64, imageType string, data 
 	case "image/jpeg", "image/png", "image/webp":
 		// OK
 	default:
-		return "", ImageMetaResult{}, fmt.Errorf("unsupported image format: %s", mime)
+		return "", ImageMetaResult{}, fmt.Errorf("%w: unsupported image format: %s", ErrInvalidImage, mime)
 	}
 
 	// Decode
 	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
-		return "", ImageMetaResult{}, fmt.Errorf("decoding image: %w", err)
+		return "", ImageMetaResult{}, fmt.Errorf("%w: decoding image: %w", ErrInvalidImage, err)
 	}
 
 	// Resize based on image type

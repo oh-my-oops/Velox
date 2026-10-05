@@ -2,6 +2,7 @@ package handler
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"log"
 	"net/http"
@@ -9,6 +10,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/mediaerr"
+	"github.com/thawng/velox/internal/apperror/metadataerr"
+	"github.com/thawng/velox/internal/apperror/serieserr"
 	"github.com/thawng/velox/internal/model"
 	"github.com/thawng/velox/internal/service"
 	"github.com/thawng/velox/internal/storage"
@@ -40,32 +45,32 @@ type identifyRequest struct {
 func (h *MetadataHandler) Identify(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	var req identifyRequest
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid JSON body")
+		respondErr(w, r, apperror.Validation("body", "invalid JSON body"))
 		return
 	}
 	if req.TmdbID <= 0 {
-		respondError(w, http.StatusBadRequest, "tmdb_id is required")
+		respondErr(w, r, apperror.Validation("tmdb_id", "tmdb_id is required"))
 		return
 	}
 
 	media, err := h.mediaSvc.Get(r.Context(), id)
 	if errors.Is(err, service.ErrNotFound) {
-		respondError(w, http.StatusNotFound, "media not found")
+		respondErr(w, r, mediaerr.NotFound())
 		return
 	}
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("get media %d: %w", id, err))
 		return
 	}
 
 	if err := h.metadataSvc.IdentifyByTmdbID(r.Context(), media, req.TmdbID, req.MediaType); err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("identify media %d as TMDb %d: %w", id, req.TmdbID, err))
 		return
 	}
 
@@ -79,29 +84,29 @@ func (h *MetadataHandler) Identify(w http.ResponseWriter, r *http.Request) {
 func (h *MetadataHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	media, err := h.mediaSvc.Get(r.Context(), id)
 	if errors.Is(err, service.ErrNotFound) {
-		respondError(w, http.StatusNotFound, "media not found")
+		respondErr(w, r, mediaerr.NotFound())
 		return
 	}
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("get media %d: %w", id, err))
 		return
 	}
 
 	if media.TmdbID == nil {
 		// No TMDb match yet — try auto-matching from file name
 		if err := h.metadataSvc.AutoMatchAndRefresh(r.Context(), media); err != nil {
-			respondError(w, http.StatusInternalServerError, err.Error())
+			respondErr(w, r, fmt.Errorf("auto-match media %d: %w", id, err))
 			return
 		}
 	} else {
 		if err := h.metadataSvc.RefreshMetadata(r.Context(), media); err != nil {
-			respondError(w, http.StatusInternalServerError, err.Error())
+			respondErr(w, r, fmt.Errorf("refresh media %d metadata: %w", id, err))
 			return
 		}
 	}
@@ -116,7 +121,7 @@ func (h *MetadataHandler) BulkRefreshRatings(w http.ResponseWriter, r *http.Requ
 	log.Println("Starting bulk metadata refresh (TMDb match + OMDb ratings)...")
 	updated, err := h.metadataSvc.BulkRefreshAllMetadata(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("bulk refresh metadata: %w", err))
 		return
 	}
 	log.Printf("Bulk metadata refresh complete: %d items updated", updated)
@@ -129,7 +134,7 @@ func (h *MetadataHandler) ForceBulkRefreshMetadata(w http.ResponseWriter, r *htt
 	log.Println("Starting force bulk metadata refresh (Complete TMDb rematch + OMDb ratings)...")
 	updated, err := h.metadataSvc.ForceBulkRefreshAllMetadata(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("force bulk refresh metadata: %w", err))
 		return
 	}
 	log.Printf("Force bulk metadata refresh complete: %d items updated", updated)
@@ -141,33 +146,33 @@ func (h *MetadataHandler) ForceBulkRefreshMetadata(w http.ResponseWriter, r *htt
 func (h *MetadataHandler) EditMediaMetadata(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	var req model.MetadataEditRequest
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid JSON body")
+		respondErr(w, r, apperror.Validation("body", "invalid JSON body"))
 		return
 	}
 
 	// Validate: title must not be empty if provided
 	if req.Title != nil && *req.Title == "" {
-		respondError(w, http.StatusBadRequest, "title must not be empty")
+		respondErr(w, r, apperror.Validation("title", "title must not be empty"))
 		return
 	}
 
 	// Verify media exists
 	if _, err := h.mediaSvc.Get(r.Context(), id); errors.Is(err, service.ErrNotFound) {
-		respondError(w, http.StatusNotFound, "media not found")
+		respondErr(w, r, mediaerr.NotFound())
 		return
 	} else if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("get media %d: %w", id, err))
 		return
 	}
 
 	if err := h.metadataSvc.EditMediaMetadata(r.Context(), id, req); err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("edit media %d metadata: %w", id, err))
 		return
 	}
 
@@ -180,26 +185,26 @@ func (h *MetadataHandler) EditMediaMetadata(w http.ResponseWriter, r *http.Reque
 func (h *MetadataHandler) EditSeriesMetadata(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	var req model.SeriesMetadataEditRequest
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid JSON body")
+		respondErr(w, r, apperror.Validation("body", "invalid JSON body"))
 		return
 	}
 
 	if req.Title != nil && *req.Title == "" {
-		respondError(w, http.StatusBadRequest, "title must not be empty")
+		respondErr(w, r, apperror.Validation("title", "title must not be empty"))
 		return
 	}
 
 	if err := h.metadataSvc.EditSeriesMetadata(r.Context(), id, req); errors.Is(err, service.ErrNotFound) {
-		respondError(w, http.StatusNotFound, "series not found")
+		respondErr(w, r, serieserr.NotFound())
 		return
 	} else if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("edit series %d metadata: %w", id, err))
 		return
 	}
 
@@ -211,26 +216,26 @@ func (h *MetadataHandler) EditSeriesMetadata(w http.ResponseWriter, r *http.Requ
 func (h *MetadataHandler) EditEpisodeMetadata(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	var req model.EpisodeMetadataEditRequest
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid JSON body")
+		respondErr(w, r, apperror.Validation("body", "invalid JSON body"))
 		return
 	}
 
 	if req.Title != nil && *req.Title == "" {
-		respondError(w, http.StatusBadRequest, "title must not be empty")
+		respondErr(w, r, apperror.Validation("title", "title must not be empty"))
 		return
 	}
 
 	if err := h.metadataSvc.EditEpisodeMetadata(r.Context(), id, req); errors.Is(err, service.ErrNotFound) {
-		respondError(w, http.StatusNotFound, "episode not found")
+		respondErr(w, r, serieserr.EpisodeNotFound())
 		return
 	} else if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("edit episode %d metadata: %w", id, err))
 		return
 	}
 
@@ -242,12 +247,12 @@ func (h *MetadataHandler) EditEpisodeMetadata(w http.ResponseWriter, r *http.Req
 func (h *MetadataHandler) UnlockMediaMetadata(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	if err := h.metadataSvc.UnlockMediaMetadata(r.Context(), id); err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("unlock media %d metadata: %w", id, err))
 		return
 	}
 
@@ -259,12 +264,12 @@ func (h *MetadataHandler) UnlockMediaMetadata(w http.ResponseWriter, r *http.Req
 func (h *MetadataHandler) UnlockSeriesMetadata(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	if err := h.metadataSvc.UnlockSeriesMetadata(r.Context(), id); err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("unlock series %d metadata: %w", id, err))
 		return
 	}
 
@@ -288,57 +293,66 @@ func (h *MetadataHandler) UploadSeriesImage(w http.ResponseWriter, r *http.Reque
 func (h *MetadataHandler) uploadImage(w http.ResponseWriter, r *http.Request, entityType string) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	// Verify entity exists before processing upload
 	if entityType == "media" {
 		if _, err := h.mediaSvc.Get(r.Context(), id); errors.Is(err, service.ErrNotFound) {
-			respondError(w, http.StatusNotFound, "media not found")
+			respondErr(w, r, mediaerr.NotFound())
 			return
 		} else if err != nil {
-			respondError(w, http.StatusInternalServerError, err.Error())
+			respondErr(w, r, fmt.Errorf("get media %d: %w", id, err))
 			return
 		}
 	} else {
 		if _, err := h.metadataSvc.GetSeries(r.Context(), id); errors.Is(err, service.ErrNotFound) {
-			respondError(w, http.StatusNotFound, "series not found")
+			respondErr(w, r, serieserr.NotFound())
 			return
 		} else if err != nil {
-			respondError(w, http.StatusInternalServerError, err.Error())
+			respondErr(w, r, fmt.Errorf("get series %d: %w", id, err))
 			return
 		}
 	}
 
 	r.Body = http.MaxBytesReader(w, r.Body, maxUploadSize)
 	if err := r.ParseMultipartForm(maxUploadSize); err != nil {
-		respondError(w, http.StatusBadRequest, "file too large (max 10MB)")
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			respondErr(w, r, metadataerr.ImageTooLarge())
+			return
+		}
+		respondErr(w, r, apperror.Validation("body", "invalid multipart form"))
 		return
 	}
 
 	imageType := r.FormValue("image_type")
 	if imageType != "poster" && imageType != "backdrop" {
-		respondError(w, http.StatusBadRequest, "image_type must be 'poster' or 'backdrop'")
+		respondErr(w, r, apperror.Validation("image_type", "image_type must be 'poster' or 'backdrop'"))
 		return
 	}
 
 	file, _, err := r.FormFile("file")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "missing file field")
+		respondErr(w, r, apperror.Validation("file", "missing file field"))
 		return
 	}
 	defer file.Close()
 
 	data, err := io.ReadAll(file)
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "failed to read file")
+		respondErr(w, r, apperror.Validation("file", "failed to read file"))
 		return
 	}
 
 	localPath, imgMeta, err := h.imgStorage.Save(entityType, id, imageType, data)
+	if errors.Is(err, storage.ErrInvalidImage) {
+		respondErr(w, r, metadataerr.InvalidImage())
+		return
+	}
 	if err != nil {
-		respondError(w, http.StatusBadRequest, err.Error())
+		respondErr(w, r, fmt.Errorf("save %s %d %s: %w", entityType, id, imageType, err))
 		return
 	}
 
@@ -347,13 +361,13 @@ func (h *MetadataHandler) uploadImage(w http.ResponseWriter, r *http.Request, en
 		if err := h.metadataSvc.UpdateMediaImagePath(r.Context(), id, imageType, localPath); err != nil {
 			// Clean up orphan file on DB failure
 			_ = h.imgStorage.Delete(entityType, id, imageType)
-			respondError(w, http.StatusInternalServerError, err.Error())
+			respondErr(w, r, fmt.Errorf("set media %d %s: %w", id, imageType, err))
 			return
 		}
 	} else {
 		if err := h.metadataSvc.UpdateSeriesImagePath(r.Context(), id, imageType, localPath); err != nil {
 			_ = h.imgStorage.Delete(entityType, id, imageType)
-			respondError(w, http.StatusInternalServerError, err.Error())
+			respondErr(w, r, fmt.Errorf("set series %d %s: %w", id, imageType, err))
 			return
 		}
 	}
@@ -379,29 +393,29 @@ func (h *MetadataHandler) DeleteSeriesImage(w http.ResponseWriter, r *http.Reque
 func (h *MetadataHandler) deleteImage(w http.ResponseWriter, r *http.Request, entityType string) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	imageType := r.PathValue("imageType")
 	if imageType != "poster" && imageType != "backdrop" {
-		respondError(w, http.StatusBadRequest, "imageType must be 'poster' or 'backdrop'")
+		respondErr(w, r, apperror.Validation("imageType", "imageType must be 'poster' or 'backdrop'"))
 		return
 	}
 
 	if err := h.imgStorage.Delete(entityType, id, imageType); err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("delete %s %d %s: %w", entityType, id, imageType, err))
 		return
 	}
 
 	if entityType == "media" {
 		if err := h.metadataSvc.UpdateMediaImagePath(r.Context(), id, imageType, ""); err != nil {
-			respondError(w, http.StatusInternalServerError, err.Error())
+			respondErr(w, r, fmt.Errorf("clear media %d %s: %w", id, imageType, err))
 			return
 		}
 	} else {
 		if err := h.metadataSvc.UpdateSeriesImagePath(r.Context(), id, imageType, ""); err != nil {
-			respondError(w, http.StatusInternalServerError, err.Error())
+			respondErr(w, r, fmt.Errorf("clear series %d %s: %w", id, imageType, err))
 			return
 		}
 	}
@@ -414,26 +428,26 @@ func (h *MetadataHandler) deleteImage(w http.ResponseWriter, r *http.Request, en
 func (h *MetadataHandler) ServeLocalImage(w http.ResponseWriter, r *http.Request) {
 	entityType := r.PathValue("type")
 	if entityType != "media" && entityType != "series" && entityType != "album" && entityType != "artist" {
-		respondError(w, http.StatusBadRequest, "invalid type")
+		respondErr(w, r, apperror.Validation("type", "invalid type"))
 		return
 	}
 
 	idStr := r.PathValue("id")
 	id, err := strconv.ParseInt(idStr, 10, 64)
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	filename := r.PathValue("filename")
 	if filename == "" || strings.Contains(filename, "..") || strings.ContainsAny(filename, "/\\") {
-		respondError(w, http.StatusBadRequest, "invalid filename")
+		respondErr(w, r, apperror.Validation("filename", "invalid filename"))
 		return
 	}
 
 	absPath := h.imgStorage.AbsPath(entityType, id, filename)
 	if _, err := os.Stat(absPath); os.IsNotExist(err) {
-		respondError(w, http.StatusNotFound, "image not found")
+		respondErr(w, r, metadataerr.ImageNotFound())
 		return
 	}
 
@@ -446,12 +460,12 @@ func (h *MetadataHandler) ServeLocalImage(w http.ResponseWriter, r *http.Request
 func (h *MetadataHandler) WriteMediaNFO(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	if err := h.metadataSvc.WriteMediaNFO(r.Context(), id); err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("write media %d NFO: %w", id, err))
 		return
 	}
 
@@ -463,12 +477,12 @@ func (h *MetadataHandler) WriteMediaNFO(w http.ResponseWriter, r *http.Request) 
 func (h *MetadataHandler) WriteSeriesNFO(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	if err := h.metadataSvc.WriteSeriesNFO(r.Context(), id); err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("write series %d NFO: %w", id, err))
 		return
 	}
 

@@ -4,9 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"log"
 	"sync"
 
+	"github.com/thawng/velox/internal/apperror/metadataerr"
 	"github.com/thawng/velox/internal/metadata"
 	"github.com/thawng/velox/internal/model"
 	"github.com/thawng/velox/internal/repository"
@@ -153,7 +155,7 @@ func (s *MetadataService) MatchAndPersistMovie(ctx context.Context, media *model
 
 	result, err := s.matcher.MatchMovie(ctx, parsed, filePath)
 	if err != nil {
-		return err
+		return fmt.Errorf("match movie: %w: %w", metadataerr.ProviderUnavailable(), err)
 	}
 
 	// Fallback: if no movie match, try TV series search.
@@ -257,7 +259,7 @@ func (s *MetadataService) MatchAndPersistEpisode(ctx context.Context, media *mod
 
 	result, err := s.matcher.MatchTVShow(ctx, parsed, filePath)
 	if err != nil {
-		return err
+		return fmt.Errorf("match episode: %w: %w", metadataerr.ProviderUnavailable(), err)
 	}
 	if !result.Found {
 		return nil

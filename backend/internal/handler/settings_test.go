@@ -6,10 +6,15 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/database"
+	"github.com/thawng/velox/internal/repository"
 	"github.com/thawng/velox/internal/service"
 )
 
@@ -614,6 +619,70 @@ func TestUpdateAutoTranslate_InvalidJSON(t *testing.T) {
 	h.UpdateAutoTranslate(w, req)
 
 	assert.Equal(t, http.StatusBadRequest, w.Code)
+}
+
+func TestSettingsHandlerErrors(t *testing.T) {
+	t.Parallel()
+
+	db, err := database.Open(filepath.Join(t.TempDir(), "velox.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	require.NoError(t, database.Migrate(db))
+	h := NewSettingsHandler(service.NewSettingsService(repository.NewAppSettingsRepo(db), nil))
+
+	closedDB, err := database.Open(filepath.Join(t.TempDir(), "closed.db"))
+	require.NoError(t, err)
+	require.NoError(t, closedDB.Close())
+	broken := NewSettingsHandler(service.NewSettingsService(repository.NewAppSettingsRepo(closedDB), nil))
+
+	tests := []struct {
+		name    string
+		handler http.HandlerFunc
+		body    string
+		status  int
+		code    string
+		field   string // the errorTrace field of a VALIDATION error
+	}{
+		{"opensubtitles: body not JSON", h.UpdateOpenSubtitles, "{", http.StatusBadRequest, apperror.CodeValidation, "body"},
+		{"anilist: body not JSON", h.UpdateAniList, "{", http.StatusBadRequest, apperror.CodeValidation, "body"},
+		{"tmdb: body not JSON", h.UpdateTMDb, "{", http.StatusBadRequest, apperror.CodeValidation, "body"},
+		{"omdb: body not JSON", h.UpdateOMDb, "{", http.StatusBadRequest, apperror.CodeValidation, "body"},
+		{"tvdb: body not JSON", h.UpdateTVDB, "{", http.StatusBadRequest, apperror.CodeValidation, "body"},
+		{"playback: body not JSON", h.UpdatePlayback, "{", http.StatusBadRequest, apperror.CodeValidation, "body"},
+		{"fanart: body not JSON", h.UpdateFanart, "{", http.StatusBadRequest, apperror.CodeValidation, "body"},
+		{"auto-subtitles: body not JSON", h.UpdateAutoSubtitles, "{", http.StatusBadRequest, apperror.CodeValidation, "body"},
+		{"subdl: body not JSON", h.UpdateSubdl, "{", http.StatusBadRequest, apperror.CodeValidation, "body"},
+		{"deepl: body not JSON", h.UpdateDeepL, "{", http.StatusBadRequest, apperror.CodeValidation, "body"},
+		{"ai translation: body not JSON", h.UpdateAITranslation, "{", http.StatusBadRequest, apperror.CodeValidation, "body"},
+		{"auto-translate: body not JSON", h.UpdateAutoTranslate, "{", http.StatusBadRequest, apperror.CodeValidation, "body"},
+		{"playback: unknown mode", h.UpdatePlayback, `{"playback_mode":"fast"}`,
+			http.StatusBadRequest, apperror.CodeValidation, "playback_mode"},
+		{"ai translation: unknown provider", h.UpdateAITranslation, `{"provider":"bard"}`,
+			http.StatusBadRequest, apperror.CodeValidation, "provider"},
+		{"ai translation: no api key", h.UpdateAITranslation, `{"provider":"openai_compatible","model":"gpt-4.1-mini"}`,
+			http.StatusBadRequest, "SETTINGS:10001", ""},
+		{"ai translation: no model", h.UpdateAITranslation, `{"provider":"openai_compatible","api_key":"sk-test"}`,
+			http.StatusBadRequest, "SETTINGS:10002", ""},
+		{"tmdb: load fails", broken.GetTMDb, "", http.StatusInternalServerError, apperror.CodeInternal, ""},
+		{"tmdb: save fails", broken.UpdateTMDb, `{"api_key":"k"}`, http.StatusInternalServerError, apperror.CodeInternal, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			tt.handler(w, httptest.NewRequest(http.MethodPut, "/api/admin/settings", strings.NewReader(tt.body)))
+
+			var resp apperror.Response
+			require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp), w.Body.String())
+			assert.Equal(t, tt.status, w.Code)
+			assert.Equal(t, tt.status, resp.Status)
+			assert.Equal(t, tt.code, resp.ErrorCode)
+			if tt.field != "" {
+				require.Len(t, resp.ErrorTrace, 1)
+				assert.Equal(t, tt.field, resp.ErrorTrace[0].Field)
+			}
+			assert.NotContains(t, w.Body.String(), "sql:", "database errors must not reach the client")
+		})
+	}
 }
 
 // mockSettingsService provides a test double for SettingsService.

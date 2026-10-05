@@ -2,8 +2,10 @@ package handler
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 
+	"github.com/thawng/velox/internal/apperror"
 	"github.com/thawng/velox/internal/service"
 )
 
@@ -64,7 +66,7 @@ type openSubsRequest struct {
 func (h *SettingsHandler) GetOpenSubtitles(w http.ResponseWriter, r *http.Request) {
 	settings, err := h.settingsSvc.GetOpenSubtitles(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to load settings")
+		respondErr(w, r, fmt.Errorf("load OpenSubtitles settings: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, settings)
@@ -75,13 +77,13 @@ func (h *SettingsHandler) GetOpenSubtitles(w http.ResponseWriter, r *http.Reques
 func (h *SettingsHandler) UpdateOpenSubtitles(w http.ResponseWriter, r *http.Request) {
 	var req openSubsRequest
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid JSON body")
+		respondErr(w, r, apperror.Validation("body", "invalid JSON body"))
 		return
 	}
 
 	settings, err := h.settingsSvc.UpdateOpenSubtitles(r.Context(), req.APIKey, req.Username, req.Password)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to save OpenSubtitles settings")
+		respondErr(w, r, fmt.Errorf("save OpenSubtitles settings: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, settings)
@@ -103,7 +105,7 @@ type tmdbRequest struct {
 func (h *SettingsHandler) GetAniList(w http.ResponseWriter, r *http.Request) {
 	settings, err := h.settingsSvc.GetAniList(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to load settings")
+		respondErr(w, r, fmt.Errorf("load AniList settings: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, settings)
@@ -114,13 +116,13 @@ func (h *SettingsHandler) GetAniList(w http.ResponseWriter, r *http.Request) {
 func (h *SettingsHandler) UpdateAniList(w http.ResponseWriter, r *http.Request) {
 	var req tmdbRequest
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid JSON body")
+		respondErr(w, r, apperror.Validation("body", "invalid JSON body"))
 		return
 	}
 
 	settings, err := h.settingsSvc.UpdateAniList(r.Context(), req.APIKey)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to save api_key")
+		respondErr(w, r, fmt.Errorf("save AniList api_key: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, settings)
@@ -131,7 +133,7 @@ func (h *SettingsHandler) UpdateAniList(w http.ResponseWriter, r *http.Request) 
 func (h *SettingsHandler) GetTMDb(w http.ResponseWriter, r *http.Request) {
 	settings, err := h.settingsSvc.GetTMDb(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to load settings")
+		respondErr(w, r, fmt.Errorf("load TMDb settings: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, settings)
@@ -142,13 +144,13 @@ func (h *SettingsHandler) GetTMDb(w http.ResponseWriter, r *http.Request) {
 func (h *SettingsHandler) UpdateTMDb(w http.ResponseWriter, r *http.Request) {
 	var req tmdbRequest
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid JSON body")
+		respondErr(w, r, apperror.Validation("body", "invalid JSON body"))
 		return
 	}
 
 	settings, err := h.settingsSvc.UpdateTMDb(r.Context(), req.APIKey)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to save api_key")
+		respondErr(w, r, fmt.Errorf("save TMDb api_key: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, settings)
@@ -170,7 +172,7 @@ type omdbRequest struct {
 func (h *SettingsHandler) GetOMDb(w http.ResponseWriter, r *http.Request) {
 	settings, err := h.settingsSvc.GetOMDb(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to load settings")
+		respondErr(w, r, fmt.Errorf("load OMDb settings: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, settings)
@@ -181,13 +183,13 @@ func (h *SettingsHandler) GetOMDb(w http.ResponseWriter, r *http.Request) {
 func (h *SettingsHandler) UpdateOMDb(w http.ResponseWriter, r *http.Request) {
 	var req omdbRequest
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid JSON body")
+		respondErr(w, r, apperror.Validation("body", "invalid JSON body"))
 		return
 	}
 
 	settings, err := h.settingsSvc.UpdateOMDb(r.Context(), req.APIKey)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to save api_key")
+		respondErr(w, r, fmt.Errorf("save OMDb api_key: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, settings)
@@ -209,7 +211,7 @@ type tvdbRequest struct {
 func (h *SettingsHandler) GetTVDB(w http.ResponseWriter, r *http.Request) {
 	settings, err := h.settingsSvc.GetTVDB(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to load settings")
+		respondErr(w, r, fmt.Errorf("load TheTVDB settings: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, settings)
@@ -220,13 +222,13 @@ func (h *SettingsHandler) GetTVDB(w http.ResponseWriter, r *http.Request) {
 func (h *SettingsHandler) UpdateTVDB(w http.ResponseWriter, r *http.Request) {
 	var req tvdbRequest
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid JSON body")
+		respondErr(w, r, apperror.Validation("body", "invalid JSON body"))
 		return
 	}
 
 	settings, err := h.settingsSvc.UpdateTVDB(r.Context(), req.APIKey)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to save api_key")
+		respondErr(w, r, fmt.Errorf("save TheTVDB api_key: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, settings)
@@ -247,7 +249,7 @@ type playbackRequest struct {
 func (h *SettingsHandler) GetPlayback(w http.ResponseWriter, r *http.Request) {
 	settings, err := h.settingsSvc.GetPlayback(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to load settings")
+		respondErr(w, r, fmt.Errorf("load playback settings: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, settings)
@@ -258,13 +260,13 @@ func (h *SettingsHandler) GetPlayback(w http.ResponseWriter, r *http.Request) {
 func (h *SettingsHandler) UpdatePlayback(w http.ResponseWriter, r *http.Request) {
 	var req playbackRequest
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid JSON body")
+		respondErr(w, r, apperror.Validation("body", "invalid JSON body"))
 		return
 	}
 
 	settings, err := h.settingsSvc.UpdatePlayback(r.Context(), req.PlaybackMode)
 	if err != nil {
-		respondError(w, http.StatusBadRequest, err.Error())
+		respondErr(w, r, fmt.Errorf("save playback settings: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, settings)
@@ -286,7 +288,7 @@ type fanartRequest struct {
 func (h *SettingsHandler) GetFanart(w http.ResponseWriter, r *http.Request) {
 	settings, err := h.settingsSvc.GetFanart(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to load settings")
+		respondErr(w, r, fmt.Errorf("load fanart.tv settings: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, settings)
@@ -297,13 +299,13 @@ func (h *SettingsHandler) GetFanart(w http.ResponseWriter, r *http.Request) {
 func (h *SettingsHandler) UpdateFanart(w http.ResponseWriter, r *http.Request) {
 	var req fanartRequest
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid JSON body")
+		respondErr(w, r, apperror.Validation("body", "invalid JSON body"))
 		return
 	}
 
 	settings, err := h.settingsSvc.UpdateFanart(r.Context(), req.APIKey)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to save api_key")
+		respondErr(w, r, fmt.Errorf("save fanart.tv api_key: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, settings)
@@ -324,7 +326,7 @@ type autoSubRequest struct {
 func (h *SettingsHandler) GetAutoSubtitles(w http.ResponseWriter, r *http.Request) {
 	settings, err := h.settingsSvc.GetAutoSubtitles(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to load settings")
+		respondErr(w, r, fmt.Errorf("load auto-subtitle settings: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, settings)
@@ -335,13 +337,13 @@ func (h *SettingsHandler) GetAutoSubtitles(w http.ResponseWriter, r *http.Reques
 func (h *SettingsHandler) UpdateAutoSubtitles(w http.ResponseWriter, r *http.Request) {
 	var req autoSubRequest
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid JSON body")
+		respondErr(w, r, apperror.Validation("body", "invalid JSON body"))
 		return
 	}
 
 	settings, err := h.settingsSvc.UpdateAutoSubtitles(r.Context(), req.Languages)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to save setting")
+		respondErr(w, r, fmt.Errorf("save auto-subtitle settings: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, settings)
@@ -363,7 +365,7 @@ type subdlRequest struct {
 func (h *SettingsHandler) GetSubdl(w http.ResponseWriter, r *http.Request) {
 	settings, err := h.settingsSvc.GetSubdl(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to load settings")
+		respondErr(w, r, fmt.Errorf("load Subdl settings: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, settings)
@@ -374,13 +376,13 @@ func (h *SettingsHandler) GetSubdl(w http.ResponseWriter, r *http.Request) {
 func (h *SettingsHandler) UpdateSubdl(w http.ResponseWriter, r *http.Request) {
 	var req subdlRequest
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid JSON body")
+		respondErr(w, r, apperror.Validation("body", "invalid JSON body"))
 		return
 	}
 
 	settings, err := h.settingsSvc.UpdateSubdl(r.Context(), req.APIKey)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to save api_key")
+		respondErr(w, r, fmt.Errorf("save Subdl api_key: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, settings)
@@ -403,7 +405,7 @@ type aiTranslationRequest struct {
 func (h *SettingsHandler) GetDeepL(w http.ResponseWriter, r *http.Request) {
 	settings, err := h.settingsSvc.GetDeepL(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to load settings")
+		respondErr(w, r, fmt.Errorf("load DeepL settings: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, settings)
@@ -414,12 +416,12 @@ func (h *SettingsHandler) GetDeepL(w http.ResponseWriter, r *http.Request) {
 func (h *SettingsHandler) UpdateDeepL(w http.ResponseWriter, r *http.Request) {
 	var req deeplResponse
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid JSON body")
+		respondErr(w, r, apperror.Validation("body", "invalid JSON body"))
 		return
 	}
 	settings, err := h.settingsSvc.UpdateDeepL(r.Context(), req.APIKey)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to save api_key")
+		respondErr(w, r, fmt.Errorf("save DeepL api_key: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, settings)
@@ -430,7 +432,7 @@ func (h *SettingsHandler) UpdateDeepL(w http.ResponseWriter, r *http.Request) {
 func (h *SettingsHandler) GetAITranslation(w http.ResponseWriter, r *http.Request) {
 	settings, err := h.settingsSvc.GetAITranslation(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to load settings")
+		respondErr(w, r, fmt.Errorf("load AI translation settings: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, settings)
@@ -441,7 +443,7 @@ func (h *SettingsHandler) GetAITranslation(w http.ResponseWriter, r *http.Reques
 func (h *SettingsHandler) UpdateAITranslation(w http.ResponseWriter, r *http.Request) {
 	var req aiTranslationRequest
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid JSON body")
+		respondErr(w, r, apperror.Validation("body", "invalid JSON body"))
 		return
 	}
 
@@ -453,7 +455,7 @@ func (h *SettingsHandler) UpdateAITranslation(w http.ResponseWriter, r *http.Req
 		req.Model,
 	)
 	if err != nil {
-		respondError(w, http.StatusBadRequest, err.Error())
+		respondErr(w, r, fmt.Errorf("save AI translation settings: %w", err))
 		return
 	}
 
@@ -477,7 +479,7 @@ type autoTranslateRequest struct {
 func (h *SettingsHandler) GetAutoTranslate(w http.ResponseWriter, r *http.Request) {
 	settings, err := h.settingsSvc.GetAutoTranslate(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to load settings")
+		respondErr(w, r, fmt.Errorf("load auto-translate settings: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, settings)
@@ -488,13 +490,13 @@ func (h *SettingsHandler) GetAutoTranslate(w http.ResponseWriter, r *http.Reques
 func (h *SettingsHandler) UpdateAutoTranslate(w http.ResponseWriter, r *http.Request) {
 	var req autoTranslateRequest
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid JSON body")
+		respondErr(w, r, apperror.Validation("body", "invalid JSON body"))
 		return
 	}
 
 	settings, err := h.settingsSvc.UpdateAutoTranslate(r.Context(), req.Enabled, req.Languages)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to save setting")
+		respondErr(w, r, fmt.Errorf("save auto-translate settings: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, settings)

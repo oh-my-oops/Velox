@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/thawng/velox/internal/apperror/metadataerr"
 	"github.com/thawng/velox/internal/metadata"
 	"github.com/thawng/velox/internal/model"
 	"github.com/thawng/velox/pkg/nameparser"
@@ -16,14 +17,14 @@ import (
 // Auto-unlocks metadata_locked since the admin explicitly chose to re-match.
 func (s *MetadataService) IdentifyByTmdbID(ctx context.Context, media *model.Media, tmdbID int, mediaType string) error {
 	if s.tmdbClient == nil {
-		return fmt.Errorf("tmdb metadata provider is not configured")
+		return metadataerr.TMDbNotConfigured()
 	}
 	media.MetadataLocked = false
 	if mediaType == "tv" || media.MediaType == "episode" {
 		// Fetch TV details and update
 		details, err := s.tmdbClient.GetTVDetails(ctx, tmdbID)
 		if err != nil {
-			return err
+			return fmt.Errorf("get TMDb series %d: %w: %w", tmdbID, metadataerr.ProviderUnavailable(), err)
 		}
 		id := int64(details.ID)
 		media.TmdbID = &id
@@ -46,7 +47,7 @@ func (s *MetadataService) IdentifyByTmdbID(ctx context.Context, media *model.Med
 	} else {
 		details, err := s.tmdbClient.GetMovieDetails(ctx, tmdbID)
 		if err != nil {
-			return err
+			return fmt.Errorf("get TMDb movie %d: %w: %w", tmdbID, metadataerr.ProviderUnavailable(), err)
 		}
 		id := int64(details.ID)
 		media.TmdbID = &id
@@ -151,7 +152,7 @@ func (s *MetadataService) refreshEpisodeMetadata(ctx context.Context, media *mod
 	// Re-match using the correct series TMDb ID
 	result, err := s.matcher.MatchTVEpisodeBySeriesID(ctx, int(*series.TmdbID), parsed, primaryFile.FilePath)
 	if err != nil {
-		return err
+		return fmt.Errorf("match episode of TMDb series %d: %w: %w", *series.TmdbID, metadataerr.ProviderUnavailable(), err)
 	}
 	if !result.Found {
 		return nil
