@@ -2,10 +2,12 @@ package middleware
 
 import (
 	"context"
-	"log/slog"
+	"fmt"
 	"net/http"
 	"strconv"
 
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/autherr"
 	"github.com/thawng/velox/internal/auth"
 )
 
@@ -13,15 +15,15 @@ import (
 type CanSee func(ctx context.Context, userID, id int64) (bool, error)
 
 // RequireVisible serves a request only when the signed-in user may see the
-// item that the path value param names. Otherwise it answers 404, like for a
-// missing item, so IDs from other libraries can't be probed. An ID that isn't
-// a number is left to the handler to reject.
-func RequireVisible(param string, canSee CanSee) func(http.Handler) http.Handler {
+// item that the path value param names. Otherwise it answers notFound, the
+// handler's answer for a missing item, so IDs from other libraries can't be
+// probed. An ID that isn't a number is left to the handler to reject.
+func RequireVisible(param string, canSee CanSee, notFound apperror.AppError) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			userID, _, ok := auth.UserFromContext(r.Context())
 			if !ok {
-				respondUnauthorized(w)
+				apperror.Write(w, r, autherr.Unauthorized())
 				return
 			}
 			id, err := strconv.ParseInt(r.PathValue(param), 10, 64)
@@ -31,16 +33,11 @@ func RequireVisible(param string, canSee CanSee) func(http.Handler) http.Handler
 			}
 			visible, err := canSee(r.Context(), userID, id)
 			if err != nil {
-				slog.Error("library access check failed", "path", r.URL.Path, "error", err)
-				w.Header().Set("Content-Type", "application/json")
-				w.WriteHeader(http.StatusInternalServerError)
-				w.Write([]byte(`{"error":"internal error"}`))
+				apperror.Write(w, r, fmt.Errorf("library access check: %w", err))
 				return
 			}
 			if !visible {
-				w.Header().Set("Content-Type", "application/json")
-				w.WriteHeader(http.StatusNotFound)
-				w.Write([]byte(`{"error":"not found"}`))
+				apperror.Write(w, r, notFound)
 				return
 			}
 			next.ServeHTTP(w, r)

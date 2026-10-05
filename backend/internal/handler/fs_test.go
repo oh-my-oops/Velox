@@ -33,12 +33,16 @@ func TestFSBrowse(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, w.Code)
 
-	// Response is wrapped in {"data": ...}
-	var wrapper map[string]fsBrowseResponse
+	// Response is wrapped in {"data": ..., "statusCode": 200}
+	var wrapper struct {
+		Data       *fsBrowseResponse `json:"data"`
+		StatusCode int               `json:"statusCode"`
+	}
 	err = json.Unmarshal(w.Body.Bytes(), &wrapper)
 	require.NoError(t, err)
-	resp, ok := wrapper["data"]
-	require.True(t, ok)
+	require.NotNil(t, wrapper.Data)
+	assert.Equal(t, http.StatusOK, wrapper.StatusCode)
+	resp := wrapper.Data
 
 	assert.Equal(t, tmpDir, resp.Current)
 	assert.Equal(t, filepath.Dir(tmpDir), resp.Parent)

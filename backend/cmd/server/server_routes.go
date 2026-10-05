@@ -5,6 +5,11 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/mediaerr"
+	"github.com/thawng/velox/internal/apperror/musicerr"
+	"github.com/thawng/velox/internal/apperror/serieserr"
+	"github.com/thawng/velox/internal/apperror/subtitleerr"
 	"github.com/thawng/velox/internal/handler"
 	"github.com/thawng/velox/internal/middleware"
 	"github.com/thawng/velox/internal/repository"
@@ -91,7 +96,20 @@ func (app *serverApp) newMux() *http.ServeMux {
 func (app *serverApp) visible(item repository.AccessItem, param string) func(http.Handler) http.Handler {
 	return middleware.RequireVisible(param, func(ctx context.Context, userID, id int64) (bool, error) {
 		return app.repos.user.CanSee(ctx, userID, item, id)
-	})
+	}, notVisible[item])
+}
+
+// notVisible is the answer for an item the user may not see: the one for a
+// missing item of that kind.
+var notVisible = map[repository.AccessItem]apperror.AppError{
+	repository.AccessMedia:       mediaerr.NotFound(),
+	repository.AccessSeries:      serieserr.NotFound(),
+	repository.AccessSeason:      serieserr.SeasonNotFound(),
+	repository.AccessMediaFile:   mediaerr.FileNotFound(),
+	repository.AccessSubtitle:    subtitleerr.NotFound(),
+	repository.AccessMusicAlbum:  musicerr.AlbumNotFound(),
+	repository.AccessMusicArtist: musicerr.ArtistNotFound(),
+	repository.AccessMusicTrack:  musicerr.TrackNotFound(),
 }
 
 func (app *serverApp) registerLiveTVRoutes(mux *http.ServeMux) {

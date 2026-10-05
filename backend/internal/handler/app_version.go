@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/thawng/velox/internal/apperror"
 	"github.com/thawng/velox/internal/model"
 	"github.com/thawng/velox/internal/repository"
 )
@@ -21,13 +22,13 @@ func NewAppVersionHandler(repo *repository.AppVersionRepo) *AppVersionHandler {
 func (h *AppVersionHandler) GetLatest(w http.ResponseWriter, r *http.Request) {
 	platform := r.URL.Query().Get("platform")
 	if platform == "" {
-		http.Error(w, "missing platform parameter", http.StatusBadRequest)
+		respondErr(w, r, apperror.Validation("platform", "missing platform parameter"))
 		return
 	}
 
 	latest, err := h.repo.GetLatest(platform)
 	if err != nil {
-		http.Error(w, "database error", http.StatusInternalServerError)
+		respondErr(w, r, fmt.Errorf("get latest app version: %w", err))
 		return
 	}
 

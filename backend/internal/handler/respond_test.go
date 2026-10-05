@@ -2,12 +2,16 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/mediaerr"
 )
 
 func TestRespondJSON(t *testing.T) {
@@ -27,6 +31,26 @@ func TestRespondJSON(t *testing.T) {
 		data, ok := resp["data"].(map[string]any)
 		require.True(t, ok)
 		assert.Equal(t, "world", data["hello"])
+		assert.Equal(t, float64(http.StatusOK), resp["statusCode"])
+		assert.NotContains(t, resp, "pagination")
+	})
+
+	t.Run("statusCode follows the status", func(t *testing.T) {
+		t.Parallel()
+		w := httptest.NewRecorder()
+		respondJSON(w, http.StatusCreated, map[string]int{"id": 1})
+
+		assert.Equal(t, http.StatusCreated, w.Code)
+		assert.JSONEq(t, `{"data":{"id":1},"statusCode":201}`, w.Body.String())
+	})
+
+	t.Run("nil slice is an empty list", func(t *testing.T) {
+		t.Parallel()
+		w := httptest.NewRecorder()
+		var items []string
+		respondJSON(w, http.StatusOK, items)
+
+		assert.JSONEq(t, `{"data":[],"statusCode":200}`, w.Body.String())
 	})
 
 	t.Run("writes struct", func(t *testing.T) {
@@ -51,19 +75,116 @@ func TestRespondJSON(t *testing.T) {
 	})
 }
 
+func TestRespondErr(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name   string
+		err    error
+		status int
+		body   string
+	}{
+		{
+			name:   "app error",
+			err:    mediaerr.NotFound(),
+			status: http.StatusNotFound,
+			body:   `{"error":"Media not found","errorCode":"MEDIA:10001","statusCode":404}`,
+		},
+		{
+			name:   "validation names the field",
+			err:    apperror.Validation("id", "invalid id"),
+			status: http.StatusBadRequest,
+			body:   `{"error":"invalid id","errorCode":"VALIDATION:00001","statusCode":400,"errorTrace":[{"field":"id","message":"invalid id"}]}`,
+		},
+		{
+			name:   "other error hides its text",
+			err:    errors.New("sql: database is locked"),
+			status: http.StatusInternalServerError,
+			body:   `{"error":"Internal Server Error","errorCode":"INTERNAL:00000","statusCode":500}`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			respondErr(w, httptest.NewRequest(http.MethodGet, "/", nil), tt.err)
+
+			assert.Equal(t, tt.status, w.Code)
+			assert.Equal(t, "application/json", w.Header().Get("Content-Type"))
+			assert.JSONEq(t, tt.body, w.Body.String())
+		})
+	}
+}
+
 func TestRespondError(t *testing.T) {
 	t.Parallel()
 
-	w := httptest.NewRecorder()
-	respondError(w, http.StatusBadRequest, "invalid id")
+	tests := []struct {
+		status int
+		msg    string
+		body   string
+	}{
+		{http.StatusBadRequest, "invalid id", `{"error":"invalid id","errorCode":"VALIDATION:00001","statusCode":400}`},
+		{http.StatusNotFound, "media not found", `{"error":"media not found","errorCode":"NOT_FOUND:00001","statusCode":404}`},
+		{http.StatusConflict, "already running", `{"error":"already running","errorCode":"INTERNAL:HTTP","statusCode":409}`},
+		{http.StatusInternalServerError, "sql: no rows", `{"error":"Internal Server Error","errorCode":"INTERNAL:00000","statusCode":500}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.msg, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			respondError(w, tt.status, tt.msg)
 
-	assert.Equal(t, http.StatusBadRequest, w.Code)
-	assert.Equal(t, "application/json", w.Header().Get("Content-Type"))
+			assert.Equal(t, tt.status, w.Code)
+			assert.JSONEq(t, tt.body, w.Body.String())
+		})
+	}
+}
 
-	var resp map[string]string
-	err := json.Unmarshal(w.Body.Bytes(), &resp)
-	require.NoError(t, err)
-	assert.Equal(t, "invalid id", resp["error"])
+func TestRespondPage(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name                 string
+		limit, offset, total int
+		pagination           string
+	}{
+		{"first page", 20, 0, 45, `{"page":1,"pageSize":20,"totalPages":3,"total":45}`},
+		{"last page", 20, 40, 45, `{"page":3,"pageSize":20,"totalPages":3,"total":45}`},
+		{"empty list", 20, 0, 0, `{"page":1,"pageSize":20,"totalPages":0,"total":0}`},
+		{"not cut", 0, 0, 7, `{"page":1,"pageSize":7,"totalPages":1,"total":7}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := httptest.NewRecorder()
+			respondPage(w, []int{1}, tt.limit, tt.offset, tt.total)
+
+			assert.Equal(t, http.StatusOK, w.Code)
+			assert.JSONEq(t, `{"data":[1],"pagination":`+tt.pagination+`,"statusCode":200}`, w.Body.String())
+		})
+	}
+}
+
+func TestPageRequest(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		query         string
+		limit, offset int
+	}{
+		{"", 50, 0},
+		{"?page=3&pageSize=20", 20, 40},
+		{"?page=2", 50, 50},
+		{"?pageSize=10", 10, 0},
+		{"?page=0&pageSize=10", 10, 0},
+		{"?limit=20&offset=60", 20, 60},
+		{"?limit=0", 0, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.query, func(t *testing.T) {
+			limit, offset := pageRequest(httptest.NewRequest(http.MethodGet, "/"+tt.query, nil), 50)
+			assert.Equal(t, tt.limit, limit)
+			assert.Equal(t, tt.offset, offset)
+		})
+	}
 }
 
 func TestParseID(t *testing.T) {

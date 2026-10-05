@@ -3,13 +3,14 @@ package middleware
 import (
 	"bufio"
 	"fmt"
-	"log"
 	"log/slog"
 	"net"
 	"net/http"
 	"runtime/debug"
 	"strings"
 	"time"
+
+	"github.com/thawng/velox/internal/apperror"
 )
 
 // CORS echoes the request's Origin header back when it matches one of the
@@ -78,8 +79,7 @@ func Recovery(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if err := recover(); err != nil {
-				log.Printf("panic: %v\n%s", err, debug.Stack())
-				http.Error(w, "internal server error", http.StatusInternalServerError)
+				apperror.Write(w, r, fmt.Errorf("panic: %v\n%s", err, debug.Stack()))
 			}
 		}()
 		next.ServeHTTP(w, r)

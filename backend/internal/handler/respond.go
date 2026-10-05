@@ -3,29 +3,107 @@ package handler
 import (
 	"encoding/json"
 	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
+	"reflect"
 	"strconv"
 	"strings"
+
+	"github.com/thawng/velox/internal/apperror"
 )
+
+// envelope is the body of every successful JSON response, the shape of
+// go-boilerplate's response.Envelope: {"data": ..., "statusCode": 200}, plus
+// "pagination" when data is one page of a list.
+type envelope struct {
+	Data       any         `json:"data"`
+	Pagination *pagination `json:"pagination,omitempty"`
+	StatusCode int         `json:"statusCode"`
+}
+
+type pagination struct {
+	Page       int `json:"page"`
+	PageSize   int `json:"pageSize"`
+	TotalPages int `json:"totalPages"`
+	Total      int `json:"total"`
+}
 
 func respondJSON(w http.ResponseWriter, status int, data any) {
 	if status == http.StatusNoContent {
 		w.WriteHeader(status)
 		return
 	}
+	writeEnvelope(w, envelope{Data: data, StatusCode: status})
+}
+
+// respondPage sends one page of a list. limit and offset are what the list was
+// cut with (limit 0: it wasn't), total counts the whole list.
+func respondPage(w http.ResponseWriter, items any, limit, offset, total int) {
+	p := pagination{Page: 1, PageSize: limit, Total: total}
+	if limit > 0 {
+		p.Page = offset/limit + 1
+		p.TotalPages = (total + limit - 1) / limit
+	} else {
+		p.PageSize = total
+		if total > 0 {
+			p.TotalPages = 1
+		}
+	}
+	writeEnvelope(w, envelope{Data: items, Pagination: &p, StatusCode: http.StatusOK})
+}
+
+func writeEnvelope(w http.ResponseWriter, env envelope) {
+	// An empty list goes out as [], not null.
+	if v := reflect.ValueOf(env.Data); v.Kind() == reflect.Slice && v.IsNil() {
+		env.Data = []any{}
+	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	if err := json.NewEncoder(w).Encode(map[string]any{"data": data}); err != nil {
+	w.WriteHeader(env.StatusCode)
+	if err := json.NewEncoder(w).Encode(env); err != nil {
 		log.Printf("json encode error: %v", err)
 	}
 }
 
+// pageRequest reads which page of a list the client wants. Clients send page
+// and pageSize; apps from before pagination send limit and offset, which
+// still work. size is the page size when the client sends neither.
+func pageRequest(r *http.Request, size int) (limit, offset int) {
+	q := r.URL.Query()
+	if !q.Has("page") && !q.Has("pageSize") {
+		return parseIntQuery(r, "limit", size), parseIntQuery(r, "offset", 0)
+	}
+	limit = parseIntQuery(r, "pageSize", size)
+	page := max(parseIntQuery(r, "page", 1), 1)
+	return limit, (page - 1) * limit
+}
+
+// respondErr sends err as the error envelope. Return an AppError for a failure
+// the client should know about; any other error is logged and becomes a 500
+// that doesn't reveal it.
+func respondErr(w http.ResponseWriter, r *http.Request, err error) {
+	apperror.Write(w, r, err)
+}
+
+// respondError sends msg with a base code for its status.
+//
+// Deprecated: use respondErr with an AppError.
 func respondError(w http.ResponseWriter, status int, msg string) {
+	code := "INTERNAL:HTTP" // the client goes by statusCode
+	switch status {
+	case http.StatusBadRequest:
+		code = apperror.CodeValidation
+	case http.StatusNotFound:
+		code = apperror.CodeNotFound
+	case http.StatusInternalServerError:
+		code = apperror.CodeInternal
+		slog.Error("request failed", "component", "http", "status", status, "error", msg)
+		msg = "Internal Server Error"
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	if err := json.NewEncoder(w).Encode(map[string]string{"error": msg}); err != nil {
+	if err := json.NewEncoder(w).Encode(apperror.Response{Message: msg, ErrorCode: code, Status: status}); err != nil {
 		log.Printf("json encode error: %v", err)
 	}
 }

@@ -7,6 +7,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/autherr"
 	"github.com/thawng/velox/internal/auth"
 )
 
@@ -73,14 +75,14 @@ func RequireAuth(jwtManager *auth.JWTManager, apiKeyStore *auth.APIKeyStore, ski
 			// Extract JWT from Authorization header or token query param
 			token := extractToken(r)
 			if token == "" {
-				respondUnauthorized(w)
+				apperror.Write(w, r, autherr.Unauthorized())
 				return
 			}
 
 			// Validate JWT
 			claims, err := jwtManager.ValidateToken(token)
 			if err != nil {
-				respondUnauthorized(w)
+				apperror.Write(w, r, autherr.Unauthorized())
 				return
 			}
 
@@ -111,7 +113,7 @@ func RequireAdmin(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, isAdmin, ok := auth.UserFromContext(r.Context())
 		if !ok || !isAdmin {
-			respondForbidden(w)
+			apperror.Write(w, r, autherr.Forbidden())
 			return
 		}
 		next.ServeHTTP(w, r)
@@ -175,16 +177,4 @@ func extractToken(r *http.Request) string {
 
 	// Then try query param (for stream URLs where headers can't be set)
 	return r.URL.Query().Get("token")
-}
-
-func respondUnauthorized(w http.ResponseWriter) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusUnauthorized)
-	w.Write([]byte(`{"error":"unauthorized"}`))
-}
-
-func respondForbidden(w http.ResponseWriter) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusForbidden)
-	w.Write([]byte(`{"error":"forbidden"}`))
 }

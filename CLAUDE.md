@@ -172,6 +172,6 @@ Config: root `package.json` (lint-staged) + `.husky/pre-commit`
 ## Important Conventions
 - Vietnamese comments in plan files are intentional. Code comments in English.
 - Commit messages in English, prefixed: `Add(scope)`, `Fix(scope)`, `Enhance(scope)`, `Refactor(scope)`, `Chore:`.
-- API responses: `{"data": ...}` for success, `{"error": "message"}` for errors.
+- API responses: `{"data": ..., "statusCode": 200}` (+ `pagination` for paged lists) for success, `{"error": "...", "errorCode": "MODULE:NNNNN", "statusCode": 404}` for errors. See "API Responses & Error Codes" in docs/development-rules-backend.md.
 - All timestamps in ISO 8601 format.
 - File paths in database are always absolute paths.

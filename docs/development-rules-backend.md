@@ -32,8 +32,8 @@ Handler → Service → Repository → Model
 
 | Layer | Responsibility | Imports Allowed |
 |-------|---------------|-----------------|
-| **Handler** | Parse request → call service → respond JSON | `service`, `model`, `repository` (for types only) |
-| **Service** | Business logic, orchestration | `repository`, `model`, `pkg/*` |
+| **Handler** | Parse request → call service → respond JSON | `service`, `model`, `repository` (for types only), `apperror/*` |
+| **Service** | Business logic, orchestration | `repository`, `model`, `pkg/*`, `apperror/*` |
 | **Repository** | Pure SQL queries, one per table/aggregate | `model`, `database/sql` |
 | **Model** | Plain structs with `json` tags | Nothing from `internal/` |
 
@@ -104,6 +104,50 @@ transcoder/
 - Always wrap errors with context: `fmt.Errorf("doing X: %w", err)`.
 - Check `RowsAffected` for update/delete, return `ErrNotFound` if 0.
 - Never swallow errors silently (except intentional fire-and-forget with `_ =`).
+
+---
+
+## API Responses & Error Codes
+
+Port of go-boilerplate's `docs/development-rules/09-error-handling.md` and `internal/common/response`. Field names inside `data` stay snake_case; the envelope keys are camelCase, as in the boilerplate.
+
+### Success: `{"data": ..., "statusCode": 200}`
+- `respondJSON(w, status, data)`. `statusCode` repeats the HTTP status. `204` has no body. A nil slice goes out as `[]`.
+- Acknowledgements go inside `data`: `{"data": {"message": "..."}, "statusCode": 200}`.
+- A list cut into pages adds `"pagination": {"page", "pageSize", "totalPages", "total"}`:
+  ```go
+  limit, offset := pageRequest(r, 50)   // page+pageSize, or the old limit+offset
+  items, total, err := h.svc.List(ctx, filter)  // total: COUNT(*) with the same filter
+  respondPage(w, items, limit, offset, total)   // limit = the size actually used, after clamping
+  ```
+  Keep each endpoint's default and maximum page size; old apps still send `limit`/`offset`.
+- Not wrapped (raw bytes or a fixed contract): media streams, HLS, images, subtitle files, trickplay, WebSocket, `/api/health`, `/api/app-versions/latest`.
+
+### Errors: `{"error": "...", "errorCode": "MODULE:NNNNN", "statusCode": 404, "errorTrace": [...]}`
+- Send every error with `respondErr(w, r, err)` (`internal/apperror`'s `Write`; middleware calls `apperror.Write` directly).
+  1. An `apperror.AppError` anywhere in the chain goes out as it is.
+  2. Anything else is logged with the request path and the whole chain, and the client gets `500 INTERNAL:00000 "Internal Server Error"`. **Never put `err.Error()` in a response.**
+- **Expected failure → `AppError` with a module code.** Each module owns its codes in `internal/apperror/<module>err/codes.go`, one named constructor per code:
+  ```go
+  // NotFound — 10001 404: no media with that ID, or the user may not see it.
+  func NotFound() apperror.AppError {
+      return apperror.NotFound("MEDIA:10001", "Media not found")
+  }
+  ```
+  - Format `PREFIX:NNNNN`. Numbers start at `10001` in each module; take the next free one. A released code never changes meaning and is never reused: clients translate by it.
+  - Status comes from the constructor (`BadRequest`, `Unauthorized`, `Forbidden`, `NotFound`, `Conflict`, `Internal`, or `apperror.New(code, status, msg)` for 402/413/429/502/503).
+  - `Message` is English for the user. No SQL, paths, driver or upstream text.
+- **Services return the module's `AppError`** for failures they expect (wrong password, name taken, quota reached). Generic `repository.ErrNotFound` / `service.ErrNotFound` stay; the handler maps them to its module's `NotFound()`.
+- **Malformed request** (path ID that isn't a number, body that isn't JSON, required field missing) → `apperror.Validation(field, msg)`: `400 VALIDATION:00001` with `errorTrace: [{field, message}]`. Velox keeps 400 where the boilerplate uses 422.
+- Not signed in (no user in context) → `autherr.Unauthorized()`.
+- Unexpected failure → `respondErr(w, r, fmt.Errorf("load settings: %w", err))`. The wrap is what the log shows.
+- Compare with `errors.Is(err, usererr.NotFound())` (`AppError.Is` compares codes) or `apperror.AsAppError`. Never compare message strings.
+- Base codes (`internal/apperror/codes.go`): `INTERNAL:00000`, `VALIDATION:00001`, `NOT_FOUND:00001`. Use sparingly.
+
+### Clients translate by `errorCode`
+Adding or changing a code means adding its English and Vietnamese text to the clients in the same change:
+- Web/Desktop: `webapp/src/locales/{en,vi}/errors.json`, nested by module (`{"MEDIA": {"10001": "..."}}`).
+- Android: `res/values/strings_errors.xml`, `res/values-vi/strings_errors.xml`, and the code → string map in `data/api/ApiErrorCodes.kt`.
 
 ---
 
