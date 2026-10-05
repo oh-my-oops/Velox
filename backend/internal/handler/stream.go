@@ -15,6 +15,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/mediaerr"
+	"github.com/thawng/velox/internal/apperror/streamerr"
 	"github.com/thawng/velox/internal/hls"
 	"github.com/thawng/velox/internal/logger"
 	"github.com/thawng/velox/internal/model"
@@ -67,7 +70,7 @@ func pickAudioTracks(all []model.AudioTrack, atParam string) []model.AudioTrack 
 func (h *StreamHandler) DirectPlay(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 	streamSessionID := streamSessionIDFromValues(r.URL.Query())
@@ -82,11 +85,11 @@ func (h *StreamHandler) DirectPlay(w http.ResponseWriter, r *http.Request) {
 
 	mf, err := h.svc.GetPrimaryFile(r.Context(), id, fileID)
 	if errors.Is(err, service.ErrNotFound) {
-		respondError(w, http.StatusNotFound, "media not found")
+		respondErr(w, r, mediaerr.NotFound())
 		return
 	}
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "internal error")
+		respondErr(w, r, fmt.Errorf("get media file: %w", err))
 		return
 	}
 
@@ -170,7 +173,7 @@ func (h *StreamHandler) DirectPlay(w http.ResponseWriter, r *http.Request) {
 	case playback.MethodDirectPlay:
 		resolvedPath, err := h.svc.ResolveFilePath(r.Context(), id, mf)
 		if err != nil {
-			respondError(w, http.StatusInternalServerError, "cannot resolve media path")
+			respondErr(w, r, fmt.Errorf("resolve media path: %w", err))
 			return
 		}
 
@@ -182,14 +185,14 @@ func (h *StreamHandler) DirectPlay(w http.ResponseWriter, r *http.Request) {
 
 		f, err := os.Open(resolvedPath)
 		if err != nil {
-			respondError(w, http.StatusInternalServerError, "cannot open file")
+			respondErr(w, r, fmt.Errorf("open media file: %w", err))
 			return
 		}
 		defer f.Close()
 
 		stat, err := f.Stat()
 		if err != nil {
-			respondError(w, http.StatusInternalServerError, "cannot stat file")
+			respondErr(w, r, fmt.Errorf("stat media file: %w", err))
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
@@ -217,12 +220,12 @@ func (h *StreamHandler) DirectPlay(w http.ResponseWriter, r *http.Request) {
 func (h *StreamHandler) HLSMaster(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	if h.mgr == nil {
-		respondError(w, http.StatusInternalServerError, "stream manager not configured")
+		respondErr(w, r, errors.New("stream manager not configured"))
 		return
 	}
 
@@ -255,8 +258,12 @@ func (h *StreamHandler) HLSMaster(w http.ResponseWriter, r *http.Request) {
 	}
 
 	mf, err := h.svc.GetPrimaryFile(r.Context(), id, fileID)
+	if errors.Is(err, service.ErrNotFound) {
+		respondErr(w, r, mediaerr.FileNotFound())
+		return
+	}
 	if err != nil {
-		respondError(w, http.StatusNotFound, "media file not found")
+		respondErr(w, r, fmt.Errorf("get media file: %w", err))
 		return
 	}
 
@@ -285,7 +292,7 @@ func (h *StreamHandler) HLSMaster(w http.ResponseWriter, r *http.Request) {
 
 	sess, err := h.mgr.GetOrCreate(r.Context(), key, resolver, mf.Duration, audioTracks, dvProfile)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "cannot create session")
+		respondErr(w, r, fmt.Errorf("create hls session: %w", err))
 		return
 	}
 
@@ -298,7 +305,7 @@ func (h *StreamHandler) HLSMaster(w http.ResponseWriter, r *http.Request) {
 
 	if err := sess.PrimeFromSegment(r.Context(), startSeg); err != nil {
 		h.log.Error("Failed to prime ffmpeg on master m3u8 request", "err", err)
-		respondError(w, http.StatusServiceUnavailable, "transcoder failed to start")
+		respondErr(w, r, streamerr.TranscoderUnavailable())
 		return
 	}
 
@@ -321,11 +328,11 @@ func (h *StreamHandler) HLSMaster(w http.ResponseWriter, r *http.Request) {
 func (h *StreamHandler) HLSABRMaster(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 	if streamSessionIDFromValues(r.URL.Query()) != "" {
-		respondError(w, http.StatusConflict, "adaptive bitrate playback is disabled for isolated stream sessions")
+		respondErr(w, r, streamerr.ABRDisabledForSession())
 		return
 	}
 
@@ -338,11 +345,11 @@ func (h *StreamHandler) HLSABRMaster(w http.ResponseWriter, r *http.Request) {
 
 	playlistPath, err := h.svc.PrepareABRHLS(r.Context(), id, fileID)
 	if errors.Is(err, service.ErrNotFound) {
-		respondError(w, http.StatusNotFound, "media not found")
+		respondErr(w, r, mediaerr.NotFound())
 		return
 	}
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "abr transcoding failed: "+err.Error())
+		respondErr(w, r, fmt.Errorf("abr transcoding: %w", err))
 		return
 	}
 	serveHLSPlaylist(w, r, playlistPath)
@@ -368,13 +375,17 @@ func (h *StreamHandler) serveV2HLSMedia(w http.ResponseWriter, r *http.Request) 
 	}
 	// The route's access check covered {id}, so the file must be for it too.
 	if id, err := parseID(r, "id"); err != nil || id != key.MediaID {
-		respondError(w, http.StatusNotFound, "media file not found")
+		respondErr(w, r, mediaerr.FileNotFound())
 		return true
 	}
 
 	mf, err := h.svc.GetPrimaryFile(r.Context(), key.MediaID, key.FileID)
+	if errors.Is(err, service.ErrNotFound) {
+		respondErr(w, r, mediaerr.FileNotFound())
+		return true
+	}
 	if err != nil {
-		respondError(w, http.StatusNotFound, "media file not found")
+		respondErr(w, r, fmt.Errorf("get media file: %w", err))
 		return true
 	}
 	audioTracks, _ := h.svc.ListAudioTracksForMediaFile(r.Context(), mf.ID)
@@ -387,7 +398,7 @@ func (h *StreamHandler) serveV2HLSMedia(w http.ResponseWriter, r *http.Request) 
 
 	sess, err := h.mgr.GetOrCreate(r.Context(), key, resolver, mf.Duration, audioTracks, dvProfile)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "cannot retrieve session")
+		respondErr(w, r, fmt.Errorf("get hls session: %w", err))
 		return true
 	}
 
@@ -417,7 +428,8 @@ func (h *StreamHandler) serveV2HLSMedia(w http.ResponseWriter, r *http.Request) 
 
 	if strings.HasSuffix(filename, ".mp4") && segNum == -1 {
 		if err := sess.RequestInitSegment(r.Context(), kind); err != nil {
-			respondError(w, http.StatusNotFound, err.Error())
+			h.log.Debug("init segment not available", "segment", filename, "error", err)
+			respondErr(w, r, streamerr.SegmentNotFound())
 			return true
 		}
 		serveStaticSegment(w, r, filepath.Join(sess.OutputDir, filename))
@@ -426,27 +438,28 @@ func (h *StreamHandler) serveV2HLSMedia(w http.ResponseWriter, r *http.Request) 
 
 	if strings.HasSuffix(filename, ".m4s") {
 		if err := sess.RequestSegment(r.Context(), kind, segNum); err != nil {
-			respondError(w, http.StatusNotFound, err.Error())
+			h.log.Debug("segment not available", "segment", filename, "error", err)
+			respondErr(w, r, streamerr.SegmentNotFound())
 			return true
 		}
 		serveStaticSegment(w, r, filepath.Join(sess.OutputDir, filename))
 		return true
 	}
 
-	respondError(w, http.StatusBadRequest, "unsupported extension")
+	respondErr(w, r, apperror.Validation("segment", "unsupported extension"))
 	return true
 }
 
 func (h *StreamHandler) serveLegacyHLSSegment(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	segment := r.PathValue("segment")
 	if !isValidSegmentName(segment) {
-		respondError(w, http.StatusBadRequest, "invalid segment name")
+		respondErr(w, r, apperror.Validation("segment", "invalid segment name"))
 		return
 	}
 	path := h.svc.SegmentPath(id, segment)
@@ -468,7 +481,7 @@ func (h *StreamHandler) serveLegacyHLSSegment(w http.ResponseWriter, r *http.Req
 				"segment", segment,
 				"waited", time.Since(waitStart),
 			)
-			respondError(w, http.StatusNotFound, "segment not found")
+			respondErr(w, r, streamerr.SegmentNotFound())
 			return
 		}
 		h.log.Debug("segment ready",
@@ -512,7 +525,7 @@ func serveStaticSegment(w http.ResponseWriter, r *http.Request, path string) {
 func (h *StreamHandler) StopTranscode(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 	streamSessionID := streamSessionIDFromValues(r.URL.Query())
@@ -532,7 +545,7 @@ func (h *StreamHandler) StopTranscode(w http.ResponseWriter, r *http.Request) {
 func (h *StreamHandler) StopTranscodeBySession(w http.ResponseWriter, r *http.Request) {
 	streamSessionID := sanitizeStreamSessionID(r.PathValue("ssid"))
 	if streamSessionID == "" {
-		respondError(w, http.StatusBadRequest, "invalid stream session id")
+		respondErr(w, r, apperror.Validation("ssid", "invalid stream session id"))
 		return
 	}
 	killed := h.svc.StopTranscode(0, streamSessionID)
@@ -596,7 +609,7 @@ func explicitPlaybackMethod(raw string) playback.PlaybackMethod {
 func serveProjectedHLSPlaylist(w http.ResponseWriter, r *http.Request, playlistPath string, totalDuration, startOffset float64) {
 	content, err := os.ReadFile(playlistPath)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "cannot read playlist")
+		respondErr(w, r, fmt.Errorf("read playlist: %w", err))
 		return
 	}
 
@@ -691,7 +704,7 @@ func projectPlaylistToVOD(content []byte, adjustedDuration float64) []byte {
 func serveHLSPlaylist(w http.ResponseWriter, r *http.Request, playlistPath string) {
 	content, err := os.ReadFile(playlistPath)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "cannot read playlist")
+		respondErr(w, r, fmt.Errorf("read playlist: %w", err))
 		return
 	}
 

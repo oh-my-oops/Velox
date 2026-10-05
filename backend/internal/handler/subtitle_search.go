@@ -1,9 +1,13 @@
 package handler
 
 import (
-	"log"
+	"errors"
+	"fmt"
 	"net/http"
 
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/autherr"
+	"github.com/thawng/velox/internal/apperror/subtitleerr"
 	"github.com/thawng/velox/internal/auth"
 	"github.com/thawng/velox/internal/service"
 )
@@ -23,7 +27,7 @@ func NewSubtitleSearchHandler(svc *service.SubtitleSearchService) *SubtitleSearc
 func (h *SubtitleSearchHandler) Search(w http.ResponseWriter, r *http.Request) {
 	mediaID, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid media id")
+		respondErr(w, r, apperror.Validation("id", "invalid media id"))
 		return
 	}
 
@@ -31,9 +35,10 @@ func (h *SubtitleSearchHandler) Search(w http.ResponseWriter, r *http.Request) {
 	// Optional free-text override; empty means "derive the query from metadata".
 	query := r.URL.Query().Get("q")
 
+	// A provider that fails is skipped, so an error here is loading the media.
 	results, err := h.svc.Search(r.Context(), mediaID, lang, query)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "subtitle search failed")
+		respondErr(w, r, fmt.Errorf("search subtitles: %w", err))
 		return
 	}
 
@@ -52,25 +57,28 @@ type downloadRequest struct {
 func (h *SubtitleSearchHandler) Download(w http.ResponseWriter, r *http.Request) {
 	mediaID, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid media id")
+		respondErr(w, r, apperror.Validation("id", "invalid media id"))
 		return
 	}
 
 	var req downloadRequest
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid JSON body")
+		respondErr(w, r, apperror.Validation("body", "invalid JSON body"))
 		return
 	}
 
 	if req.Provider == "" || req.ExternalID == "" {
-		respondError(w, http.StatusBadRequest, "provider and external_id are required")
+		field := "provider"
+		if req.Provider != "" {
+			field = "external_id"
+		}
+		respondErr(w, r, apperror.Validation(field, "provider and external_id are required"))
 		return
 	}
 
 	sub, err := h.svc.Download(r.Context(), mediaID, req.Provider, req.ExternalID, req.Language)
 	if err != nil {
-		log.Printf("subtitle download failed for media %d provider %s: %v", mediaID, req.Provider, err)
-		respondError(w, http.StatusInternalServerError, "subtitle download failed")
+		respondErr(w, r, fmt.Errorf("download subtitle for media %d from %s: %w", mediaID, req.Provider, err))
 		return
 	}
 
@@ -87,22 +95,30 @@ type autoDownloadRequest struct {
 func (h *SubtitleSearchHandler) AutoDownload(w http.ResponseWriter, r *http.Request) {
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
 	mediaID, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid media id")
+		respondErr(w, r, apperror.Validation("id", "invalid media id"))
 		return
 	}
 
 	subs, err := h.svc.AutoDownloadForUser(r.Context(), mediaID, userID)
 	if err != nil {
-		log.Printf("auto subtitle download failed for media %d (user: %d): %v", mediaID, userID, err)
-		respondError(w, http.StatusNotFound, "Failed to find matching subtitles")
+		respondErr(w, r, autoDownloadError(err))
 		return
 	}
 
 	respondJSON(w, http.StatusOK, subs)
+}
+
+// autoDownloadError tells the user no subtitle matched, also when the best
+// match failed to download: either way they get none.
+func autoDownloadError(err error) error {
+	if errors.Is(err, subtitleerr.NoMatch()) || errors.Is(err, subtitleerr.DownloadFailed()) {
+		return subtitleerr.NoMatch()
+	}
+	return fmt.Errorf("auto-download subtitles: %w", err)
 }

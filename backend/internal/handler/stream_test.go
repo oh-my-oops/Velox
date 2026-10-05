@@ -1,13 +1,18 @@
 package handler
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
 
+	"github.com/thawng/velox/internal/apperror"
 	"github.com/thawng/velox/internal/playback"
+	"github.com/thawng/velox/internal/repository"
+	"github.com/thawng/velox/internal/service"
+	"github.com/thawng/velox/internal/transcoder"
 )
 
 func TestBuildHLSRedirectURLPreservesAuthAndPlaybackQuery(t *testing.T) {
@@ -80,12 +85,42 @@ func TestHLSABRMasterRejectsSessionScopedRequest(t *testing.T) {
 	handler := &StreamHandler{}
 	handler.HLSABRMaster(rr, req)
 
-	if rr.Code != http.StatusConflict {
-		t.Fatalf("status = %d, want %d", rr.Code, http.StatusConflict)
+	assertPlaybackErr(t, rr, http.StatusConflict, "STREAM:10003", "")
+}
+
+func TestStreamHandlerErrors(t *testing.T) {
+	f := newPlaybackFixture(t)
+	tr := transcoder.New(t.TempDir(), "", 1, false)
+	t.Cleanup(tr.Close)
+	svc := service.NewStreamService(repository.NewMediaFileRepo(f.db), repository.NewAudioTrackRepo(f.db), tr)
+	legacy := NewStreamHandler(svc, nil)
+	v2 := NewStreamHandler(svc, transcoder.NewManager(t.TempDir(), "", false))
+	const validation = apperror.CodeValidation
+	movie := fmt.Sprint(f.movie)
+	// v2 names a segment by session, media, file, subtitle, audio track, video
+	// copy and height.
+	v2Segment := func(mediaID, fileID int64, rest string) string {
+		return fmt.Sprintf("v2_ssabc_%d_f%d_si-1_at0_vc0_h0_%s", mediaID, fileID, rest)
 	}
-	if !strings.Contains(rr.Body.String(), "adaptive bitrate playback is disabled") {
-		t.Fatalf("response = %q, want isolation error", rr.Body.String())
-	}
+
+	runPlaybackCases(t, []playbackCase{
+		{name: "direct play: bad id", serve: legacy.DirectPlay, path: map[string]string{"id": "x"}, status: 400, code: validation, field: "id"},
+		{name: "direct play: unknown file", serve: legacy.DirectPlay, target: "/?fid=999", path: map[string]string{"id": movie}, status: 404, code: "MEDIA:10001"},
+		{name: "direct play: media without files", serve: legacy.DirectPlay, path: map[string]string{"id": fmt.Sprint(f.fileless)}, status: 404, code: "MEDIA:10001"},
+		{name: "hls master: bad id", serve: v2.HLSMaster, path: map[string]string{"id": "x"}, status: 400, code: validation, field: "id"},
+		{name: "hls master: no stream manager", serve: legacy.HLSMaster, path: map[string]string{"id": movie}, status: 500, code: apperror.CodeInternal},
+		{name: "hls master: unknown file", serve: v2.HLSMaster, target: "/?fid=999", path: map[string]string{"id": movie}, status: 404, code: "MEDIA:10002"},
+		{name: "abr: bad id", serve: legacy.HLSABRMaster, path: map[string]string{"id": "x"}, status: 400, code: validation, field: "id"},
+		{name: "abr: media without files", serve: legacy.HLSABRMaster, path: map[string]string{"id": fmt.Sprint(f.fileless)}, status: 404, code: "MEDIA:10001"},
+		{name: "segment: bad id", serve: legacy.HLSSegment, path: map[string]string{"id": "x", "segment": "seg_0001.ts"}, status: 400, code: validation, field: "id"},
+		{name: "segment: bad name", serve: legacy.HLSSegment, path: map[string]string{"id": movie, "segment": "seg.txt"}, status: 400, code: validation, field: "segment"},
+		{name: "segment: not transcoded", serve: legacy.HLSSegment, path: map[string]string{"id": movie, "segment": "seg_0001.ts"}, status: 404, code: "STREAM:10001"},
+		{name: "v2 segment: other media", serve: v2.HLSSegment, path: map[string]string{"id": movie, "segment": v2Segment(f.fileless, f.file, "video_0.m4s")}, status: 404, code: "MEDIA:10002"},
+		{name: "v2 segment: unknown file", serve: v2.HLSSegment, path: map[string]string{"id": movie, "segment": v2Segment(f.movie, 999, "video_0.m4s")}, status: 404, code: "MEDIA:10002"},
+		{name: "v2 segment: numbered mp4", serve: v2.HLSSegment, path: map[string]string{"id": movie, "segment": v2Segment(f.movie, f.file, "video_5.mp4")}, status: 400, code: validation, field: "segment"},
+		{name: "stop: bad id", serve: legacy.StopTranscode, path: map[string]string{"id": "x"}, status: 400, code: validation, field: "id"},
+		{name: "stop session: bad id", serve: legacy.StopTranscodeBySession, path: map[string]string{"ssid": "!!"}, status: 400, code: validation, field: "ssid"},
+	})
 }
 
 func TestParseStartOffset(t *testing.T) {

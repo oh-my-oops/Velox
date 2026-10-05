@@ -11,6 +11,7 @@ import (
 	_ "github.com/mattn/go-sqlite3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/thawng/velox/internal/apperror/subtitleerr"
 	"github.com/thawng/velox/internal/model"
 	"github.com/thawng/velox/internal/repository"
 )
@@ -202,32 +203,32 @@ func TestUploadSubtitle_Validation(t *testing.T) {
 		{
 			name:    "rejects unsupported extension",
 			req:     SubtitleUploadRequest{Filename: "subs.ass", Data: []byte(validSRT), Language: "vi"},
-			wantErr: ErrSubtitleBadExtension,
+			wantErr: subtitleerr.BadExtension(),
 		},
 		{
 			name:    "rejects executable renamed to .srt",
 			req:     SubtitleUploadRequest{Filename: "evil.srt", Data: []byte("MZ\x90\x00\x03binary"), Language: "vi"},
-			wantErr: ErrSubtitleNotText,
+			wantErr: subtitleerr.NotText(),
 		},
 		{
 			name:    "rejects an HTML error page",
 			req:     SubtitleUploadRequest{Filename: "subs.srt", Data: []byte("<!DOCTYPE html><html><head></head><body>nope</body></html>"), Language: "vi"},
-			wantErr: ErrSubtitleNotText,
+			wantErr: subtitleerr.NotText(),
 		},
 		{
 			name:    "rejects text without any cue",
 			req:     SubtitleUploadRequest{Filename: "notes.srt", Data: []byte("just some prose with no timings at all"), Language: "vi"},
-			wantErr: ErrSubtitleNotText,
+			wantErr: subtitleerr.NotText(),
 		},
 		{
 			name:    "rejects an empty file",
 			req:     SubtitleUploadRequest{Filename: "empty.srt", Data: nil, Language: "vi"},
-			wantErr: ErrSubtitleNotText,
+			wantErr: subtitleerr.NotText(),
 		},
 		{
 			name:    "rejects a file over the size cap",
 			req:     SubtitleUploadRequest{Filename: "huge.srt", Data: make([]byte, MaxSubtitleUploadBytes+1), Language: "vi"},
-			wantErr: ErrSubtitleTooLarge,
+			wantErr: subtitleerr.TooLarge(),
 		},
 	}
 
@@ -264,7 +265,7 @@ func TestUploadSubtitle_EnforcesPerUserQuota(t *testing.T) {
 	}
 
 	_, err := svc.UploadSubtitle(ctx, uploadTestMedia, uploadTestAlice, srtUpload("sub.srt"))
-	require.ErrorIs(t, err, ErrSubtitleQuotaExceeded)
+	require.ErrorIs(t, err, subtitleerr.QuotaExceeded())
 
 	// The quota is per user, so another account is unaffected.
 	_, err = svc.UploadSubtitle(ctx, uploadTestMedia, uploadTestBob, srtUpload("sub.srt"))

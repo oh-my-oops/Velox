@@ -1,11 +1,15 @@
 package handler
 
 import (
+	"fmt"
 	"reflect"
 	"testing"
 
+	"github.com/thawng/velox/internal/apperror"
 	"github.com/thawng/velox/internal/model"
 	"github.com/thawng/velox/internal/playback"
+	"github.com/thawng/velox/internal/repository"
+	"github.com/thawng/velox/internal/service"
 )
 
 func TestApplyClientCapabilityOverrides(t *testing.T) {
@@ -225,4 +229,17 @@ func TestFilterPlayableSubtitlesHidesImageTracksWithoutBurnInSupport(t *testing.
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("filterPlayableSubtitles(..., false) = %+v, want %+v", got, want)
 	}
+}
+
+func TestGetPlaybackInfoErrors(t *testing.T) {
+	f := newPlaybackFixture(t)
+	mediaSvc := service.NewMediaService(repository.NewMediaRepo(f.db), repository.NewMediaFileRepo(f.db))
+	h := NewPlaybackHandler(mediaSvc, nil, nil, nil, nil, nil, nil, nil)
+
+	runPlaybackCases(t, []playbackCase{
+		{name: "not signed in", serve: h.GetPlaybackInfo, path: map[string]string{"id": fmt.Sprint(f.movie)}, status: 401, code: "AUTH:10003"},
+		{name: "bad id", serve: h.GetPlaybackInfo, path: map[string]string{"id": "x"}, user: f.user, status: 400, code: apperror.CodeValidation, field: "id"},
+		{name: "missing media", serve: h.GetPlaybackInfo, path: map[string]string{"id": "999"}, user: f.user, status: 404, code: "MEDIA:10001"},
+		{name: "media without files", serve: h.GetPlaybackInfo, path: map[string]string{"id": fmt.Sprint(f.fileless)}, user: f.user, status: 404, code: "MEDIA:10003"},
+	})
 }

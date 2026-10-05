@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/thawng/velox/internal/apperror/subtitleerr"
 	"github.com/thawng/velox/internal/model"
 	"github.com/thawng/velox/internal/repository"
 	"github.com/thawng/velox/internal/scanner"
@@ -371,7 +372,7 @@ func (s *SubtitleService) TranslateSubtitle(
 	}
 
 	if source.Language == targetLang {
-		return nil, fmt.Errorf("source and target language are the same: %s", targetLang)
+		return nil, subtitleerr.SameLanguage()
 	}
 
 	// Read source file content — extract embedded subs via FFmpeg if needed
@@ -457,17 +458,17 @@ func (s *SubtitleService) TranslateSubtitle(
 			slog.Warn("falling back to google after ai failure", "error", err)
 			translated, err = translate.TranslateSRT(ctx, translator, content, targetLang)
 			if err != nil {
-				return nil, fmt.Errorf("translation failed after ai fallback: %w", err)
+				return nil, fmt.Errorf("translation failed after ai fallback: %w: %w", subtitleerr.TranslationFailed(), err)
 			}
 		case deeplAPIKey != "":
 			slog.Warn("deepl translation failed, falling back to google", "error", err)
 			translator = translate.NewGoogle()
 			translated, err = translate.TranslateSRT(ctx, translator, content, targetLang)
 			if err != nil {
-				return nil, fmt.Errorf("translation failed: %w", err)
+				return nil, fmt.Errorf("translation failed: %w: %w", subtitleerr.TranslationFailed(), err)
 			}
 		default:
-			return nil, fmt.Errorf("translation failed: %w", err)
+			return nil, fmt.Errorf("translation failed: %w: %w", subtitleerr.TranslationFailed(), err)
 		}
 	}
 

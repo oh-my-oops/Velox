@@ -1,9 +1,11 @@
 package handler
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
 
+	"github.com/thawng/velox/internal/apperror"
 	"github.com/thawng/velox/internal/repository"
 	"github.com/thawng/velox/internal/service"
 )
@@ -26,13 +28,13 @@ func (h *DownloadHandler) StartDownload(w http.ResponseWriter, r *http.Request) 
 	idStr := r.PathValue("id")
 	mediaID, err := strconv.ParseInt(idStr, 10, 64)
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid media id")
+		respondErr(w, r, apperror.Validation("id", "invalid media id"))
 		return
 	}
 
 	task, err := h.downloadSvc.Enqueue(r.Context(), mediaID)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("enqueue download: %w", err))
 		return
 	}
 
@@ -45,13 +47,13 @@ func (h *DownloadHandler) StartSeriesDownload(w http.ResponseWriter, r *http.Req
 	idStr := r.PathValue("id")
 	seriesID, err := strconv.ParseInt(idStr, 10, 64)
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid series id")
+		respondErr(w, r, apperror.Validation("id", "invalid series id"))
 		return
 	}
 
 	episodes, err := h.episodeRepo.ListBySeriesID(r.Context(), seriesID)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("list series episodes: %w", err))
 		return
 	}
 
@@ -84,12 +86,12 @@ func (h *DownloadHandler) DeleteDownload(w http.ResponseWriter, r *http.Request)
 	idStr := r.PathValue("id")
 	mediaID, err := strconv.ParseInt(idStr, 10, 64)
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid media id")
+		respondErr(w, r, apperror.Validation("id", "invalid media id"))
 		return
 	}
 
 	if err := h.downloadSvc.DeleteDownloadedFile(r.Context(), mediaID); err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("delete download: %w", err))
 		return
 	}
 
@@ -102,13 +104,13 @@ func (h *DownloadHandler) DeleteSeriesDownload(w http.ResponseWriter, r *http.Re
 	idStr := r.PathValue("id")
 	seriesID, err := strconv.ParseInt(idStr, 10, 64)
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid series id")
+		respondErr(w, r, apperror.Validation("id", "invalid series id"))
 		return
 	}
 
 	episodes, err := h.episodeRepo.ListBySeriesID(r.Context(), seriesID)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("list series episodes: %w", err))
 		return
 	}
 

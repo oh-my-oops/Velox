@@ -3,9 +3,14 @@ package handler
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/audiotrackerr"
+	"github.com/thawng/velox/internal/apperror/autherr"
+	"github.com/thawng/velox/internal/apperror/subtitleerr"
 	"github.com/thawng/velox/internal/auth"
 	"github.com/thawng/velox/internal/model"
 	"github.com/thawng/velox/internal/service"
@@ -24,19 +29,19 @@ func NewSubtitleHandler(svc *service.SubtitleService) *SubtitleHandler {
 func (h *SubtitleHandler) ListByMediaFile(w http.ResponseWriter, r *http.Request) {
 	mediaFileID, err := parseID(r, "media_file_id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid media_file_id")
+		respondErr(w, r, apperror.Validation("media_file_id", "invalid media_file_id"))
 		return
 	}
 
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
 	subtitles, err := h.svc.ListByMediaFile(r.Context(), mediaFileID, userID)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("list subtitles: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, subtitles)
@@ -46,17 +51,17 @@ func (h *SubtitleHandler) ListByMediaFile(w http.ResponseWriter, r *http.Request
 func (h *SubtitleHandler) Get(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	subtitle, err := h.svc.Get(r.Context(), id)
 	if errors.Is(err, service.ErrNotFound) {
-		respondError(w, http.StatusNotFound, "subtitle not found")
+		respondErr(w, r, subtitleerr.NotFound())
 		return
 	}
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("get subtitle: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, subtitle)
@@ -80,7 +85,7 @@ type CreateSubtitleRequest struct {
 func (h *SubtitleHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var req CreateSubtitleRequest
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErr(w, r, apperror.Validation("body", "invalid request body"))
 		return
 	}
 
@@ -98,7 +103,7 @@ func (h *SubtitleHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.svc.Create(r.Context(), subtitle); err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("create subtitle: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusCreated, subtitle)
@@ -121,23 +126,23 @@ type UpdateSubtitleRequest struct {
 func (h *SubtitleHandler) Update(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	subtitle, err := h.svc.Get(r.Context(), id)
 	if errors.Is(err, service.ErrNotFound) {
-		respondError(w, http.StatusNotFound, "subtitle not found")
+		respondErr(w, r, subtitleerr.NotFound())
 		return
 	}
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("get subtitle: %w", err))
 		return
 	}
 
 	var req UpdateSubtitleRequest
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErr(w, r, apperror.Validation("body", "invalid request body"))
 		return
 	}
 
@@ -152,7 +157,7 @@ func (h *SubtitleHandler) Update(w http.ResponseWriter, r *http.Request) {
 	subtitle.IsSDH = req.IsSDH
 
 	if err := h.svc.Update(r.Context(), subtitle); err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("update subtitle: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, subtitle)
@@ -162,26 +167,26 @@ func (h *SubtitleHandler) Update(w http.ResponseWriter, r *http.Request) {
 func (h *SubtitleHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	userID, isAdmin, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
 	if err := h.svc.Delete(r.Context(), id, userID, isAdmin); err != nil {
 		if errors.Is(err, service.ErrNotFound) {
-			respondError(w, http.StatusNotFound, "subtitle not found")
+			respondErr(w, r, subtitleerr.NotFound())
 			return
 		}
 		if errors.Is(err, service.ErrForbidden) {
-			respondError(w, http.StatusForbidden, "only an admin can delete this subtitle")
+			respondErr(w, r, subtitleerr.DeleteForbidden())
 			return
 		}
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("delete subtitle: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusNoContent, nil)
@@ -191,13 +196,13 @@ func (h *SubtitleHandler) Delete(w http.ResponseWriter, r *http.Request) {
 func (h *SubtitleHandler) Serve(w http.ResponseWriter, r *http.Request) {
 	subtitleID, err := parseID(r, "subtitle_id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid subtitle_id")
+		respondErr(w, r, apperror.Validation("subtitle_id", "invalid subtitle_id"))
 		return
 	}
 
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
@@ -209,11 +214,11 @@ func (h *SubtitleHandler) Serve(w http.ResponseWriter, r *http.Request) {
 
 	data, err := h.svc.ServeContent(r.Context(), subtitleID, userID)
 	if errors.Is(err, service.ErrNotFound) {
-		respondError(w, http.StatusNotFound, "subtitle content not found")
+		respondErr(w, r, subtitleerr.ContentNotFound())
 		return
 	}
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("serve subtitle: %w", err))
 		return
 	}
 	_, _ = w.Write(data)
@@ -223,22 +228,22 @@ func (h *SubtitleHandler) Serve(w http.ResponseWriter, r *http.Request) {
 func (h *SubtitleHandler) SetDefault(w http.ResponseWriter, r *http.Request) {
 	mediaFileID, err := parseID(r, "media_file_id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid media_file_id")
+		respondErr(w, r, apperror.Validation("media_file_id", "invalid media_file_id"))
 		return
 	}
 
 	subtitleID, err := parseID(r, "subtitle_id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid subtitle_id")
+		respondErr(w, r, apperror.Validation("subtitle_id", "invalid subtitle_id"))
 		return
 	}
 
 	if err := h.svc.SetDefault(r.Context(), mediaFileID, subtitleID); err != nil {
 		if errors.Is(err, service.ErrNotFound) {
-			respondError(w, http.StatusNotFound, "subtitle not found")
+			respondErr(w, r, subtitleerr.NotFound())
 			return
 		}
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("set default subtitle: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, map[string]string{"status": "default set"})
@@ -249,7 +254,7 @@ func (h *SubtitleHandler) SetDefault(w http.ResponseWriter, r *http.Request) {
 func (h *SubtitleHandler) Translate(w http.ResponseWriter, r *http.Request) {
 	subtitleID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid subtitle id")
+		respondErr(w, r, apperror.Validation("id", "invalid subtitle id"))
 		return
 	}
 
@@ -257,27 +262,27 @@ func (h *SubtitleHandler) Translate(w http.ResponseWriter, r *http.Request) {
 		TargetLanguage string `json:"target_language"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErr(w, r, apperror.Validation("body", "invalid request body"))
 		return
 	}
 	if req.TargetLanguage == "" {
-		respondError(w, http.StatusBadRequest, "target_language required")
+		respondErr(w, r, apperror.Validation("target_language", "target_language required"))
 		return
 	}
 
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
 	sub, err := h.svc.Translate(r.Context(), subtitleID, userID, req.TargetLanguage)
 	if err != nil {
 		if errors.Is(err, service.ErrNotFound) {
-			respondError(w, http.StatusNotFound, "subtitle not found")
+			respondErr(w, r, subtitleerr.NotFound())
 			return
 		}
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("translate subtitle: %w", err))
 		return
 	}
 
@@ -297,13 +302,13 @@ func NewAudioTrackHandler(svc *service.AudioTrackService) *AudioTrackHandler {
 func (h *AudioTrackHandler) ListByMediaFile(w http.ResponseWriter, r *http.Request) {
 	mediaFileID, err := parseID(r, "media_file_id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid media_file_id")
+		respondErr(w, r, apperror.Validation("media_file_id", "invalid media_file_id"))
 		return
 	}
 
 	tracks, err := h.svc.ListByMediaFile(r.Context(), mediaFileID)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("list audio tracks: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, tracks)
@@ -313,17 +318,17 @@ func (h *AudioTrackHandler) ListByMediaFile(w http.ResponseWriter, r *http.Reque
 func (h *AudioTrackHandler) Get(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	track, err := h.svc.Get(r.Context(), id)
 	if errors.Is(err, service.ErrNotFound) {
-		respondError(w, http.StatusNotFound, "audio track not found")
+		respondErr(w, r, audiotrackerr.NotFound())
 		return
 	}
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("get audio track: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, track)
@@ -346,7 +351,7 @@ type CreateAudioTrackRequest struct {
 func (h *AudioTrackHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var req CreateAudioTrackRequest
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErr(w, r, apperror.Validation("body", "invalid request body"))
 		return
 	}
 
@@ -363,7 +368,7 @@ func (h *AudioTrackHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.svc.Create(r.Context(), track); err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("create audio track: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusCreated, track)
@@ -384,23 +389,23 @@ type UpdateAudioTrackRequest struct {
 func (h *AudioTrackHandler) Update(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	track, err := h.svc.Get(r.Context(), id)
 	if errors.Is(err, service.ErrNotFound) {
-		respondError(w, http.StatusNotFound, "audio track not found")
+		respondErr(w, r, audiotrackerr.NotFound())
 		return
 	}
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("get audio track: %w", err))
 		return
 	}
 
 	var req UpdateAudioTrackRequest
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErr(w, r, apperror.Validation("body", "invalid request body"))
 		return
 	}
 
@@ -413,7 +418,7 @@ func (h *AudioTrackHandler) Update(w http.ResponseWriter, r *http.Request) {
 	track.IsDefault = req.IsDefault
 
 	if err := h.svc.Update(r.Context(), track); err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("update audio track: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, track)
@@ -423,16 +428,16 @@ func (h *AudioTrackHandler) Update(w http.ResponseWriter, r *http.Request) {
 func (h *AudioTrackHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	if err := h.svc.Delete(r.Context(), id); err != nil {
 		if errors.Is(err, service.ErrNotFound) {
-			respondError(w, http.StatusNotFound, "audio track not found")
+			respondErr(w, r, audiotrackerr.NotFound())
 			return
 		}
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("delete audio track: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusNoContent, nil)
@@ -442,22 +447,22 @@ func (h *AudioTrackHandler) Delete(w http.ResponseWriter, r *http.Request) {
 func (h *AudioTrackHandler) SetDefault(w http.ResponseWriter, r *http.Request) {
 	mediaFileID, err := parseID(r, "media_file_id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid media_file_id")
+		respondErr(w, r, apperror.Validation("media_file_id", "invalid media_file_id"))
 		return
 	}
 
 	trackID, err := parseID(r, "track_id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid track_id")
+		respondErr(w, r, apperror.Validation("track_id", "invalid track_id"))
 		return
 	}
 
 	if err := h.svc.SetDefault(r.Context(), mediaFileID, trackID); err != nil {
 		if errors.Is(err, service.ErrNotFound) {
-			respondError(w, http.StatusNotFound, "audio track not found")
+			respondErr(w, r, audiotrackerr.NotFound())
 			return
 		}
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("set default audio track: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, map[string]string{"status": "default set"})

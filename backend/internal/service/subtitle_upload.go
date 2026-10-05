@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/subtitleerr"
 	"github.com/thawng/velox/internal/model"
 	subtitlepkg "github.com/thawng/velox/pkg/subtitle"
 )
@@ -25,16 +27,6 @@ const MaxSubtitleUploadBytes = 2 << 20
 // MaxSubtitleUploadsPerUser limits how many subtitles one user may attach to a
 // single media file, so an authenticated account cannot spam uploads.
 const MaxSubtitleUploadsPerUser = 5
-
-// Upload validation failures. Handlers map these to 4xx responses; anything
-// else is a genuine server error.
-var (
-	ErrSubtitleTooLarge      = errors.New("subtitle file is too large")
-	ErrSubtitleBadExtension  = errors.New("unsupported subtitle format")
-	ErrSubtitleNotText       = errors.New("file is not a subtitle")
-	ErrSubtitleBadEncoding   = errors.New("subtitle encoding could not be determined")
-	ErrSubtitleQuotaExceeded = errors.New("subtitle upload quota reached")
-)
 
 // allowedSubtitleExtensions is the v1 upload whitelist. Both are served without
 // a conversion step: .srt goes through SRTToVTT, .vtt is already WebVTT.
@@ -63,6 +55,8 @@ func (s *SubtitleService) uploadDir() string {
 
 // UploadSubtitle validates a user-supplied subtitle file, stores it under the
 // upload directory and records it as a private subtitle owned by userID.
+// Input the user can fix fails with an AppError; any other error is a server
+// failure.
 func (s *SubtitleService) UploadSubtitle(ctx context.Context, mediaID, userID int64, req SubtitleUploadRequest) (*model.Subtitle, error) {
 	if s.subtitleCache == "" {
 		return nil, errors.New("subtitle storage directory not configured")
@@ -75,13 +69,13 @@ func (s *SubtitleService) UploadSubtitle(ctx context.Context, mediaID, userID in
 
 	normalized, err := subtitlepkg.NormalizeToUTF8(req.Data)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrSubtitleBadEncoding, err)
+		return nil, fmt.Errorf("%w: %v", subtitleerr.BadEncoding(), err)
 	}
 
 	// Cue check runs on the normalised text: a Windows-1258 file would not match
 	// the timestamp pattern reliably before conversion.
 	if _, ok := analyzeSubtitleTimingBytes(normalized); !ok {
-		return nil, ErrSubtitleNotText
+		return nil, subtitleerr.NotText()
 	}
 
 	mf, err := s.mediaFileRepo.GetPrimaryByMediaID(ctx, mediaID)
@@ -94,7 +88,7 @@ func (s *SubtitleService) UploadSubtitle(ctx context.Context, mediaID, userID in
 		return nil, err
 	}
 	if count >= MaxSubtitleUploadsPerUser {
-		return nil, ErrSubtitleQuotaExceeded
+		return nil, subtitleerr.QuotaExceeded()
 	}
 
 	savePath, err := s.writeUpload(mf.ID, codec, normalized)
@@ -156,30 +150,30 @@ func (s *SubtitleService) writeUpload(mediaFileID int64, codec string, data []by
 // expensive content checks happen in UploadSubtitle after normalisation.
 func validateSubtitleUpload(req SubtitleUploadRequest) (string, error) {
 	if len(req.Data) == 0 {
-		return "", ErrSubtitleNotText
+		return "", subtitleerr.NotText()
 	}
 	if len(req.Data) > MaxSubtitleUploadBytes {
-		return "", ErrSubtitleTooLarge
+		return "", subtitleerr.TooLarge()
 	}
 	if strings.TrimSpace(req.Language) == "" {
-		return "", errors.New("language is required")
+		return "", apperror.Validation("language", "language is required")
 	}
 
 	codec, ok := allowedSubtitleExtensions[strings.ToLower(filepath.Ext(req.Filename))]
 	if !ok {
-		return "", ErrSubtitleBadExtension
+		return "", subtitleerr.BadExtension()
 	}
 
 	// A provider error page or a renamed binary passes the extension check, so
 	// reject anything that looks like an HTML document up front.
 	if looksLikeHTMLDocument(req.Data) {
-		return "", ErrSubtitleNotText
+		return "", subtitleerr.NotText()
 	}
 
 	// Catch binaries here rather than letting them fall through to the encoding
 	// step, which would blame the character set for what is really a wrong file.
 	if looksBinary(req.Data) {
-		return "", ErrSubtitleNotText
+		return "", subtitleerr.NotText()
 	}
 
 	return codec, nil

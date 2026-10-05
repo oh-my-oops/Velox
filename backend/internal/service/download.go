@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/thawng/velox/internal/apperror/downloaderr"
 	"github.com/thawng/velox/internal/model"
 	"github.com/thawng/velox/internal/repository"
 	"github.com/thawng/velox/internal/scanner"
@@ -77,7 +78,7 @@ func (s *DownloadService) Enqueue(ctx context.Context, mediaID int64) (*model.Do
 
 	// Make sure it's actually a cloud file
 	if !strings.HasPrefix(mediaFile.FilePath, "ophim://") && !scanner.IsCloudPath(mediaFile.FilePath) {
-		return nil, fmt.Errorf("this media is already local")
+		return nil, downloaderr.AlreadyLocal()
 	}
 
 	s.mu.Lock()
@@ -300,7 +301,7 @@ func (s *DownloadService) DeleteDownloadedFile(ctx context.Context, mediaID int6
 	}
 
 	if !deletedLocal {
-		return fmt.Errorf("no local downloaded file found to delete")
+		return downloaderr.NotDownloaded()
 	}
 
 	return nil

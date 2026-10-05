@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -12,9 +13,13 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/autherr"
+	"github.com/thawng/velox/internal/apperror/mediaerr"
 	"github.com/thawng/velox/internal/auth"
 	"github.com/thawng/velox/internal/model"
 	"github.com/thawng/velox/internal/playback"
+	"github.com/thawng/velox/internal/service"
 )
 
 // GetPlaybackInfo returns playback decision for a media item
@@ -22,25 +27,29 @@ func (h *PlaybackHandler) GetPlaybackInfo(w http.ResponseWriter, r *http.Request
 	ctx := r.Context()
 	userID, isAdmin, ok := auth.UserFromContext(ctx)
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
 	mediaID, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid media id")
+		respondErr(w, r, apperror.Validation("id", "invalid media id"))
 		return
 	}
 
 	// Get media file info
 	media, err := h.mediaSvc.GetWithFiles(ctx, mediaID)
+	if errors.Is(err, service.ErrNotFound) {
+		respondErr(w, r, mediaerr.NotFound())
+		return
+	}
 	if err != nil {
-		respondError(w, http.StatusNotFound, "media not found")
+		respondErr(w, r, fmt.Errorf("get media with files: %w", err))
 		return
 	}
 
 	if len(media.Files) == 0 {
-		respondError(w, http.StatusNotFound, "no media files found")
+		respondErr(w, r, mediaerr.NoFiles())
 		return
 	}
 

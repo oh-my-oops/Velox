@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/subtitleerr"
 	"github.com/thawng/velox/internal/model"
 	"github.com/thawng/velox/internal/repository"
 	"github.com/thawng/velox/pkg/bsplayer"
@@ -285,6 +287,7 @@ func (s *SubtitleSearchService) Search(ctx context.Context, mediaID int64, lang,
 
 // Download fetches a subtitle from the given provider and saves it to disk + DB.
 // If language is non-empty, it is stored on the subtitle record.
+// A provider that fails to hand the subtitle over gives subtitleerr.DownloadFailed.
 func (s *SubtitleSearchService) Download(ctx context.Context, mediaID int64, provider, externalID, language string) (*model.Subtitle, error) {
 	// Get primary file for this media
 	mf, err := s.mfRepo.GetPrimaryByMediaID(ctx, mediaID)
@@ -305,42 +308,42 @@ func (s *SubtitleSearchService) Download(ctx context.Context, mediaID int64, pro
 			data, filename, err = opensubslegacy.New().Download(ctx, externalID)
 		}
 		if err != nil {
-			return nil, fmt.Errorf("downloading from opensubtitles: %w", err)
+			return nil, fmt.Errorf("downloading from opensubtitles: %w: %w", subtitleerr.DownloadFailed(), err)
 		}
 
 	case "subdl":
 		sdClient, err := s.buildSubdlClient(ctx)
 		if err != nil {
-			return nil, fmt.Errorf("subdl not configured: %w", err)
+			return nil, fmt.Errorf("subdl not configured: %w: %w", subtitleerr.DownloadFailed(), err)
 		}
 		data, filename, err = sdClient.Download(ctx, externalID)
 		if err != nil {
-			return nil, fmt.Errorf("downloading from subdl: %w", err)
+			return nil, fmt.Errorf("downloading from subdl: %w: %w", subtitleerr.DownloadFailed(), err)
 		}
 
 	case "podnapisi":
 		podClient := podnapisi.New()
 		data, filename, err = podClient.Download(ctx, externalID)
 		if err != nil {
-			return nil, fmt.Errorf("downloading from podnapisi: %w", err)
+			return nil, fmt.Errorf("downloading from podnapisi: %w: %w", subtitleerr.DownloadFailed(), err)
 		}
 
 	case "bsplayer":
 		bsClient := bsplayer.New()
 		data, filename, err = bsClient.Download(ctx, externalID)
 		if err != nil {
-			return nil, fmt.Errorf("downloading from bsplayer: %w", err)
+			return nil, fmt.Errorf("downloading from bsplayer: %w: %w", subtitleerr.DownloadFailed(), err)
 		}
 
 	case "subscene":
 		scScraper := subscene.New()
 		data, filename, err = scScraper.Download(ctx, externalID)
 		if err != nil {
-			return nil, fmt.Errorf("downloading from subscene: %w", err)
+			return nil, fmt.Errorf("downloading from subscene: %w: %w", subtitleerr.DownloadFailed(), err)
 		}
 
 	default:
-		return nil, fmt.Errorf("unknown provider: %s", provider)
+		return nil, apperror.Validation("provider", "unknown provider")
 	}
 
 	// Determine format from filename
@@ -396,7 +399,7 @@ func (s *SubtitleSearchService) AutoDownloadBestMatch(ctx context.Context, media
 	}
 
 	if len(results) == 0 {
-		return nil, fmt.Errorf("no %s subtitles found for media %d", language, mediaID)
+		return nil, fmt.Errorf("no %s subtitles found for media %d: %w", language, mediaID, subtitleerr.NoMatch())
 	}
 
 	// Results are already ranked, so taking the first one yields the best match

@@ -1,10 +1,13 @@
 package handler
 
 import (
-	"errors"
+	"fmt"
 	"io"
 	"net/http"
 
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/autherr"
+	"github.com/thawng/velox/internal/apperror/subtitleerr"
 	"github.com/thawng/velox/internal/auth"
 	"github.com/thawng/velox/internal/service"
 )
@@ -17,13 +20,13 @@ import (
 func (h *SubtitleHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
 	mediaID, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid media id")
+		respondErr(w, r, apperror.Validation("id", "invalid media id"))
 		return
 	}
 
@@ -31,20 +34,20 @@ func (h *SubtitleHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	// being buffered to disk first.
 	r.Body = http.MaxBytesReader(w, r.Body, service.MaxSubtitleUploadBytes)
 	if err := r.ParseMultipartForm(service.MaxSubtitleUploadBytes); err != nil {
-		respondError(w, http.StatusRequestEntityTooLarge, "file too large (max 2MB)")
+		respondErr(w, r, subtitleerr.TooLarge())
 		return
 	}
 
 	file, header, err := r.FormFile("file")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "missing file field")
+		respondErr(w, r, apperror.Validation("file", "missing file field"))
 		return
 	}
 	defer file.Close()
 
 	data, err := io.ReadAll(file)
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "failed to read file")
+		respondErr(w, r, apperror.Validation("file", "failed to read file"))
 		return
 	}
 
@@ -57,39 +60,13 @@ func (h *SubtitleHandler) Upload(w http.ResponseWriter, r *http.Request) {
 		IsShared: r.FormValue("is_shared") == "true",
 	}
 
+	// A file the user can fix comes back as a subtitleerr code, which the UI
+	// shows as it is.
 	sub, err := h.svc.UploadSubtitle(r.Context(), mediaID, userID, req)
 	if err != nil {
-		status, msg := subtitleUploadErrorResponse(err)
-		respondError(w, status, msg)
+		respondErr(w, r, fmt.Errorf("upload subtitle: %w", err))
 		return
 	}
 
 	respondJSON(w, http.StatusCreated, sub)
-}
-
-// subtitleUploadErrorResponse maps upload failures to a status and a message the
-// UI can show directly. Anything unrecognised is treated as a server error.
-func subtitleUploadErrorResponse(err error) (int, string) {
-	switch {
-	case errors.Is(err, service.ErrSubtitleTooLarge):
-		return http.StatusRequestEntityTooLarge, "file too large (max 2MB)"
-
-	case errors.Is(err, service.ErrSubtitleBadExtension):
-		return http.StatusBadRequest, "only .srt and .vtt files are supported"
-
-	case errors.Is(err, service.ErrSubtitleNotText):
-		return http.StatusBadRequest, "this file does not look like a subtitle"
-
-	case errors.Is(err, service.ErrSubtitleBadEncoding):
-		return http.StatusBadRequest, "could not read the text encoding — please re-save the file as UTF-8"
-
-	case errors.Is(err, service.ErrSubtitleQuotaExceeded):
-		return http.StatusTooManyRequests, "upload limit reached for this title (max 5 per user)"
-
-	case errors.Is(err, service.ErrNotFound):
-		return http.StatusNotFound, "media not found"
-
-	default:
-		return http.StatusInternalServerError, err.Error()
-	}
 }
