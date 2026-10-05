@@ -115,30 +115,6 @@ func TestRespondErr(t *testing.T) {
 	}
 }
 
-func TestRespondError(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		status int
-		msg    string
-		body   string
-	}{
-		{http.StatusBadRequest, "invalid id", `{"error":"invalid id","errorCode":"VALIDATION:00001","statusCode":400}`},
-		{http.StatusNotFound, "media not found", `{"error":"media not found","errorCode":"NOT_FOUND:00001","statusCode":404}`},
-		{http.StatusConflict, "already running", `{"error":"already running","errorCode":"INTERNAL:HTTP","statusCode":409}`},
-		{http.StatusInternalServerError, "sql: no rows", `{"error":"Internal Server Error","errorCode":"INTERNAL:00000","statusCode":500}`},
-	}
-	for _, tt := range tests {
-		t.Run(tt.msg, func(t *testing.T) {
-			w := httptest.NewRecorder()
-			respondError(w, tt.status, tt.msg)
-
-			assert.Equal(t, tt.status, w.Code)
-			assert.JSONEq(t, tt.body, w.Body.String())
-		})
-	}
-}
-
 func TestRespondPage(t *testing.T) {
 	t.Parallel()
 

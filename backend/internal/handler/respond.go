@@ -3,7 +3,6 @@ package handler
 import (
 	"encoding/json"
 	"log"
-	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -92,28 +91,6 @@ func pageRequest(r *http.Request, size, maxSize int) (limit, offset int) {
 // that doesn't reveal it.
 func respondErr(w http.ResponseWriter, r *http.Request, err error) {
 	apperror.Write(w, r, err)
-}
-
-// respondError sends msg with a base code for its status.
-//
-// Deprecated: use respondErr with an AppError.
-func respondError(w http.ResponseWriter, status int, msg string) {
-	code := "INTERNAL:HTTP" // the client goes by statusCode
-	switch status {
-	case http.StatusBadRequest:
-		code = apperror.CodeValidation
-	case http.StatusNotFound:
-		code = apperror.CodeNotFound
-	case http.StatusInternalServerError:
-		code = apperror.CodeInternal
-		slog.Error("request failed", "component", "http", "status", status, "error", msg)
-		msg = "Internal Server Error"
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	if err := json.NewEncoder(w).Encode(apperror.Response{Message: msg, ErrorCode: code, Status: status}); err != nil {
-		log.Printf("json encode error: %v", err)
-	}
 }
 
 func parseID(r *http.Request, param string) (int64, error) {
