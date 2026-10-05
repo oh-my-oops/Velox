@@ -66,5 +66,6 @@ func TestImageHandler_Errors(t *testing.T) {
 		{"tmdb unreachable", tmdb(0, errors.New("dial tcp: i/o timeout")).Serve, poster(), 502, "IMAGE:10001"},
 		{"tmdb has no such image", tmdb(404, nil).Serve, poster(), 404, "IMAGE:10002"},
 		{"tmdb fails", tmdb(503, nil).Serve, poster(), 503, "IMAGE:10002"},
+		{"tmdb asks for a sign-in", tmdb(401, nil).Serve, poster(), 502, "IMAGE:10002"},
 	})
 }

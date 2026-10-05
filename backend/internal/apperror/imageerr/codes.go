@@ -14,7 +14,11 @@ func FetchFailed() apperror.AppError {
 }
 
 // Unavailable — 10002 (TMDb's status, usually 404): TMDb answered with an
-// error instead of the image.
+// error instead of the image. A 401 goes out as 502: clients take a 401 as an
+// expired Velox session.
 func Unavailable(status int) apperror.AppError {
+	if status == http.StatusUnauthorized {
+		status = http.StatusBadGateway
+	}
 	return apperror.New("IMAGE:10002", status, "Image not available")
 }
