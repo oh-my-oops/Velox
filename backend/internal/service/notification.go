@@ -240,15 +240,23 @@ func (s *NotificationService) NotifyLibraryWatcher(ctx context.Context, libraryI
 	return s.broadcastToAll(ctx, notif)
 }
 
-// GetByUser retrieves notifications for a user
-func (s *NotificationService) GetByUser(ctx context.Context, userID int64, unreadOnly bool, limit, offset int) ([]model.Notification, error) {
+// GetByUser retrieves one page of a user's notifications, and how many there are
+func (s *NotificationService) GetByUser(ctx context.Context, userID int64, unreadOnly bool, limit, offset int) ([]model.Notification, int, error) {
 	filter := model.NotificationFilter{
 		UserID:     &userID,
 		UnreadOnly: unreadOnly,
 		Limit:      limit,
 		Offset:     offset,
 	}
-	return s.repo.GetByUser(ctx, filter)
+	items, err := s.repo.GetByUser(ctx, filter)
+	if err != nil {
+		return nil, 0, err
+	}
+	total, err := s.repo.CountByUser(ctx, filter)
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
 }
 
 // MarkAsRead marks notifications as read

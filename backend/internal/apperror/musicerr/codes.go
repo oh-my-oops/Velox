@@ -18,3 +18,45 @@ func ArtistNotFound() apperror.AppError {
 func TrackNotFound() apperror.AppError {
 	return apperror.NotFound("MUSIC:10003", "Track not found")
 }
+
+// FileNotFound — 10004 404: the track's audio file is gone from disk.
+func FileNotFound() apperror.AppError {
+	return apperror.NotFound("MUSIC:10004", "Audio file not found")
+}
+
+// PlaylistNotFound — 10005 404: no playlist with that ID belongs to the user.
+func PlaylistNotFound() apperror.AppError {
+	return apperror.NotFound("MUSIC:10005", "Playlist not found")
+}
+
+// PlaylistItemNotFound — 10006 404: the playlist has no item with that ID.
+func PlaylistItemNotFound() apperror.AppError {
+	return apperror.NotFound("MUSIC:10006", "This track is not in the playlist")
+}
+
+// InvalidPlaylistName — 10007 400: the name is empty or over 200 characters.
+func InvalidPlaylistName() apperror.AppError {
+	return apperror.BadRequest("MUSIC:10007", "Playlist name must be 1-200 characters")
+}
+
+// NoTracks — 10008 400: no track IDs were given.
+func NoTracks() apperror.AppError {
+	return apperror.BadRequest("MUSIC:10008", "Choose at least one track")
+}
+
+// UnknownTrack — 10009 400: a track ID doesn't exist, or the user may not see it.
+func UnknownTrack() apperror.AppError {
+	return apperror.BadRequest("MUSIC:10009", "Some of the tracks could not be found")
+}
+
+// InvalidPlaylistOrder — 10010 400: the new order doesn't list every item of
+// the playlist exactly once, as when the client's copy is out of date.
+func InvalidPlaylistOrder() apperror.AppError {
+	return apperror.BadRequest("MUSIC:10010", "The playlist has changed. Reload it and try again.")
+}
+
+// UnsupportedAudioFormat — 10011 400: the stream format is neither the
+// original nor "flac".
+func UnsupportedAudioFormat() apperror.AppError {
+	return apperror.BadRequest("MUSIC:10011", "Unsupported audio format")
+}

@@ -12,6 +12,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/thawng/velox/internal/apperror/musicerr"
 	"github.com/thawng/velox/internal/database"
 	"github.com/thawng/velox/internal/model"
 	"github.com/thawng/velox/internal/repository"
@@ -209,7 +210,7 @@ func TestMusicService_StreamFile(t *testing.T) {
 	assert.Equal(t, flac, again, "the copy is cached")
 
 	_, _, err = env.svc.StreamFile(ctx, id, "mp3")
-	assert.ErrorIs(t, err, ErrUnsupportedAudioFormat)
+	assert.ErrorIs(t, err, musicerr.UnsupportedAudioFormat())
 	_, _, err = env.svc.StreamFile(ctx, 9999, "")
 	assert.ErrorIs(t, err, ErrNotFound)
 }
@@ -221,9 +222,9 @@ func TestMusicPlaylistService(t *testing.T) {
 	t2 := env.addTrack(t, model.MusicTrack{Title: "Two", FilePath: "/m/2.flac"})
 
 	_, err := env.playlists.Create(ctx, 1, "   ", nil)
-	assert.ErrorIs(t, err, ErrInvalidPlaylistName)
+	assert.ErrorIs(t, err, musicerr.InvalidPlaylistName())
 	_, err = env.playlists.Create(ctx, 1, "Mix", []int64{t1, 9999})
-	assert.ErrorIs(t, err, ErrUnknownTrack)
+	assert.ErrorIs(t, err, musicerr.UnknownTrack())
 
 	pl, err := env.playlists.Create(ctx, 1, "  Mix  ", []int64{t1, t2})
 	require.NoError(t, err)
@@ -233,7 +234,7 @@ func TestMusicPlaylistService(t *testing.T) {
 	_, err = env.playlists.Get(ctx, pl.ID, 2)
 	assert.ErrorIs(t, err, ErrNotFound, "other users can't read it")
 	assert.ErrorIs(t, env.playlists.AddTracks(ctx, pl.ID, 2, []int64{t1}), ErrNotFound)
-	assert.ErrorIs(t, env.playlists.AddTracks(ctx, pl.ID, 1, nil), ErrNoTracks)
+	assert.ErrorIs(t, env.playlists.AddTracks(ctx, pl.ID, 1, nil), musicerr.NoTracks())
 
 	require.NoError(t, env.playlists.AddTracks(ctx, pl.ID, 1, []int64{t1}))
 	pl, err = env.playlists.Get(ctx, pl.ID, 1)
@@ -241,8 +242,8 @@ func TestMusicPlaylistService(t *testing.T) {
 	require.Len(t, pl.Tracks, 3)
 	ids := []int64{pl.Tracks[0].ItemID, pl.Tracks[1].ItemID, pl.Tracks[2].ItemID}
 
-	assert.ErrorIs(t, env.playlists.Reorder(ctx, pl.ID, 1, ids[:2]), ErrInvalidPlaylistOrder, "missing an item")
-	assert.ErrorIs(t, env.playlists.Reorder(ctx, pl.ID, 1, []int64{ids[0], ids[0], ids[1]}), ErrInvalidPlaylistOrder, "duplicate item")
+	assert.ErrorIs(t, env.playlists.Reorder(ctx, pl.ID, 1, ids[:2]), musicerr.InvalidPlaylistOrder(), "missing an item")
+	assert.ErrorIs(t, env.playlists.Reorder(ctx, pl.ID, 1, []int64{ids[0], ids[0], ids[1]}), musicerr.InvalidPlaylistOrder(), "duplicate item")
 
 	require.NoError(t, env.playlists.Reorder(ctx, pl.ID, 1, []int64{ids[2], ids[0], ids[1]}))
 	pl, err = env.playlists.Get(ctx, pl.ID, 1)
@@ -251,7 +252,7 @@ func TestMusicPlaylistService(t *testing.T) {
 	assert.Equal(t, ids[2], pl.Tracks[0].ItemID)
 
 	require.NoError(t, env.playlists.RemoveItem(ctx, pl.ID, 1, ids[2]))
-	assert.ErrorIs(t, env.playlists.RemoveItem(ctx, pl.ID, 1, ids[2]), ErrNotFound)
+	assert.ErrorIs(t, env.playlists.RemoveItem(ctx, pl.ID, 1, ids[2]), musicerr.PlaylistItemNotFound())
 
 	require.NoError(t, env.playlists.Rename(ctx, pl.ID, 1, "Renamed"))
 	assert.ErrorIs(t, env.playlists.Delete(ctx, pl.ID, 2), ErrNotFound)

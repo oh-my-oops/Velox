@@ -70,20 +70,28 @@ func (r *NotificationRepo) GetByID(ctx context.Context, id int64) (*model.Notifi
 	return &n, nil
 }
 
-// GetByUser retrieves notifications for a user with optional filtering
-func (r *NotificationRepo) GetByUser(ctx context.Context, filter model.NotificationFilter) ([]model.Notification, error) {
-	query := `SELECT id, user_id, type, title, message, data, read, created_at, read_at
-		      FROM notifications WHERE 1=1`
+// notificationWhere returns the WHERE clause, and its arguments, of the
+// notifications of filter. Limit and offset are left to the caller.
+func notificationWhere(filter model.NotificationFilter) (string, []any) {
+	where := " WHERE 1=1"
 	args := []any{}
 
 	if filter.UserID != nil {
-		query += " AND user_id = ?"
+		where += " AND user_id = ?"
 		args = append(args, *filter.UserID)
 	}
 
 	if filter.UnreadOnly {
-		query += " AND read = 0"
+		where += " AND read = 0"
 	}
+	return where, args
+}
+
+// GetByUser retrieves notifications for a user with optional filtering
+func (r *NotificationRepo) GetByUser(ctx context.Context, filter model.NotificationFilter) ([]model.Notification, error) {
+	where, args := notificationWhere(filter)
+	query := `SELECT id, user_id, type, title, message, data, read, created_at, read_at
+		      FROM notifications` + where
 
 	query += " ORDER BY created_at DESC"
 
@@ -124,6 +132,16 @@ func (r *NotificationRepo) GetByUser(ctx context.Context, filter model.Notificat
 	}
 
 	return items, rows.Err()
+}
+
+// CountByUser counts the notifications GetByUser lists for filter, all pages.
+func (r *NotificationRepo) CountByUser(ctx context.Context, filter model.NotificationFilter) (int, error) {
+	where, args := notificationWhere(filter)
+	var count int
+	if err := r.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM notifications"+where, args...).Scan(&count); err != nil {
+		return 0, fmt.Errorf("counting notifications: %w", err)
+	}
+	return count, nil
 }
 
 // MarkAsRead marks specific notifications as read for a user

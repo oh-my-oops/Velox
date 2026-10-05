@@ -16,6 +16,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/livetverr"
 	"github.com/thawng/velox/internal/auth"
 	"github.com/thawng/velox/internal/repository"
 )
@@ -45,21 +47,21 @@ func (h *LiveTVHandler) handleStreamEntry(w http.ResponseWriter, r *http.Request
 	channelIDStr := r.PathValue("channelId")
 	id, err := strconv.ParseInt(channelIDStr, 10, 64)
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid channel id")
+		respondErr(w, r, apperror.Validation("channelId", "invalid channel id"))
 		return
 	}
 
 	ch, err := h.repo.GetChannelByID(r.Context(), id)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			respondError(w, http.StatusNotFound, "channel not found")
+			respondErr(w, r, livetverr.ChannelNotFound())
 			return
 		}
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("get channel %d: %w", id, err))
 		return
 	}
 	if ch.StreamURL == "" {
-		respondError(w, http.StatusBadGateway, "channel has no stream url")
+		respondErr(w, r, livetverr.NoStreamURL())
 		return
 	}
 
@@ -90,17 +92,19 @@ func (h *LiveTVHandler) handleProxy(w http.ResponseWriter, r *http.Request) {
 	rawURL := q.Get("u")
 	sig := q.Get("sig")
 	expStr := q.Get("exp")
-	if rawURL == "" || sig == "" || expStr == "" {
-		respondError(w, http.StatusBadRequest, "missing proxy params")
-		return
+	for _, key := range []string{"u", "sig", "exp"} {
+		if q.Get(key) == "" {
+			respondErr(w, r, apperror.Validation(key, "missing proxy params"))
+			return
+		}
 	}
 	exp, err := strconv.ParseInt(expStr, 10, 64)
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid exp")
+		respondErr(w, r, apperror.Validation("exp", "invalid exp"))
 		return
 	}
 	if time.Now().Unix() > exp {
-		respondError(w, http.StatusForbidden, "signature expired")
+		respondErr(w, r, livetverr.LinkExpired())
 		return
 	}
 	hdrs := upstreamHeaders{
@@ -109,7 +113,7 @@ func (h *LiveTVHandler) handleProxy(w http.ResponseWriter, r *http.Request) {
 		Origin:    q.Get("org"),
 	}
 	if !verifyProxySignature(h.proxySecret, rawURL, exp, hdrs, sig) {
-		respondError(w, http.StatusForbidden, "invalid signature")
+		respondErr(w, r, livetverr.LinkInvalid())
 		return
 	}
 	h.proxyFetch(w, r, rawURL, hdrs)
@@ -121,7 +125,7 @@ func (h *LiveTVHandler) handleProxy(w http.ResponseWriter, r *http.Request) {
 func (h *LiveTVHandler) proxyFetch(w http.ResponseWriter, r *http.Request, upstreamURL string, hdrs upstreamHeaders) {
 	req, err := http.NewRequestWithContext(r.Context(), r.Method, upstreamURL, nil)
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid upstream url")
+		respondErr(w, r, livetverr.InvalidStreamURL())
 		return
 	}
 	// Forward Range for byte-range segment fetches (some segments use fMP4).
@@ -143,7 +147,7 @@ func (h *LiveTVHandler) proxyFetch(w http.ResponseWriter, r *http.Request, upstr
 
 	resp, err := h.proxyClient.Do(req)
 	if err != nil {
-		respondError(w, http.StatusBadGateway, "upstream fetch failed: "+err.Error())
+		respondErr(w, r, fmt.Errorf("fetch stream source: %w: %w", err, livetverr.SourceUnavailable()))
 		return
 	}
 	defer resp.Body.Close()
@@ -156,18 +160,24 @@ func (h *LiveTVHandler) proxyFetch(w http.ResponseWriter, r *http.Request, upstr
 	if isManifestResponse(resp, upstreamURL) && resp.StatusCode == http.StatusOK {
 		body, err := io.ReadAll(resp.Body)
 		if err != nil {
-			respondError(w, http.StatusBadGateway, "read manifest failed: "+err.Error())
+			respondErr(w, r, fmt.Errorf("read manifest: %w: %w", err, livetverr.SourceUnavailable()))
 			return
 		}
 		rewritten, err := h.rewriteManifest(string(body), upstreamURL, hdrs)
 		if err != nil {
-			respondError(w, http.StatusBadGateway, err.Error())
+			respondErr(w, r, fmt.Errorf("rewrite manifest: %w: %w", err, livetverr.SourceUnavailable()))
 			return
 		}
 		w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
 		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(rewritten))
+		return
+	}
+
+	// The source's error page isn't passed on, only its status.
+	if resp.StatusCode >= http.StatusBadRequest {
+		respondErr(w, r, livetverr.SourceError(resp.StatusCode))
 		return
 	}
 

@@ -254,3 +254,106 @@ func TestMusicPlaylistRepo(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, list)
 }
+
+// Each count matches what its list returns for the same filter, whatever the
+// filter's limit and offset.
+func TestMusicRepo_CountsMatchLists(t *testing.T) {
+	ctx := context.Background()
+	db, libID := openMusicTestDB(t)
+	repo := repository.NewMusicRepo(db)
+
+	// User 1 may see the library, user 2 may not.
+	_, err := db.Exec(`INSERT INTO users (id, username, display_name, password_hash) VALUES (1, 'a', 'a', 'x'), (2, 'b', 'b', 'x')`)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO user_library_access (user_id, library_id) VALUES (1, ?)`, libID)
+	require.NoError(t, err)
+
+	artistA, err := repo.UpsertArtist(ctx, libID, "Artist A", "artist a", "")
+	require.NoError(t, err)
+	artistB, err := repo.UpsertArtist(ctx, libID, "Artist B", "artist b", "")
+	require.NoError(t, err)
+	albumX, _, err := repo.UpsertAlbum(ctx, &model.MusicAlbum{LibraryID: libID, ArtistID: &artistA, Title: "Album X"}, "artist a|album x")
+	require.NoError(t, err)
+	albumY, _, err := repo.UpsertAlbum(ctx, &model.MusicAlbum{LibraryID: libID, ArtistID: &artistB, Title: "Album Y"}, "artist b|album y")
+	require.NoError(t, err)
+	addTrack(t, repo, model.MusicTrack{LibraryID: libID, AlbumID: albumX, ArtistID: &artistA, Title: "One", FilePath: "/music/x/1.flac"})
+	addTrack(t, repo, model.MusicTrack{LibraryID: libID, AlbumID: albumX, ArtistID: &artistA, Title: "Two", FilePath: "/music/x/2.flac"})
+	addTrack(t, repo, model.MusicTrack{LibraryID: libID, AlbumID: albumY, ArtistID: &artistA, Title: "Guest", FilePath: "/music/y/1.flac"})
+
+	t.Run("albums", func(t *testing.T) {
+		tests := []struct {
+			name string
+			f    repository.MusicAlbumFilter
+			want int
+		}{
+			{"all", repository.MusicAlbumFilter{}, 2},
+			{"artist", repository.MusicAlbumFilter{ArtistID: artistB}, 1},
+			{"search artist name", repository.MusicAlbumFilter{Search: "Artist B"}, 1},
+			{"visible library", repository.MusicAlbumFilter{AccessUserID: 1}, 2},
+			{"hidden library", repository.MusicAlbumFilter{AccessUserID: 2}, 0},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				tt.f.Limit = 500
+				albums, err := repo.ListAlbums(ctx, tt.f)
+				require.NoError(t, err)
+				tt.f.Limit, tt.f.Offset = 1, 1
+				n, err := repo.CountAlbumsMatching(ctx, tt.f)
+				require.NoError(t, err)
+				assert.Len(t, albums, tt.want)
+				assert.Equal(t, tt.want, n)
+			})
+		}
+	})
+
+	t.Run("artists", func(t *testing.T) {
+		tests := []struct {
+			name string
+			f    repository.MusicArtistFilter
+			want int
+		}{
+			{"all", repository.MusicArtistFilter{}, 2},
+			{"library", repository.MusicArtistFilter{LibraryID: libID}, 2},
+			{"search", repository.MusicArtistFilter{Search: "B"}, 1},
+			{"hidden library", repository.MusicArtistFilter{AccessUserID: 2}, 0},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				tt.f.Limit = 500
+				artists, err := repo.ListArtists(ctx, tt.f)
+				require.NoError(t, err)
+				tt.f.Limit, tt.f.Offset = 1, 1
+				n, err := repo.CountArtistsMatching(ctx, tt.f)
+				require.NoError(t, err)
+				assert.Len(t, artists, tt.want)
+				assert.Equal(t, tt.want, n)
+			})
+		}
+	})
+
+	t.Run("tracks", func(t *testing.T) {
+		tests := []struct {
+			name string
+			f    repository.MusicTrackFilter
+			want int
+		}{
+			{"all", repository.MusicTrackFilter{}, 3},
+			{"album", repository.MusicTrackFilter{AlbumID: albumX}, 2},
+			{"album artist", repository.MusicTrackFilter{ArtistID: artistB}, 1},
+			{"search album title", repository.MusicTrackFilter{Search: "Album Y"}, 1},
+			{"hidden library", repository.MusicTrackFilter{AccessUserID: 2}, 0},
+		}
+		for _, tt := range tests {
+			t.Run(tt.name, func(t *testing.T) {
+				tt.f.Limit = 500
+				tracks, err := repo.ListTracks(ctx, tt.f)
+				require.NoError(t, err)
+				tt.f.Limit, tt.f.Offset = 1, 1
+				n, err := repo.CountTracksMatching(ctx, tt.f)
+				require.NoError(t, err)
+				assert.Len(t, tracks, tt.want)
+				assert.Equal(t, tt.want, n)
+			})
+		}
+	})
+}

@@ -305,3 +305,53 @@ func TestLiveTVRepo_GetChannelGroupsAndSearch_FiltersByPlaylistActive(t *testing
 		t.Errorf("SearchChannels() expected only 'Target One', got %d results", len(channels))
 	}
 }
+
+func TestLiveTVRepo_CountChannelsMatchesList(t *testing.T) {
+	db := setupLiveTVTestDB(t)
+	defer db.Close()
+	ctx := context.Background()
+	repo := NewLiveTVRepo(db)
+
+	_, err := db.Exec(`
+		INSERT INTO live_playlists (id, name, url, is_active) VALUES
+		(1, 'Active', 'http://active', 1),
+		(2, 'Inactive', 'http://inactive', 0);
+
+		INSERT INTO live_channels (playlist_id, name, group_title, stream_url, is_active, is_hidden) VALUES
+		(1, 'Sport 1', 'Sports', 'http://s1', 1, 0),
+		(1, 'Sport 2', 'News;Sports', 'http://s2', 1, 0),
+		(1, 'News 1', 'News', 'http://n1', 1, 0),
+		(1, 'No Group', '', 'http://g', 1, 0),
+		(1, 'Hidden Sport', 'Sports', 'http://h', 1, 1),
+		(1, 'Gone', 'Sports', 'http://x', 0, 0),
+		(2, 'Elsewhere', 'Sports', 'http://e', 1, 0);
+	`)
+	if err != nil {
+		t.Fatalf("seed data failed: %v", err)
+	}
+
+	tests := []struct {
+		group string
+		want  int
+	}{
+		{"", 4},
+		{"Sports", 2},
+		{"Others", 1},
+		{"hidden", 1},
+	}
+	for _, tt := range tests {
+		t.Run("group "+tt.group, func(t *testing.T) {
+			channels, err := repo.GetChannels(ctx, tt.group, 100, 0)
+			if err != nil {
+				t.Fatalf("GetChannels() error = %v", err)
+			}
+			n, err := repo.CountChannels(ctx, tt.group)
+			if err != nil {
+				t.Fatalf("CountChannels() error = %v", err)
+			}
+			if len(channels) != tt.want || n != tt.want {
+				t.Errorf("GetChannels() len = %d, CountChannels() = %d, want %d", len(channels), n, tt.want)
+			}
+		})
+	}
+}

@@ -1,10 +1,16 @@
 package handler
 
 import (
+	"errors"
+	"fmt"
 	"net/http"
 
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/autherr"
+	"github.com/thawng/velox/internal/apperror/notificationerr"
 	"github.com/thawng/velox/internal/auth"
 	"github.com/thawng/velox/internal/model"
+	"github.com/thawng/velox/internal/repository"
 	"github.com/thawng/velox/internal/service"
 )
 
@@ -22,39 +28,39 @@ func NewNotificationHandler(svc *service.NotificationService) *NotificationHandl
 func (h *NotificationHandler) List(w http.ResponseWriter, r *http.Request) {
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
 	unreadOnly := r.URL.Query().Get("unread_only") == "true"
-	limit := parseIntQuery(r, "limit", 20)
+	limit, offset := pageRequest(r, 20)
 	if limit < 1 {
 		limit = 20
 	}
 	if limit > 100 {
 		limit = 100
 	}
-	offset := parseIntQuery(r, "offset", 0)
 
-	notifications, err := h.svc.GetByUser(r.Context(), userID, unreadOnly, limit, offset)
+	notifications, total, err := h.svc.GetByUser(r.Context(), userID, unreadOnly, limit, offset)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to get notifications")
+		respondErr(w, r, fmt.Errorf("list notifications: %w", err))
 		return
 	}
 
 	unreadCount, _ := h.svc.CountUnread(r.Context(), userID)
 
-	respondJSON(w, http.StatusOK, map[string]any{
+	// The page is data.notifications; data keeps its shape for older apps.
+	respondPage(w, map[string]any{
 		"notifications": notifications,
 		"unread_count":  unreadCount,
-	})
+	}, limit, offset, total)
 }
 
 // MarkAsRead handles PATCH /api/notifications/read
 func (h *NotificationHandler) MarkAsRead(w http.ResponseWriter, r *http.Request) {
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
@@ -62,17 +68,21 @@ func (h *NotificationHandler) MarkAsRead(w http.ResponseWriter, r *http.Request)
 		IDs []int64 `json:"ids"`
 	}
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request")
+		respondErr(w, r, apperror.Validation("body", "invalid request"))
 		return
 	}
 
 	if len(req.IDs) == 0 {
-		respondError(w, http.StatusBadRequest, "no notification ids provided")
+		respondErr(w, r, apperror.Validation("ids", "no notification ids provided"))
 		return
 	}
 
 	if err := h.svc.MarkAsRead(r.Context(), userID, req.IDs); err != nil {
-		respondError(w, http.StatusNotFound, "notifications not found")
+		if errors.Is(err, repository.ErrNotFound) {
+			respondErr(w, r, notificationerr.NotFound())
+			return
+		}
+		respondErr(w, r, fmt.Errorf("mark notifications read: %w", err))
 		return
 	}
 
@@ -83,12 +93,12 @@ func (h *NotificationHandler) MarkAsRead(w http.ResponseWriter, r *http.Request)
 func (h *NotificationHandler) MarkAllAsRead(w http.ResponseWriter, r *http.Request) {
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
 	if err := h.svc.MarkAllAsRead(r.Context(), userID); err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to mark all as read")
+		respondErr(w, r, fmt.Errorf("mark all notifications read: %w", err))
 		return
 	}
 
@@ -99,7 +109,7 @@ func (h *NotificationHandler) MarkAllAsRead(w http.ResponseWriter, r *http.Reque
 func (h *NotificationHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
@@ -107,17 +117,21 @@ func (h *NotificationHandler) Delete(w http.ResponseWriter, r *http.Request) {
 		IDs []int64 `json:"ids"`
 	}
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request")
+		respondErr(w, r, apperror.Validation("body", "invalid request"))
 		return
 	}
 
 	if len(req.IDs) == 0 {
-		respondError(w, http.StatusBadRequest, "no notification ids provided")
+		respondErr(w, r, apperror.Validation("ids", "no notification ids provided"))
 		return
 	}
 
 	if err := h.svc.Delete(r.Context(), userID, req.IDs); err != nil {
-		respondError(w, http.StatusNotFound, "notifications not found")
+		if errors.Is(err, repository.ErrNotFound) {
+			respondErr(w, r, notificationerr.NotFound())
+			return
+		}
+		respondErr(w, r, fmt.Errorf("delete notifications: %w", err))
 		return
 	}
 
@@ -128,18 +142,22 @@ func (h *NotificationHandler) Delete(w http.ResponseWriter, r *http.Request) {
 func (h *NotificationHandler) DeleteOne(w http.ResponseWriter, r *http.Request) {
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	if err := h.svc.Delete(r.Context(), userID, []int64{id}); err != nil {
-		respondError(w, http.StatusNotFound, "notification not found")
+		if errors.Is(err, repository.ErrNotFound) {
+			respondErr(w, r, notificationerr.NotFound())
+			return
+		}
+		respondErr(w, r, fmt.Errorf("delete notification %d: %w", id, err))
 		return
 	}
 
@@ -150,13 +168,13 @@ func (h *NotificationHandler) DeleteOne(w http.ResponseWriter, r *http.Request) 
 func (h *NotificationHandler) UnreadCount(w http.ResponseWriter, r *http.Request) {
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
 	count, err := h.svc.CountUnread(r.Context(), userID)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to get unread count")
+		respondErr(w, r, fmt.Errorf("count unread notifications: %w", err))
 		return
 	}
 

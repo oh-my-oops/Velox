@@ -40,13 +40,15 @@ type MusicTrackFilter struct {
 	Offset       int
 }
 
+const musicAlbumFrom = `
+	FROM music_albums al
+	LEFT JOIN music_artists ar ON ar.id = al.artist_id`
+
 const musicAlbumSelect = `
 	SELECT al.id, al.library_id, al.title, al.artist_id, COALESCE(ar.name, ''), al.year, al.genre,
 	       al.musicbrainz_id, al.cover_path, al.created_at,
 	       (SELECT COUNT(*) FROM music_tracks t WHERE t.album_id = al.id),
-	       (SELECT COALESCE(SUM(t.duration), 0) FROM music_tracks t WHERE t.album_id = al.id)
-	FROM music_albums al
-	LEFT JOIN music_artists ar ON ar.id = al.artist_id`
+	       (SELECT COALESCE(SUM(t.duration), 0) FROM music_tracks t WHERE t.album_id = al.id)` + musicAlbumFrom
 
 const musicArtistSelect = `
 	SELECT ar.id, ar.library_id, ar.name, ar.overview, ar.musicbrainz_id, ar.image_path,
@@ -90,7 +92,8 @@ func scanMusicTrack(row rowScanner, t *model.MusicTrack, extra ...any) error {
 	return row.Scan(dest...)
 }
 
-func (r *MusicRepo) ListAlbums(ctx context.Context, f MusicAlbumFilter) ([]model.MusicAlbum, error) {
+// where returns the WHERE clause, and its arguments, of the albums of f.
+func (f MusicAlbumFilter) where() (string, []any) {
 	var where []string
 	var args []any
 	if f.LibraryID > 0 {
@@ -109,6 +112,11 @@ func (r *MusicRepo) ListAlbums(ctx context.Context, f MusicAlbumFilter) ([]model
 		where = append(where, "(al.title LIKE '%' || ? || '%' OR ar.name LIKE '%' || ? || '%')")
 		args = append(args, f.Search, f.Search)
 	}
+	return whereClause(where), args
+}
+
+func (r *MusicRepo) ListAlbums(ctx context.Context, f MusicAlbumFilter) ([]model.MusicAlbum, error) {
+	where, args := f.where()
 
 	var order string
 	switch f.Sort {
@@ -122,9 +130,19 @@ func (r *MusicRepo) ListAlbums(ctx context.Context, f MusicAlbumFilter) ([]model
 		order = "al.title COLLATE NOCASE"
 	}
 
-	query := musicAlbumSelect + whereClause(where) + " ORDER BY " + order + " LIMIT ? OFFSET ?"
+	query := musicAlbumSelect + where + " ORDER BY " + order + " LIMIT ? OFFSET ?"
 	args = append(args, f.Limit, f.Offset)
 	return r.queryAlbums(ctx, query, args...)
+}
+
+// CountAlbumsMatching counts the albums ListAlbums lists for f, all pages.
+func (r *MusicRepo) CountAlbumsMatching(ctx context.Context, f MusicAlbumFilter) (int, error) {
+	where, args := f.where()
+	var n int
+	if err := r.db.QueryRowContext(ctx, "SELECT COUNT(*)"+musicAlbumFrom+where, args...).Scan(&n); err != nil {
+		return 0, fmt.Errorf("count music albums: %w", err)
+	}
+	return n, nil
 }
 
 func (r *MusicRepo) GetAlbum(ctx context.Context, id int64) (*model.MusicAlbum, error) {
@@ -177,8 +195,8 @@ const listedArtist = `(EXISTS (SELECT 1 FROM music_albums al WHERE al.artist_id 
 		JOIN music_artists aa ON aa.id = al.artist_id
 		WHERE t.artist_id = ar.id AND LOWER(aa.name) = LOWER(?)))`
 
-// ListArtists returns the artists that get their own entry, see listedArtist.
-func (r *MusicRepo) ListArtists(ctx context.Context, f MusicArtistFilter) ([]model.MusicArtist, error) {
+// where returns the WHERE clause, and its arguments, of the artists of f.
+func (f MusicArtistFilter) where() (string, []any) {
 	where := []string{listedArtist}
 	args := []any{model.VariousArtists}
 	if f.LibraryID > 0 {
@@ -193,13 +211,19 @@ func (r *MusicRepo) ListArtists(ctx context.Context, f MusicArtistFilter) ([]mod
 		where = append(where, "ar.name LIKE '%' || ? || '%'")
 		args = append(args, f.Search)
 	}
+	return whereClause(where), args
+}
+
+// ListArtists returns the artists that get their own entry, see listedArtist.
+func (r *MusicRepo) ListArtists(ctx context.Context, f MusicArtistFilter) ([]model.MusicArtist, error) {
+	where, args := f.where()
 
 	order := "ar.name COLLATE NOCASE"
 	if f.Sort == "added" {
 		order = "ar.created_at DESC, ar.id DESC"
 	}
 
-	query := musicArtistSelect + whereClause(where) + " ORDER BY " + order + " LIMIT ? OFFSET ?"
+	query := musicArtistSelect + where + " ORDER BY " + order + " LIMIT ? OFFSET ?"
 	args = append(args, f.Limit, f.Offset)
 
 	rows, err := r.db.QueryContext(ctx, query, args...)
@@ -219,6 +243,16 @@ func (r *MusicRepo) ListArtists(ctx context.Context, f MusicArtistFilter) ([]mod
 	return artists, rows.Err()
 }
 
+// CountArtistsMatching counts the artists ListArtists lists for f, all pages.
+func (r *MusicRepo) CountArtistsMatching(ctx context.Context, f MusicArtistFilter) (int, error) {
+	where, args := f.where()
+	var n int
+	if err := r.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM music_artists ar"+where, args...).Scan(&n); err != nil {
+		return 0, fmt.Errorf("count music artists: %w", err)
+	}
+	return n, nil
+}
+
 func (r *MusicRepo) GetArtist(ctx context.Context, id int64) (*model.MusicArtist, error) {
 	a := &model.MusicArtist{}
 	err := scanMusicArtist(r.db.QueryRowContext(ctx, musicArtistSelect+" WHERE ar.id = ?", id), a)
@@ -231,7 +265,8 @@ func (r *MusicRepo) GetArtist(ctx context.Context, id int64) (*model.MusicArtist
 	return a, nil
 }
 
-func (r *MusicRepo) ListTracks(ctx context.Context, f MusicTrackFilter) ([]model.MusicTrack, error) {
+// where returns the WHERE clause, and its arguments, of the tracks of f.
+func (f MusicTrackFilter) where() (string, []any) {
 	var where []string
 	var args []any
 	if f.LibraryID > 0 {
@@ -254,6 +289,11 @@ func (r *MusicRepo) ListTracks(ctx context.Context, f MusicTrackFilter) ([]model
 		where = append(where, "(t.title LIKE '%' || ? || '%' OR t.artist_name LIKE '%' || ? || '%' OR al.title LIKE '%' || ? || '%')")
 		args = append(args, f.Search, f.Search, f.Search)
 	}
+	return whereClause(where), args
+}
+
+func (r *MusicRepo) ListTracks(ctx context.Context, f MusicTrackFilter) ([]model.MusicTrack, error) {
+	where, args := f.where()
 
 	var order string
 	switch f.Sort {
@@ -275,7 +315,7 @@ func (r *MusicRepo) ListTracks(ctx context.Context, f MusicTrackFilter) ([]model
 		}
 	}
 
-	query := "SELECT " + musicTrackColumns + musicTrackFrom + whereClause(where) +
+	query := "SELECT " + musicTrackColumns + musicTrackFrom + where +
 		" ORDER BY " + order + " LIMIT ? OFFSET ?"
 	args = append(args, f.Limit, f.Offset)
 
@@ -294,6 +334,16 @@ func (r *MusicRepo) ListTracks(ctx context.Context, f MusicTrackFilter) ([]model
 		tracks = append(tracks, t)
 	}
 	return tracks, rows.Err()
+}
+
+// CountTracksMatching counts the tracks ListTracks lists for f, all pages.
+func (r *MusicRepo) CountTracksMatching(ctx context.Context, f MusicTrackFilter) (int, error) {
+	where, args := f.where()
+	var n int
+	if err := r.db.QueryRowContext(ctx, "SELECT COUNT(*)"+musicTrackFrom+where, args...).Scan(&n); err != nil {
+		return 0, fmt.Errorf("count music tracks: %w", err)
+	}
+	return n, nil
 }
 
 func (r *MusicRepo) GetTrack(ctx context.Context, id int64) (*model.MusicTrack, error) {

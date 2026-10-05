@@ -1,8 +1,12 @@
 package handler
 
 import (
+	"fmt"
 	"net/http"
 
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/autherr"
+	"github.com/thawng/velox/internal/apperror/musicerr"
 	"github.com/thawng/velox/internal/auth"
 )
 
@@ -10,12 +14,12 @@ import (
 func (h *MusicHandler) ListPlaylists(w http.ResponseWriter, r *http.Request) {
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 	playlists, err := h.playlists.List(r.Context(), userID)
 	if err != nil {
-		respondMusicError(w, err)
+		respondErr(w, r, fmt.Errorf("list music playlists: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, playlists)
@@ -25,7 +29,7 @@ func (h *MusicHandler) ListPlaylists(w http.ResponseWriter, r *http.Request) {
 func (h *MusicHandler) CreatePlaylist(w http.ResponseWriter, r *http.Request) {
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 	var req struct {
@@ -33,12 +37,12 @@ func (h *MusicHandler) CreatePlaylist(w http.ResponseWriter, r *http.Request) {
 		TrackIDs []int64 `json:"track_ids"`
 	}
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErr(w, r, apperror.Validation("body", "invalid request body"))
 		return
 	}
 	playlist, err := h.playlists.Create(r.Context(), userID, req.Name, req.TrackIDs)
 	if err != nil {
-		respondMusicError(w, err)
+		respondErr(w, r, musicError(err, musicerr.PlaylistNotFound()))
 		return
 	}
 	respondJSON(w, http.StatusCreated, playlist)
@@ -52,7 +56,7 @@ func (h *MusicHandler) GetPlaylist(w http.ResponseWriter, r *http.Request) {
 	}
 	playlist, err := h.playlists.Get(r.Context(), id, userID)
 	if err != nil {
-		respondMusicError(w, err)
+		respondErr(w, r, musicError(err, musicerr.PlaylistNotFound()))
 		return
 	}
 	respondJSON(w, http.StatusOK, playlist)
@@ -68,11 +72,11 @@ func (h *MusicHandler) RenamePlaylist(w http.ResponseWriter, r *http.Request) {
 		Name string `json:"name"`
 	}
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErr(w, r, apperror.Validation("body", "invalid request body"))
 		return
 	}
 	if err := h.playlists.Rename(r.Context(), id, userID, req.Name); err != nil {
-		respondMusicError(w, err)
+		respondErr(w, r, musicError(err, musicerr.PlaylistNotFound()))
 		return
 	}
 	respondJSON(w, http.StatusNoContent, nil)
@@ -85,7 +89,7 @@ func (h *MusicHandler) DeletePlaylist(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.playlists.Delete(r.Context(), id, userID); err != nil {
-		respondMusicError(w, err)
+		respondErr(w, r, musicError(err, musicerr.PlaylistNotFound()))
 		return
 	}
 	respondJSON(w, http.StatusNoContent, nil)
@@ -101,11 +105,11 @@ func (h *MusicHandler) AddPlaylistTracks(w http.ResponseWriter, r *http.Request)
 		TrackIDs []int64 `json:"track_ids"`
 	}
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErr(w, r, apperror.Validation("body", "invalid request body"))
 		return
 	}
 	if err := h.playlists.AddTracks(r.Context(), id, userID, req.TrackIDs); err != nil {
-		respondMusicError(w, err)
+		respondErr(w, r, musicError(err, musicerr.PlaylistNotFound()))
 		return
 	}
 	respondJSON(w, http.StatusNoContent, nil)
@@ -121,11 +125,11 @@ func (h *MusicHandler) ReorderPlaylist(w http.ResponseWriter, r *http.Request) {
 		ItemIDs []int64 `json:"item_ids"`
 	}
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErr(w, r, apperror.Validation("body", "invalid request body"))
 		return
 	}
 	if err := h.playlists.Reorder(r.Context(), id, userID, req.ItemIDs); err != nil {
-		respondMusicError(w, err)
+		respondErr(w, r, musicError(err, musicerr.PlaylistNotFound()))
 		return
 	}
 	respondJSON(w, http.StatusNoContent, nil)
@@ -139,11 +143,11 @@ func (h *MusicHandler) RemovePlaylistItem(w http.ResponseWriter, r *http.Request
 	}
 	itemID, err := parseID(r, "itemId")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid item id")
+		respondErr(w, r, apperror.Validation("itemId", "invalid item id"))
 		return
 	}
 	if err := h.playlists.RemoveItem(r.Context(), id, userID, itemID); err != nil {
-		respondMusicError(w, err)
+		respondErr(w, r, musicError(err, musicerr.PlaylistNotFound()))
 		return
 	}
 	respondJSON(w, http.StatusNoContent, nil)
@@ -154,12 +158,12 @@ func (h *MusicHandler) RemovePlaylistItem(w http.ResponseWriter, r *http.Request
 func playlistRequest(w http.ResponseWriter, r *http.Request) (userID, playlistID int64, ok bool) {
 	userID, _, ok = auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return 0, 0, false
 	}
 	playlistID, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return 0, 0, false
 	}
 	return userID, playlistID, true

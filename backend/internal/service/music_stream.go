@@ -12,14 +12,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/thawng/velox/internal/apperror/musicerr"
 	"github.com/thawng/velox/internal/model"
 	"github.com/thawng/velox/internal/repository"
 	"github.com/thawng/velox/pkg/ffmpegbin"
 )
-
-// ErrUnsupportedAudioFormat is returned for stream formats other than the
-// original file and "flac".
-var ErrUnsupportedAudioFormat = errors.New("unsupported format")
 
 var audioContentTypes = map[string]string{
 	".flac": "audio/flac",
@@ -64,7 +61,7 @@ func (s *MusicService) StreamFile(ctx context.Context, id int64, format string) 
 		path, err := s.flacCopy(t)
 		return path, "audio/flac", err
 	default:
-		return "", "", ErrUnsupportedAudioFormat
+		return "", "", musicerr.UnsupportedAudioFormat()
 	}
 }
 
@@ -73,7 +70,7 @@ func (s *MusicService) StreamFile(ctx context.Context, id int64, format string) 
 func (s *MusicService) flacCopy(t *model.MusicTrack) (string, error) {
 	info, err := os.Stat(t.FilePath)
 	if errors.Is(err, os.ErrNotExist) {
-		return "", ErrNotFound
+		return "", musicerr.FileNotFound()
 	}
 	if err != nil {
 		return "", fmt.Errorf("stat %s: %w", t.FilePath, err)

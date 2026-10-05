@@ -2,11 +2,14 @@ package handler
 
 import (
 	"errors"
-	"log"
+	"fmt"
 	"net/http"
 	"os"
 	"time"
 
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/autherr"
+	"github.com/thawng/velox/internal/apperror/musicerr"
 	"github.com/thawng/velox/internal/auth"
 	"github.com/thawng/velox/internal/repository"
 	"github.com/thawng/velox/internal/service"
@@ -52,106 +55,109 @@ func (h *MusicHandler) RegisterRoutes(mux *http.ServeMux, visible func(repositor
 	mux.HandleFunc("DELETE /api/music/playlists/{id}/tracks/{itemId}", h.RemovePlaylistItem)
 }
 
-// GET /api/music/albums?library_id&artist_id&search&sort&limit&offset
+// GET /api/music/albums?library_id&artist_id&search&sort&page&pageSize (or limit&offset)
 func (h *MusicHandler) ListAlbums(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	userID, _, _ := auth.UserFromContext(r.Context())
-	albums, err := h.svc.ListAlbums(r.Context(), repository.MusicAlbumFilter{
+	limit, offset := musicPage(r)
+	albums, total, err := h.svc.ListAlbums(r.Context(), repository.MusicAlbumFilter{
 		LibraryID:    int64(parseIntQuery(r, "library_id", 0)),
 		AccessUserID: userID,
 		ArtistID:     int64(parseIntQuery(r, "artist_id", 0)),
 		Search:       q.Get("search"),
 		Sort:         q.Get("sort"),
-		Limit:        parseIntQuery(r, "limit", 0),
-		Offset:       parseIntQuery(r, "offset", 0),
+		Limit:        limit,
+		Offset:       offset,
 	})
 	if err != nil {
-		respondMusicError(w, err)
+		respondErr(w, r, fmt.Errorf("list music albums: %w", err))
 		return
 	}
-	respondJSON(w, http.StatusOK, albums)
+	respondPage(w, albums, limit, offset, total)
 }
 
 // GET /api/music/albums/{id}
 func (h *MusicHandler) GetAlbum(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 	album, err := h.svc.GetAlbum(r.Context(), id)
 	if err != nil {
-		respondMusicError(w, err)
+		respondErr(w, r, musicError(err, musicerr.AlbumNotFound()))
 		return
 	}
 	respondJSON(w, http.StatusOK, album)
 }
 
-// GET /api/music/artists?library_id&search&sort&limit&offset
+// GET /api/music/artists?library_id&search&sort&page&pageSize (or limit&offset)
 func (h *MusicHandler) ListArtists(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	userID, _, _ := auth.UserFromContext(r.Context())
-	artists, err := h.svc.ListArtists(r.Context(), repository.MusicArtistFilter{
+	limit, offset := musicPage(r)
+	artists, total, err := h.svc.ListArtists(r.Context(), repository.MusicArtistFilter{
 		LibraryID:    int64(parseIntQuery(r, "library_id", 0)),
 		AccessUserID: userID,
 		Search:       q.Get("search"),
 		Sort:         q.Get("sort"),
-		Limit:        parseIntQuery(r, "limit", 0),
-		Offset:       parseIntQuery(r, "offset", 0),
+		Limit:        limit,
+		Offset:       offset,
 	})
 	if err != nil {
-		respondMusicError(w, err)
+		respondErr(w, r, fmt.Errorf("list music artists: %w", err))
 		return
 	}
-	respondJSON(w, http.StatusOK, artists)
+	respondPage(w, artists, limit, offset, total)
 }
 
 // GET /api/music/artists/{id}
 func (h *MusicHandler) GetArtist(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 	artist, err := h.svc.GetArtist(r.Context(), id)
 	if err != nil {
-		respondMusicError(w, err)
+		respondErr(w, r, musicError(err, musicerr.ArtistNotFound()))
 		return
 	}
 	respondJSON(w, http.StatusOK, artist)
 }
 
-// GET /api/music/tracks?library_id&album_id&artist_id&search&sort&limit&offset
+// GET /api/music/tracks?library_id&album_id&artist_id&search&sort&page&pageSize (or limit&offset)
 func (h *MusicHandler) ListTracks(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	userID, _, _ := auth.UserFromContext(r.Context())
-	tracks, err := h.svc.ListTracks(r.Context(), repository.MusicTrackFilter{
+	limit, offset := musicPage(r)
+	tracks, total, err := h.svc.ListTracks(r.Context(), repository.MusicTrackFilter{
 		LibraryID:    int64(parseIntQuery(r, "library_id", 0)),
 		AccessUserID: userID,
 		AlbumID:      int64(parseIntQuery(r, "album_id", 0)),
 		ArtistID:     int64(parseIntQuery(r, "artist_id", 0)),
 		Search:       q.Get("search"),
 		Sort:         q.Get("sort"),
-		Limit:        parseIntQuery(r, "limit", 0),
-		Offset:       parseIntQuery(r, "offset", 0),
+		Limit:        limit,
+		Offset:       offset,
 	})
 	if err != nil {
-		respondMusicError(w, err)
+		respondErr(w, r, fmt.Errorf("list music tracks: %w", err))
 		return
 	}
-	respondJSON(w, http.StatusOK, tracks)
+	respondPage(w, tracks, limit, offset, total)
 }
 
 // GET /api/music/tracks/{id}
 func (h *MusicHandler) GetTrack(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 	track, err := h.svc.GetTrack(r.Context(), id)
 	if err != nil {
-		respondMusicError(w, err)
+		respondErr(w, r, musicError(err, musicerr.TrackNotFound()))
 		return
 	}
 	respondJSON(w, http.StatusOK, track)
@@ -162,25 +168,25 @@ func (h *MusicHandler) GetTrack(w http.ResponseWriter, r *http.Request) {
 func (h *MusicHandler) StreamTrack(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 	path, contentType, err := h.svc.StreamFile(r.Context(), id, r.URL.Query().Get("format"))
 	if err != nil {
-		respondMusicError(w, err)
+		respondErr(w, r, musicError(err, musicerr.TrackNotFound()))
 		return
 	}
 
 	f, err := os.Open(path)
 	if err != nil {
 		// Deleted since the last scan.
-		respondError(w, http.StatusNotFound, "file not found")
+		respondErr(w, r, musicerr.FileNotFound())
 		return
 	}
 	defer f.Close()
 	info, err := f.Stat()
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "stat failed")
+		respondErr(w, r, fmt.Errorf("stat track file: %w", err))
 		return
 	}
 
@@ -192,12 +198,12 @@ func (h *MusicHandler) StreamTrack(w http.ResponseWriter, r *http.Request) {
 func (h *MusicHandler) GetLyrics(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 	lyrics, err := h.svc.Lyrics(r.Context(), id)
 	if err != nil {
-		respondMusicError(w, err)
+		respondErr(w, r, musicError(err, musicerr.TrackNotFound()))
 		return
 	}
 	respondJSON(w, http.StatusOK, lyrics)
@@ -208,7 +214,7 @@ func (h *MusicHandler) GetLyrics(w http.ResponseWriter, r *http.Request) {
 func (h *MusicHandler) CreateStreamKey(w http.ResponseWriter, r *http.Request) {
 	userID, isAdmin, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 	key := h.apiKeys.Generate(userID, isAdmin, musicStreamKeyTTL)
@@ -218,19 +224,19 @@ func (h *MusicHandler) CreateStreamKey(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// respondMusicError maps music service errors to HTTP responses.
-func respondMusicError(w http.ResponseWriter, err error) {
-	switch {
-	case errors.Is(err, service.ErrNotFound):
-		respondError(w, http.StatusNotFound, "not found")
-	case errors.Is(err, service.ErrUnsupportedAudioFormat),
-		errors.Is(err, service.ErrInvalidPlaylistName),
-		errors.Is(err, service.ErrNoTracks),
-		errors.Is(err, service.ErrUnknownTrack),
-		errors.Is(err, service.ErrInvalidPlaylistOrder):
-		respondError(w, http.StatusBadRequest, err.Error())
-	default:
-		log.Printf("music: %v", err)
-		respondError(w, http.StatusInternalServerError, "internal error")
+// musicPage reads which page of a music list the client wants, with the page
+// size the music service applies.
+func musicPage(r *http.Request) (limit, offset int) {
+	limit, offset = pageRequest(r, service.DefaultMusicPageSize)
+	return service.ClampMusicLimit(limit), offset
+}
+
+// musicError is the error a failed music request answers with: notFound when
+// the item it is about is missing. The services' own AppErrors (bad playlist
+// name, unknown track, ...) go out as they are; anything else is a 500.
+func musicError(err error, notFound apperror.AppError) error {
+	if errors.Is(err, service.ErrNotFound) {
+		return notFound
 	}
+	return fmt.Errorf("music: %w", err)
 }

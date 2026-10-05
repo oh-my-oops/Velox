@@ -11,7 +11,9 @@ import (
 )
 
 const (
-	defaultMusicPageSize = 50
+	// DefaultMusicPageSize is the page size of music lists when the client
+	// asks for none.
+	DefaultMusicPageSize = 50
 	maxMusicPageSize     = 500
 	// maxAlbumTracks bounds detail pages; real albums are far smaller.
 	maxAlbumTracks = 5000
@@ -46,23 +48,30 @@ func (s *MusicService) SetLyricsFetcher(f lyricsFetcher) {
 	s.lyrics = f
 }
 
-func clampMusicLimit(limit int) int {
+// ClampMusicLimit is the page size music lists use when the client asks for
+// limit: DefaultMusicPageSize for none, at most 500.
+func ClampMusicLimit(limit int) int {
 	switch {
 	case limit <= 0:
-		return defaultMusicPageSize
+		return DefaultMusicPageSize
 	case limit > maxMusicPageSize:
 		return maxMusicPageSize
 	}
 	return limit
 }
 
-func (s *MusicService) ListAlbums(ctx context.Context, f repository.MusicAlbumFilter) ([]model.MusicAlbum, error) {
-	f.Limit = clampMusicLimit(f.Limit)
+// ListAlbums returns one page of the albums of f, and how many there are.
+func (s *MusicService) ListAlbums(ctx context.Context, f repository.MusicAlbumFilter) ([]model.MusicAlbum, int, error) {
+	f.Limit = ClampMusicLimit(f.Limit)
 	albums, err := s.repo.ListAlbums(ctx, f)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	return albums, s.attachAlbumCovers(ctx, albums)
+	total, err := s.repo.CountAlbumsMatching(ctx, f)
+	if err != nil {
+		return nil, 0, err
+	}
+	return albums, total, s.attachAlbumCovers(ctx, albums)
 }
 
 func (s *MusicService) GetAlbum(ctx context.Context, id int64) (*model.MusicAlbumDetail, error) {
@@ -93,13 +102,18 @@ func (s *MusicService) GetAlbum(ctx context.Context, id int64) (*model.MusicAlbu
 	return detail, nil
 }
 
-func (s *MusicService) ListArtists(ctx context.Context, f repository.MusicArtistFilter) ([]model.MusicArtist, error) {
-	f.Limit = clampMusicLimit(f.Limit)
+// ListArtists returns one page of the artists of f, and how many there are.
+func (s *MusicService) ListArtists(ctx context.Context, f repository.MusicArtistFilter) ([]model.MusicArtist, int, error) {
+	f.Limit = ClampMusicLimit(f.Limit)
 	artists, err := s.repo.ListArtists(ctx, f)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	return artists, s.attachArtistImages(ctx, artists)
+	total, err := s.repo.CountArtistsMatching(ctx, f)
+	if err != nil {
+		return nil, 0, err
+	}
+	return artists, total, s.attachArtistImages(ctx, artists)
 }
 
 func (s *MusicService) GetArtist(ctx context.Context, id int64) (*model.MusicArtistDetail, error) {
@@ -134,13 +148,18 @@ func (s *MusicService) GetArtist(ctx context.Context, id int64) (*model.MusicArt
 	return detail, nil
 }
 
-func (s *MusicService) ListTracks(ctx context.Context, f repository.MusicTrackFilter) ([]model.MusicTrack, error) {
-	f.Limit = clampMusicLimit(f.Limit)
+// ListTracks returns one page of the tracks of f, and how many there are.
+func (s *MusicService) ListTracks(ctx context.Context, f repository.MusicTrackFilter) ([]model.MusicTrack, int, error) {
+	f.Limit = ClampMusicLimit(f.Limit)
 	tracks, err := s.repo.ListTracks(ctx, f)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	return tracks, s.attachTrackCovers(ctx, tracks)
+	total, err := s.repo.CountTracksMatching(ctx, f)
+	if err != nil {
+		return nil, 0, err
+	}
+	return tracks, total, s.attachTrackCovers(ctx, tracks)
 }
 
 func (s *MusicService) GetTrack(ctx context.Context, id int64) (*model.MusicTrack, error) {

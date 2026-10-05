@@ -243,10 +243,10 @@ func (r *LiveTVRepo) DeletePlaylist(ctx context.Context, id int64) error {
 	return nil
 }
 
-// GetChannels fetches a paginated list of active channels from active playlists, optionally filtered by group_title
-func (r *LiveTVRepo) GetChannels(ctx context.Context, groupTitle string, limit, offset int) ([]*model.LiveChannel, error) {
-	query := `
-		SELECT c.id, c.playlist_id, c.channel_id, c.name, c.logo, c.group_title, c.stream_url, c.country, c.user_agent, c.referer, c.origin, c.is_active, c.is_hidden, c.created_at, c.updated_at
+// channelListFrom returns the FROM and WHERE clauses, and their arguments, of
+// the channels GetChannels lists for groupTitle.
+func channelListFrom(groupTitle string) (string, []any) {
+	from := `
 		FROM live_channels c
 		JOIN live_playlists p ON c.playlist_id = p.id
 		WHERE c.is_active = 1 AND p.is_active = 1 AND c.is_hidden = 0
@@ -254,15 +254,23 @@ func (r *LiveTVRepo) GetChannels(ctx context.Context, groupTitle string, limit, 
 	args := []any{}
 	if groupTitle != "" {
 		if strings.ToLower(groupTitle) == "hidden" {
-			query = strings.Replace(query, "AND c.is_hidden = 0", "AND c.is_hidden = 1", 1)
+			from = strings.Replace(from, "AND c.is_hidden = 0", "AND c.is_hidden = 1", 1)
 		} else if groupTitle == "Others" {
-			query += ` AND (';' || c.group_title || ';' LIKE ? OR c.group_title = '' OR LOWER(c.group_title) = 'undefined')`
+			from += ` AND (';' || c.group_title || ';' LIKE ? OR c.group_title = '' OR LOWER(c.group_title) = 'undefined')`
 			args = append(args, "%;"+groupTitle+";%")
 		} else {
-			query += ` AND ';' || c.group_title || ';' LIKE ?`
+			from += ` AND ';' || c.group_title || ';' LIKE ?`
 			args = append(args, "%;"+groupTitle+";%")
 		}
 	}
+	return from, args
+}
+
+// GetChannels fetches a paginated list of active channels from active playlists, optionally filtered by group_title
+func (r *LiveTVRepo) GetChannels(ctx context.Context, groupTitle string, limit, offset int) ([]*model.LiveChannel, error) {
+	from, args := channelListFrom(groupTitle)
+	query := `
+		SELECT c.id, c.playlist_id, c.channel_id, c.name, c.logo, c.group_title, c.stream_url, c.country, c.user_agent, c.referer, c.origin, c.is_active, c.is_hidden, c.created_at, c.updated_at` + from
 
 	query += ` ORDER BY c.playlist_id, c.group_title, c.name LIMIT ? OFFSET ?`
 	args = append(args, limit, offset)
@@ -284,6 +292,16 @@ func (r *LiveTVRepo) GetChannels(ctx context.Context, groupTitle string, limit, 
 		channels = append(channels, c)
 	}
 	return channels, rows.Err()
+}
+
+// CountChannels counts the channels GetChannels lists for groupTitle, all pages.
+func (r *LiveTVRepo) CountChannels(ctx context.Context, groupTitle string) (int, error) {
+	from, args := channelListFrom(groupTitle)
+	var n int
+	if err := r.db.QueryRowContext(ctx, "SELECT COUNT(*)"+from, args...).Scan(&n); err != nil {
+		return 0, fmt.Errorf("count channels: %w", err)
+	}
+	return n, nil
 }
 
 // GetChannelByID fetches a single active channel by its primary key.

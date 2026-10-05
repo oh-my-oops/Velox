@@ -13,6 +13,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/autherr"
+	"github.com/thawng/velox/internal/apperror/livetverr"
 	"github.com/thawng/velox/internal/auth"
 	"github.com/thawng/velox/internal/middleware"
 	"github.com/thawng/velox/internal/model"
@@ -100,17 +103,17 @@ func (h *LiveTVHandler) RegisterRoutes(mux *http.ServeMux) {
 func (h *LiveTVHandler) handleGetChannel(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid channel id")
+		respondErr(w, r, apperror.Validation("id", "invalid channel id"))
 		return
 	}
 
 	channel, err := h.repo.GetChannelByID(r.Context(), id)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			respondError(w, http.StatusNotFound, "channel not found")
+			respondErr(w, r, livetverr.ChannelNotFound())
 			return
 		}
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("get channel %d: %w", id, err))
 		return
 	}
 
@@ -120,7 +123,7 @@ func (h *LiveTVHandler) handleGetChannel(w http.ResponseWriter, r *http.Request)
 func (h *LiveTVHandler) handleGetPlaylists(w http.ResponseWriter, r *http.Request) {
 	playlists, err := h.repo.GetPlaylists(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("list live tv playlists: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, playlists)
@@ -132,7 +135,7 @@ func (h *LiveTVHandler) handleCreatePlaylist(w http.ResponseWriter, r *http.Requ
 
 	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
 		if err := r.ParseMultipartForm(50 << 20); err != nil {
-			respondError(w, http.StatusBadRequest, "failed to parse multipart form")
+			respondErr(w, r, apperror.Validation("body", "failed to parse multipart form"))
 			return
 		}
 		name = r.FormValue("name")
@@ -147,7 +150,7 @@ func (h *LiveTVHandler) handleCreatePlaylist(w http.ResponseWriter, r *http.Requ
 			destPath := filepath.Join(dir, fmt.Sprintf("playlist_%d_%s", time.Now().Unix(), header.Filename))
 			destFile, err := os.Create(destPath)
 			if err != nil {
-				respondError(w, http.StatusInternalServerError, "failed to save file")
+				respondErr(w, r, fmt.Errorf("save playlist file: %w", err))
 				return
 			}
 			defer destFile.Close()
@@ -165,7 +168,7 @@ func (h *LiveTVHandler) handleCreatePlaylist(w http.ResponseWriter, r *http.Requ
 			SyncIntervalHours int    `json:"sync_interval_hours"`
 		}
 		if err := parseJSON(r, &payload); err != nil {
-			respondError(w, http.StatusBadRequest, err.Error())
+			respondErr(w, r, apperror.Validation("body", "invalid request body"))
 			return
 		}
 		name = payload.Name
@@ -181,7 +184,7 @@ func (h *LiveTVHandler) handleCreatePlaylist(w http.ResponseWriter, r *http.Requ
 	}
 
 	if err := h.repo.CreatePlaylist(r.Context(), playlist); err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("create live tv playlist: %w", err))
 		return
 	}
 
@@ -194,7 +197,7 @@ func (h *LiveTVHandler) handleCreatePlaylist(w http.ResponseWriter, r *http.Requ
 func (h *LiveTVHandler) handleUpdatePlaylist(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
@@ -205,7 +208,7 @@ func (h *LiveTVHandler) handleUpdatePlaylist(w http.ResponseWriter, r *http.Requ
 		IsActive          bool   `json:"is_active"`
 	}
 	if err := parseJSON(r, &payload); err != nil {
-		respondError(w, http.StatusBadRequest, err.Error())
+		respondErr(w, r, apperror.Validation("body", "invalid request body"))
 		return
 	}
 
@@ -219,10 +222,10 @@ func (h *LiveTVHandler) handleUpdatePlaylist(w http.ResponseWriter, r *http.Requ
 
 	if err := h.repo.UpdatePlaylist(r.Context(), playlist); err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			respondError(w, http.StatusNotFound, "playlist not found")
+			respondErr(w, r, livetverr.PlaylistNotFound())
 			return
 		}
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("update live tv playlist %d: %w", id, err))
 		return
 	}
 
@@ -232,16 +235,16 @@ func (h *LiveTVHandler) handleUpdatePlaylist(w http.ResponseWriter, r *http.Requ
 func (h *LiveTVHandler) handleDeletePlaylist(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	if err := h.repo.DeletePlaylist(r.Context(), id); err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			respondError(w, http.StatusNotFound, "playlist not found")
+			respondErr(w, r, livetverr.PlaylistNotFound())
 			return
 		}
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("delete live tv playlist %d: %w", id, err))
 		return
 	}
 
@@ -251,7 +254,7 @@ func (h *LiveTVHandler) handleDeletePlaylist(w http.ResponseWriter, r *http.Requ
 func (h *LiveTVHandler) handleSyncPlaylist(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
@@ -259,10 +262,10 @@ func (h *LiveTVHandler) handleSyncPlaylist(w http.ResponseWriter, r *http.Reques
 	_, err = h.repo.GetPlaylist(r.Context(), id)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			respondError(w, http.StatusNotFound, "playlist not found")
+			respondErr(w, r, livetverr.PlaylistNotFound())
 			return
 		}
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("get live tv playlist %d: %w", id, err))
 		return
 	}
 
@@ -273,23 +276,30 @@ func (h *LiveTVHandler) handleSyncPlaylist(w http.ResponseWriter, r *http.Reques
 }
 
 func (h *LiveTVHandler) handleGetChannels(w http.ResponseWriter, r *http.Request) {
-	limit := parseIntQuery(r, "limit", 100)
-	offset := parseIntQuery(r, "offset", 0)
+	limit, offset := pageRequest(r, 100)
+	if limit < 1 {
+		limit = 100
+	}
 	group := r.URL.Query().Get("group")
 
 	channels, err := h.repo.GetChannels(r.Context(), group, limit, offset)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("list channels: %w", err))
+		return
+	}
+	total, err := h.repo.CountChannels(r.Context(), group)
+	if err != nil {
+		respondErr(w, r, fmt.Errorf("count channels: %w", err))
 		return
 	}
 
-	respondJSON(w, http.StatusOK, channels)
+	respondPage(w, channels, limit, offset, total)
 }
 
 func (h *LiveTVHandler) handleGetRecentChannels(w http.ResponseWriter, r *http.Request) {
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 	limit := parseIntQuery(r, "limit", 20)
@@ -299,7 +309,7 @@ func (h *LiveTVHandler) handleGetRecentChannels(w http.ResponseWriter, r *http.R
 
 	channels, err := h.repo.ListRecentChannels(r.Context(), userID, limit)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("list recent channels: %w", err))
 		return
 	}
 	if channels == nil {
@@ -318,7 +328,7 @@ func (h *LiveTVHandler) handleSearchChannels(w http.ResponseWriter, r *http.Requ
 
 	channels, err := h.repo.SearchChannels(r.Context(), q, limit)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("search channels: %w", err))
 		return
 	}
 
@@ -329,7 +339,7 @@ func (h *LiveTVHandler) handleGetGroups(w http.ResponseWriter, r *http.Request) 
 	// TODO: GetGroups in Repo needs to be added
 	groups, err := h.repo.GetChannelGroups(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("list channel groups: %w", err))
 		return
 	}
 
@@ -392,7 +402,7 @@ func (h *LiveTVHandler) handleGetChannelEPG(w http.ResponseWriter, r *http.Reque
 	// Return empty EPG until real XMLTV parser lands
 	// channelID, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	// if err != nil {
-	// 	respondError(w, http.StatusBadRequest, "invalid channel id")
+	// 	respondErr(w, r, apperror.Validation("id", "invalid channel id"))
 	// 	return
 	// }
 
@@ -404,17 +414,17 @@ func (h *LiveTVHandler) handleGetChannelEPG(w http.ResponseWriter, r *http.Reque
 func (h *LiveTVHandler) handleToggleChannelHidden(w http.ResponseWriter, r *http.Request) {
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid channel id")
+		respondErr(w, r, apperror.Validation("id", "invalid channel id"))
 		return
 	}
 
 	isHidden, err := h.svc.ToggleChannelHidden(r.Context(), id)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			respondError(w, http.StatusNotFound, "channel not found")
+			respondErr(w, r, livetverr.ChannelNotFound())
 			return
 		}
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("toggle channel %d hidden: %w", id, err))
 		return
 	}
 

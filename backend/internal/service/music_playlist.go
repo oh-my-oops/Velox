@@ -8,15 +8,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/thawng/velox/internal/apperror/musicerr"
 	"github.com/thawng/velox/internal/model"
 	"github.com/thawng/velox/internal/repository"
-)
-
-var (
-	ErrInvalidPlaylistName  = errors.New("playlist name must be 1-200 characters")
-	ErrNoTracks             = errors.New("track_ids is required")
-	ErrUnknownTrack         = errors.New("unknown track id")
-	ErrInvalidPlaylistOrder = errors.New("item_ids must list every playlist item exactly once")
 )
 
 // MusicPlaylistService manages user playlists. Every method takes the caller's
@@ -123,8 +117,12 @@ func (s *MusicPlaylistService) RemoveItem(ctx context.Context, id, userID, itemI
 	if _, err := s.owned(ctx, id, userID); err != nil {
 		return err
 	}
-	if err := s.repo.RemoveItem(ctx, id, itemID); err != nil {
-		return mapNotFound(err)
+	err := s.repo.RemoveItem(ctx, id, itemID)
+	if errors.Is(err, repository.ErrNotFound) {
+		return musicerr.PlaylistItemNotFound()
+	}
+	if err != nil {
+		return err
 	}
 	return s.repo.Touch(ctx, id)
 }
@@ -140,7 +138,7 @@ func (s *MusicPlaylistService) Reorder(ctx context.Context, id, userID int64, it
 		return err
 	}
 	if !samePlaylistItems(current, itemIDs) {
-		return ErrInvalidPlaylistOrder
+		return musicerr.InvalidPlaylistOrder()
 	}
 	return s.inTx(ctx, func(repo *repository.MusicPlaylistRepo) error {
 		for pos, itemID := range itemIDs {
@@ -175,7 +173,7 @@ func (s *MusicPlaylistService) attachCovers(ctx context.Context, p *model.MusicP
 // may not see.
 func (s *MusicPlaylistService) checkTracks(ctx context.Context, userID int64, trackIDs []int64) error {
 	if len(trackIDs) == 0 {
-		return ErrNoTracks
+		return musicerr.NoTracks()
 	}
 	unique := make(map[int64]bool, len(trackIDs))
 	for _, id := range trackIDs {
@@ -186,7 +184,7 @@ func (s *MusicPlaylistService) checkTracks(ctx context.Context, userID int64, tr
 		return err
 	}
 	if n != len(unique) {
-		return ErrUnknownTrack
+		return musicerr.UnknownTrack()
 	}
 	return nil
 }
@@ -206,7 +204,7 @@ func (s *MusicPlaylistService) inTx(ctx context.Context, fn func(repo *repositor
 func cleanPlaylistName(name string) (string, error) {
 	name = strings.TrimSpace(name)
 	if n := utf8.RuneCountInString(name); n == 0 || n > 200 {
-		return "", ErrInvalidPlaylistName
+		return "", musicerr.InvalidPlaylistName()
 	}
 	return name, nil
 }
