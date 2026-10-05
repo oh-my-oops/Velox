@@ -1,9 +1,11 @@
 package handler
 
 import (
+	"fmt"
 	"net/http"
 	"time"
 
+	"github.com/thawng/velox/internal/apperror"
 	"github.com/thawng/velox/internal/service"
 )
 
@@ -28,12 +30,12 @@ func (h *SchedulerHandler) ListTasks(w http.ResponseWriter, r *http.Request) {
 func (h *SchedulerHandler) RunTask(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	if name == "" {
-		respondError(w, http.StatusBadRequest, "task name is required")
+		respondErr(w, r, apperror.Validation("name", "task name is required"))
 		return
 	}
 
 	if err := h.scheduler.RunNow(name); err != nil {
-		respondError(w, http.StatusNotFound, err.Error())
+		respondErr(w, r, fmt.Errorf("run task %q: %w", name, err))
 		return
 	}
 
@@ -45,7 +47,7 @@ func (h *SchedulerHandler) RunTask(w http.ResponseWriter, r *http.Request) {
 func (h *SchedulerHandler) UpdateTask(w http.ResponseWriter, r *http.Request) {
 	name := r.PathValue("name")
 	if name == "" {
-		respondError(w, http.StatusBadRequest, "task name is required")
+		respondErr(w, r, apperror.Validation("name", "task name is required"))
 		return
 	}
 
@@ -53,23 +55,23 @@ func (h *SchedulerHandler) UpdateTask(w http.ResponseWriter, r *http.Request) {
 		Interval string `json:"interval"`
 	}
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErr(w, r, apperror.Validation("body", "invalid request body"))
 		return
 	}
 
 	if req.Interval == "" {
-		respondError(w, http.StatusBadRequest, "interval is required")
+		respondErr(w, r, apperror.Validation("interval", "interval is required"))
 		return
 	}
 
 	dur, err := time.ParseDuration(req.Interval)
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid duration format (e.g. 24h, 30m)")
+		respondErr(w, r, apperror.Validation("interval", "invalid duration format (e.g. 24h, 30m)"))
 		return
 	}
 
 	if err := h.scheduler.UpdateInterval(r.Context(), name, dur); err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("update task %q interval: %w", name, err))
 		return
 	}
 

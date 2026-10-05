@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/gorilla/websocket"
+	"github.com/thawng/velox/internal/apperror/autherr"
 	"github.com/thawng/velox/internal/auth"
 	ws "github.com/thawng/velox/internal/websocket"
 )
@@ -41,7 +42,7 @@ func (h *WebSocketHandler) Handle(w http.ResponseWriter, r *http.Request) {
 	token := r.URL.Query().Get("token")
 	if token == "" {
 		h.logger.Warn("websocket connection attempt without token")
-		respondError(w, http.StatusUnauthorized, "missing token")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
@@ -49,7 +50,7 @@ func (h *WebSocketHandler) Handle(w http.ResponseWriter, r *http.Request) {
 	claims, err := h.jwtManager.ValidateToken(token)
 	if err != nil {
 		h.logger.Warn("websocket invalid token", "error", err)
-		respondError(w, http.StatusUnauthorized, "invalid token")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 

@@ -2,8 +2,11 @@ package handler
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/mediaerr"
 	"github.com/thawng/velox/internal/auth"
 	"github.com/thawng/velox/internal/model"
 	"github.com/thawng/velox/internal/service"
@@ -20,6 +23,10 @@ func NewMediaHandler(svc *service.MediaService) *MediaHandler {
 func (h *MediaHandler) List(w http.ResponseWriter, r *http.Request) {
 	// Always use ListFiltered — returns MediaListItem[] (superset of Media[])
 	userID, _, _ := auth.UserFromContext(r.Context())
+	limit, offset := pageRequest(r, 50, 0)
+	if limit <= 0 {
+		limit = 50 // the media list is never sent whole
+	}
 	filter := model.MediaListFilter{
 		UserID:       userID,
 		AccessUserID: userID,
@@ -29,34 +36,34 @@ func (h *MediaHandler) List(w http.ResponseWriter, r *http.Request) {
 		Genre:        r.URL.Query().Get("genre"),
 		Year:         r.URL.Query().Get("year"),
 		Sort:         r.URL.Query().Get("sort"),
-		Limit:        parseIntQuery(r, "limit", 50),
-		Offset:       parseIntQuery(r, "offset", 0),
+		Limit:        limit,
+		Offset:       offset,
 		StartChar:    r.URL.Query().Get("start_char"),
 	}
 
-	items, err := h.svc.ListFiltered(r.Context(), filter)
+	items, total, err := h.svc.ListFiltered(r.Context(), filter)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("list media: %w", err))
 		return
 	}
 	_ = h.svc.AttachImageResourcesForList(r.Context(), items)
-	respondJSON(w, http.StatusOK, items)
+	respondPage(w, items, limit, offset, total)
 }
 
 func (h *MediaHandler) Get(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	m, err := h.svc.Get(r.Context(), id)
 	if errors.Is(err, service.ErrNotFound) {
-		respondError(w, http.StatusNotFound, "media not found")
+		respondErr(w, r, mediaerr.NotFound())
 		return
 	}
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("get media: %w", err))
 		return
 	}
 	_ = h.svc.AttachImageResources(r.Context(), m)
@@ -66,17 +73,17 @@ func (h *MediaHandler) Get(w http.ResponseWriter, r *http.Request) {
 func (h *MediaHandler) GetWithFiles(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	m, err := h.svc.GetWithFiles(r.Context(), id)
 	if errors.Is(err, service.ErrNotFound) {
-		respondError(w, http.StatusNotFound, "media not found")
+		respondErr(w, r, mediaerr.NotFound())
 		return
 	}
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("get media with files: %w", err))
 		return
 	}
 	_ = h.svc.AttachImageResources(r.Context(), &m.Media)
@@ -88,17 +95,17 @@ func (h *MediaHandler) GetWithFiles(w http.ResponseWriter, r *http.Request) {
 func (h *MediaHandler) GetVersions(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	files, err := h.svc.ListVersions(r.Context(), id)
 	if errors.Is(err, service.ErrNotFound) {
-		respondError(w, http.StatusNotFound, "media not found")
+		respondErr(w, r, mediaerr.NotFound())
 		return
 	}
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("list media versions: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, files)
@@ -116,7 +123,7 @@ func (h *MediaHandler) GetAlphabet(w http.ResponseWriter, r *http.Request) {
 
 	alphabet, err := h.svc.GetAlphabet(r.Context(), filter)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("get media alphabet: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, alphabet)

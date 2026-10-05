@@ -9,6 +9,7 @@ import (
 	_ "github.com/mattn/go-sqlite3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"github.com/thawng/velox/internal/apperror/adminerr"
 	"github.com/thawng/velox/internal/repository"
 )
 
@@ -162,8 +163,7 @@ func TestScheduler_RunNow_TaskNotFound(t *testing.T) {
 	svc := NewScheduler(repo)
 
 	err := svc.RunNow("nonexistent-task")
-	assert.Error(t, err)
-	assert.Contains(t, err.Error(), "not found")
+	assert.ErrorIs(t, err, adminerr.TaskNotFound())
 }
 
 func TestScheduler_RunNow_ExecutesTask(t *testing.T) {

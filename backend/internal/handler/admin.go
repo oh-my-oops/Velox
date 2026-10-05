@@ -1,10 +1,12 @@
 package handler
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
 
+	"github.com/thawng/velox/internal/apperror/adminerr"
 	"github.com/thawng/velox/internal/repository"
 	"github.com/thawng/velox/internal/scanner"
 	"github.com/thawng/velox/internal/service"
@@ -26,7 +28,7 @@ func NewAdminHandler(svc *service.AdminService, ophimScanner *scanner.OphimScann
 func (h *AdminHandler) ServerInfo(w http.ResponseWriter, r *http.Request) {
 	info, err := h.svc.GetServerInfo(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("get server info: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, info)
@@ -37,7 +39,7 @@ func (h *AdminHandler) ServerInfo(w http.ResponseWriter, r *http.Request) {
 func (h *AdminHandler) LibraryStats(w http.ResponseWriter, r *http.Request) {
 	stats, err := h.svc.GetLibraryStats(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("get library stats: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, stats)
@@ -47,7 +49,7 @@ func (h *AdminHandler) LibraryStats(w http.ResponseWriter, r *http.Request) {
 // POST /api/admin/ophim/sync?start=1&end=5&library_id=1
 func (h *AdminHandler) SyncOphim(w http.ResponseWriter, r *http.Request) {
 	if h.ophimScanner == nil {
-		respondError(w, http.StatusNotImplemented, "OphimScanner not available")
+		respondErr(w, r, adminerr.OphimUnavailable())
 		return
 	}
 
@@ -86,7 +88,7 @@ func (h *AdminHandler) SyncOphim(w http.ResponseWriter, r *http.Request) {
 
 	added, err := h.ophimScanner.SyncRange(r.Context(), libraryID, start, end)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("sync ophim: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, map[string]interface{}{"status": "success", "added_items": added, "synced_pages": end - start + 1})

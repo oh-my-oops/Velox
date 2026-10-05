@@ -83,8 +83,7 @@ func TestFSBrowse_NonExistentPath(t *testing.T) {
 
 	FSBrowse(w, req)
 
-	assert.Equal(t, http.StatusBadRequest, w.Code)
-	assert.Contains(t, w.Body.String(), "cannot read directory")
+	assertLibErr(t, w, http.StatusBadRequest, "LIBRARY:10007")
 }
 
 func TestFSBrowse_FileInsteadOfDir(t *testing.T) {
@@ -100,7 +99,7 @@ func TestFSBrowse_FileInsteadOfDir(t *testing.T) {
 
 	FSBrowse(w, req)
 
-	assert.Equal(t, http.StatusBadRequest, w.Code)
+	assertLibErr(t, w, http.StatusBadRequest, "LIBRARY:10007")
 }
 
 func TestFSBrowseResponse_JSON(t *testing.T) {

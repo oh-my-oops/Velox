@@ -41,11 +41,17 @@ func (s *MediaService) List(ctx context.Context, libraryID int64, mediaType stri
 
 // ListFiltered returns media items with advanced filtering, sorting, and pagination.
 // Supports filtering by library, media type, search query, genre, and year.
-func (s *MediaService) ListFiltered(ctx context.Context, filter model.MediaListFilter) ([]model.MediaListItem, error) {
-	if filter.Limit <= 0 {
-		filter.Limit = 50
+// It also returns how many media match the filter across all pages.
+func (s *MediaService) ListFiltered(ctx context.Context, filter model.MediaListFilter) ([]model.MediaListItem, int, error) {
+	items, err := s.repo.ListFiltered(ctx, filter)
+	if err != nil {
+		return nil, 0, err
 	}
-	return s.repo.ListFiltered(ctx, filter)
+	total, err := s.repo.CountFiltered(ctx, filter)
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
 }
 
 func (s *MediaService) GetAlphabet(ctx context.Context, filter model.MediaListFilter) ([]model.AlphabetCount, error) {

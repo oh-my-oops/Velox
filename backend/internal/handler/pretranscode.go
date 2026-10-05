@@ -1,8 +1,10 @@
 package handler
 
 import (
+	"fmt"
 	"net/http"
 
+	"github.com/thawng/velox/internal/apperror"
 	"github.com/thawng/velox/internal/service"
 )
 
@@ -22,7 +24,7 @@ func NewPretranscodeHandler(svc *service.PretranscodeService) *PretranscodeHandl
 func (h *PretranscodeHandler) GetStatus(w http.ResponseWriter, r *http.Request) {
 	status, err := h.svc.GetStatus(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to get status")
+		respondErr(w, r, fmt.Errorf("get pretranscode status: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, status)
@@ -33,7 +35,7 @@ func (h *PretranscodeHandler) GetStatus(w http.ResponseWriter, r *http.Request) 
 func (h *PretranscodeHandler) Start(w http.ResponseWriter, r *http.Request) {
 	n, err := h.svc.StartAll(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to enqueue: "+err.Error())
+		respondErr(w, r, fmt.Errorf("start pretranscode: %w", err))
 		return
 	}
 
@@ -45,7 +47,7 @@ func (h *PretranscodeHandler) Start(w http.ResponseWriter, r *http.Request) {
 func (h *PretranscodeHandler) Stop(w http.ResponseWriter, r *http.Request) {
 	cancelled, err := h.svc.CancelAll(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to stop")
+		respondErr(w, r, fmt.Errorf("stop pretranscode: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, map[string]int64{"cancelled": cancelled})
@@ -55,7 +57,7 @@ func (h *PretranscodeHandler) Stop(w http.ResponseWriter, r *http.Request) {
 // POST /api/admin/pretranscode/resume
 func (h *PretranscodeHandler) Resume(w http.ResponseWriter, r *http.Request) {
 	if err := h.svc.Resume(); err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to resume: "+err.Error())
+		respondErr(w, r, fmt.Errorf("resume pretranscode: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, map[string]string{"status": "resumed"})
@@ -66,12 +68,12 @@ func (h *PretranscodeHandler) Resume(w http.ResponseWriter, r *http.Request) {
 func (h *PretranscodeHandler) Estimate(w http.ResponseWriter, r *http.Request) {
 	libraryID := int64(parseIntQuery(r, "library_id", 0))
 	if libraryID <= 0 {
-		respondError(w, http.StatusBadRequest, "library_id required")
+		respondErr(w, r, apperror.Validation("library_id", "library_id required"))
 		return
 	}
 	estimate, err := h.svc.EstimateStorage(r.Context(), libraryID)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "estimation failed: "+err.Error())
+		respondErr(w, r, fmt.Errorf("estimate pretranscode storage: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, estimate)
@@ -82,7 +84,7 @@ func (h *PretranscodeHandler) Estimate(w http.ResponseWriter, r *http.Request) {
 func (h *PretranscodeHandler) Cleanup(w http.ResponseWriter, r *http.Request) {
 	removed, err := h.svc.CleanupAndDisable(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "cleanup failed")
+		respondErr(w, r, fmt.Errorf("clean up pretranscode files: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, map[string]int{"removed": removed})
@@ -93,7 +95,7 @@ func (h *PretranscodeHandler) Cleanup(w http.ResponseWriter, r *http.Request) {
 func (h *PretranscodeHandler) ListProfiles(w http.ResponseWriter, r *http.Request) {
 	profiles, err := h.svc.ListProfiles(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to list profiles")
+		respondErr(w, r, fmt.Errorf("list pretranscode profiles: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, profiles)
@@ -104,7 +106,7 @@ func (h *PretranscodeHandler) ListProfiles(w http.ResponseWriter, r *http.Reques
 func (h *PretranscodeHandler) ToggleProfile(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid profile id")
+		respondErr(w, r, apperror.Validation("id", "invalid profile id"))
 		return
 	}
 
@@ -112,12 +114,12 @@ func (h *PretranscodeHandler) ToggleProfile(w http.ResponseWriter, r *http.Reque
 		Enabled bool `json:"enabled"`
 	}
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid JSON")
+		respondErr(w, r, apperror.Validation("body", "invalid JSON"))
 		return
 	}
 
 	if err := h.svc.SetProfileEnabled(r.Context(), id, req.Enabled); err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to update profile")
+		respondErr(w, r, fmt.Errorf("update pretranscode profile: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, map[string]bool{"enabled": req.Enabled})
@@ -128,7 +130,7 @@ func (h *PretranscodeHandler) ToggleProfile(w http.ResponseWriter, r *http.Reque
 func (h *PretranscodeHandler) GetSettings(w http.ResponseWriter, r *http.Request) {
 	settings, err := h.svc.GetSettings(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to load settings")
+		respondErr(w, r, fmt.Errorf("load pretranscode settings: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, settings)
@@ -143,7 +145,7 @@ func (h *PretranscodeHandler) UpdateSettings(w http.ResponseWriter, r *http.Requ
 		Concurrency *string `json:"concurrency"`
 	}
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid JSON")
+		respondErr(w, r, apperror.Validation("body", "invalid JSON"))
 		return
 	}
 
@@ -153,7 +155,7 @@ func (h *PretranscodeHandler) UpdateSettings(w http.ResponseWriter, r *http.Requ
 		Concurrency: req.Concurrency,
 	})
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to save")
+		respondErr(w, r, fmt.Errorf("save pretranscode settings: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, settings)

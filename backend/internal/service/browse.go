@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/thawng/velox/internal/apperror/libraryerr"
 	"github.com/thawng/velox/internal/model"
 	"github.com/thawng/velox/internal/repository"
 )
@@ -65,7 +66,7 @@ func (s *BrowseService) Browse(
 	}
 
 	if !access.canAccess(libraryID) {
-		return nil, ErrForbidden
+		return nil, libraryerr.Forbidden()
 	}
 
 	if relativePath == "" && len(library.Paths) > 1 {
@@ -171,7 +172,7 @@ func (s *BrowseService) browseMultiRootLibrary(
 
 func resolveBrowsePath(paths []string, relativePath string) (string, error) {
 	if len(paths) == 0 {
-		return "", ErrLibraryHasNoRootPaths
+		return "", libraryerr.NoRootPaths()
 	}
 
 	rootPath := paths[0]
@@ -189,7 +190,7 @@ func resolveBrowsePath(paths []string, relativePath string) (string, error) {
 
 		rootIndex, err := strconv.Atoi(rootIndexText)
 		if err != nil || rootIndex < 0 || rootIndex >= len(paths) {
-			return "", ErrInvalidBrowseRoot
+			return "", libraryerr.InvalidRoot()
 		}
 
 		rootPath = paths[rootIndex]

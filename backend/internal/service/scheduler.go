@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/thawng/velox/internal/apperror/adminerr"
 	"github.com/thawng/velox/internal/model"
 	"github.com/thawng/velox/internal/repository"
 )
@@ -136,11 +137,11 @@ func (s *Scheduler) RunNow(name string) error {
 	task, ok := s.tasks[name]
 	if !ok {
 		s.mu.Unlock()
-		return fmt.Errorf("task %q not found", name)
+		return adminerr.TaskNotFound()
 	}
 	if task.Running {
 		s.mu.Unlock()
-		return fmt.Errorf("task %q is already running", name)
+		return adminerr.TaskRunning()
 	}
 	s.mu.Unlock()
 

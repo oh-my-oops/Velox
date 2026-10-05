@@ -2,8 +2,11 @@ package handler
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/adminerr"
 	"github.com/thawng/velox/internal/service"
 )
 
@@ -50,13 +53,13 @@ func (h *MarkerAdminHandler) Stats(w http.ResponseWriter, r *http.Request) {
 
 	stats, err := h.markerSvc.GetStats(ctx)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("get marker stats: %w", err))
 		return
 	}
 
 	totalFiles, err := h.markerSvc.CountAllMediaFiles(ctx)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("count media files: %w", err))
 		return
 	}
 
@@ -80,7 +83,7 @@ func (h *MarkerAdminHandler) BackfillMarkers(w http.ResponseWriter, r *http.Requ
 
 	var req BackfillMarkersRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErr(w, r, apperror.Validation("body", "invalid request body"))
 		return
 	}
 
@@ -94,17 +97,17 @@ func (h *MarkerAdminHandler) BackfillMarkers(w http.ResponseWriter, r *http.Requ
 	} else if req.LibraryID > 0 {
 		// Library backfill runs async with WebSocket progress
 		if h.markerSvc.IsDetecting() {
-			respondError(w, http.StatusConflict, "detection already running")
+			respondErr(w, r, adminerr.MarkerDetectionRunning())
 			return
 		}
 		if err := h.markerSvc.BackfillLibraryAsync(req.LibraryID); err != nil {
-			respondError(w, http.StatusConflict, err.Error())
+			respondErr(w, r, fmt.Errorf("start library marker backfill: %w", err))
 			return
 		}
 		respondJSON(w, http.StatusAccepted, map[string]string{"status": "started"})
 		return
 	} else {
-		respondError(w, http.StatusBadRequest, "file_ids, season_id, or library_id required")
+		respondErr(w, r, apperror.Validation("body", "file_ids, season_id, or library_id required"))
 		return
 	}
 
@@ -127,22 +130,22 @@ func (h *MarkerAdminHandler) DetectWithDetector(w http.ResponseWriter, r *http.R
 
 	var req DetectRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErr(w, r, apperror.Validation("body", "invalid request body"))
 		return
 	}
 
 	if req.FileID <= 0 {
-		respondError(w, http.StatusBadRequest, "file_id required")
+		respondErr(w, r, apperror.Validation("file_id", "file_id required"))
 		return
 	}
 	if req.DetectorName == "" {
-		respondError(w, http.StatusBadRequest, "detector_name required")
+		respondErr(w, r, apperror.Validation("detector_name", "detector_name required"))
 		return
 	}
 
 	// Run detection
 	if err := h.markerSvc.DetectWithDetector(ctx, req.FileID, req.DetectorName); err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("detect markers: %w", err))
 		return
 	}
 

@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"fmt"
 	"net/http"
 
 	"github.com/thawng/velox/internal/model"
@@ -24,12 +25,13 @@ func (h *ActivityHandler) SetMediaService(m *service.MediaService) {
 // List returns activity log entries with optional filters.
 // GET /api/admin/activity?limit=50&user_id=&action=&from=&to=&offset=
 func (h *ActivityHandler) List(w http.ResponseWriter, r *http.Request) {
+	limit, offset := pageRequest(r, 50, 0) // 0 or less: the whole list
 	filter := model.ActivityFilter{
 		Action: r.URL.Query().Get("action"),
 		From:   r.URL.Query().Get("from"),
 		To:     r.URL.Query().Get("to"),
-		Limit:  parseIntQuery(r, "limit", 50),
-		Offset: parseIntQuery(r, "offset", 0),
+		Limit:  limit,
+		Offset: offset,
 	}
 
 	if uid := r.URL.Query().Get("user_id"); uid != "" {
@@ -39,12 +41,12 @@ func (h *ActivityHandler) List(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	logs, err := h.svc.ListActivity(r.Context(), filter)
+	logs, total, err := h.svc.ListActivity(r.Context(), filter)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("list activity: %w", err))
 		return
 	}
-	respondJSON(w, http.StatusOK, logs)
+	respondPage(w, logs, limit, offset, total)
 }
 
 // GetPlaybackStats returns aggregated playback statistics.
@@ -52,7 +54,7 @@ func (h *ActivityHandler) List(w http.ResponseWriter, r *http.Request) {
 func (h *ActivityHandler) GetPlaybackStats(w http.ResponseWriter, r *http.Request) {
 	stats, err := h.svc.GetPlaybackStats(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("get playback stats: %w", err))
 		return
 	}
 	if h.mediaSvc != nil && len(stats.MostWatched) > 0 {

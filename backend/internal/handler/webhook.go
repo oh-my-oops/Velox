@@ -2,9 +2,14 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/webhookerr"
 	"github.com/thawng/velox/internal/model"
+	"github.com/thawng/velox/internal/repository"
 	"github.com/thawng/velox/internal/service"
 )
 
@@ -35,7 +40,7 @@ func NewWebhookHandler(svc *service.WebhookService) *WebhookHandler {
 func (h *WebhookHandler) List(w http.ResponseWriter, r *http.Request) {
 	hooks, err := h.svc.List(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("list webhooks: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, hooks)
@@ -53,16 +58,16 @@ type createWebhookReq struct {
 func (h *WebhookHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var req createWebhookReq
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErr(w, r, apperror.Validation("body", "invalid request body"))
 		return
 	}
 	if req.URL == "" {
-		respondError(w, http.StatusBadRequest, "url is required")
+		respondErr(w, r, apperror.Validation("url", "url is required"))
 		return
 	}
 	events, ok := validateEvents(req.Events)
 	if !ok {
-		respondError(w, http.StatusBadRequest, "events must be a JSON array of strings")
+		respondErr(w, r, apperror.Validation("events", "events must be a JSON array of strings"))
 		return
 	}
 
@@ -79,7 +84,7 @@ func (h *WebhookHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.svc.Create(r.Context(), webhook); err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("create webhook: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusCreated, webhook)
@@ -97,19 +102,23 @@ type updateWebhookReq struct {
 func (h *WebhookHandler) Update(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	existing, err := h.svc.GetByID(r.Context(), id)
+	if errors.Is(err, repository.ErrNotFound) {
+		respondErr(w, r, webhookerr.NotFound())
+		return
+	}
 	if err != nil {
-		respondError(w, http.StatusNotFound, "webhook not found")
+		respondErr(w, r, fmt.Errorf("get webhook: %w", err))
 		return
 	}
 
 	var req updateWebhookReq
 	if err := parseJSON(r, &req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErr(w, r, apperror.Validation("body", "invalid request body"))
 		return
 	}
 
@@ -119,7 +128,7 @@ func (h *WebhookHandler) Update(w http.ResponseWriter, r *http.Request) {
 	if req.Events != nil {
 		events, ok := validateEvents(*req.Events)
 		if !ok {
-			respondError(w, http.StatusBadRequest, "events must be a JSON array of strings")
+			respondErr(w, r, apperror.Validation("events", "events must be a JSON array of strings"))
 			return
 		}
 		existing.Events = events
@@ -132,7 +141,7 @@ func (h *WebhookHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.svc.Update(r.Context(), existing); err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("update webhook: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, existing)
@@ -143,12 +152,12 @@ func (h *WebhookHandler) Update(w http.ResponseWriter, r *http.Request) {
 func (h *WebhookHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	if err := h.svc.Delete(r.Context(), id); err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("delete webhook: %w", err))
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

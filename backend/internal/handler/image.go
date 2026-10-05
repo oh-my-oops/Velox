@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/imageerr"
 	"github.com/thawng/velox/internal/model"
 )
 
@@ -54,14 +56,14 @@ func resolveTMDbSize(imageType, widthParam string) (string, bool) {
 func (h *ImageHandler) Serve(w http.ResponseWriter, r *http.Request) {
 	imgPath := r.PathValue("path")
 	if imgPath == "" || containsDotDot(imgPath) {
-		respondError(w, http.StatusBadRequest, "invalid image path")
+		respondErr(w, r, apperror.Validation("path", "invalid image path"))
 		return
 	}
 
 	imageType := r.PathValue("type")
 	size, ok := resolveTMDbSize(imageType, r.URL.Query().Get("width"))
 	if !ok {
-		respondError(w, http.StatusBadRequest, "invalid image type")
+		respondErr(w, r, apperror.Validation("type", "invalid image type"))
 		return
 	}
 
@@ -69,13 +71,13 @@ func (h *ImageHandler) Serve(w http.ResponseWriter, r *http.Request) {
 
 	resp, err := h.client.Get(url)
 	if err != nil {
-		respondError(w, http.StatusBadGateway, "failed to fetch image")
+		respondErr(w, r, imageerr.FetchFailed())
 		return
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		respondError(w, resp.StatusCode, fmt.Sprintf("upstream error: %d", resp.StatusCode))
+		respondErr(w, r, imageerr.Unavailable(resp.StatusCode))
 		return
 	}
 

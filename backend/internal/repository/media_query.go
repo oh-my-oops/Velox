@@ -155,6 +155,7 @@ func (r *MediaRepo) ListWithGenres(ctx context.Context, libraryID int64, mediaTy
 // ListFiltered retrieves media items with advanced filtering, sorting, and pagination.
 // Supports filtering by library, media type, search query, genre, and year.
 func (r *MediaRepo) ListFiltered(ctx context.Context, f model.MediaListFilter) ([]model.MediaListItem, error) {
+	where, whereArgs := mediaListWhere(f)
 	query := `SELECT m.id, m.title, m.sort_title, m.poster_path, m.media_type,
 		m.release_date, m.rating, m.overview,
 		GROUP_CONCAT(DISTINCT g.name) as genre_names,
@@ -166,54 +167,8 @@ func (r *MediaRepo) ListFiltered(ctx context.Context, f model.MediaListFilter) (
 		LEFT JOIN episodes e ON e.media_id = m.id
 		LEFT JOIN user_data ud ON ud.media_id = m.id AND ud.user_id = ?
 		LEFT JOIN media_files mf ON mf.media_id = m.id AND mf.is_primary = 1
-		WHERE 1=1`
-	args := []any{f.UserID}
-
-	// Library filter
-	if f.LibraryID > 0 {
-		query += " AND m.library_id = ?"
-		args = append(args, f.LibraryID)
-	}
-	if f.AccessUserID > 0 {
-		query += " AND m.library_id IN " + visibleLibraries("?")
-		args = append(args, f.AccessUserID)
-	}
-
-	// Media type filter ("movie" | "episode")
-	if f.MediaType != "" {
-		query += " AND m.media_type = ?"
-		args = append(args, f.MediaType)
-	}
-
-	// Search filter (LIKE on title OR sort_title)
-	if f.Search != "" {
-		query += " AND (m.title LIKE ? OR m.sort_title LIKE ?)"
-		pattern := "%" + f.Search + "%"
-		args = append(args, pattern, pattern)
-	}
-
-	// Genre filter using EXISTS subquery for exact match
-	// This avoids false positives like "Action" matching "Live Action"
-	if f.Genre != "" {
-		query += ` AND EXISTS (
-			SELECT 1 FROM media_genres mg2
-			JOIN genres g2 ON g2.id = mg2.genre_id
-			WHERE mg2.media_id = m.id AND g2.name = ?
-		)`
-		args = append(args, f.Genre)
-	}
-
-	// Year filter (extract year from release_date)
-	if f.Year != "" {
-		query += " AND m.release_date LIKE ?"
-		args = append(args, f.Year+"%")
-	}
-
-	// StartChar filter
-	if f.StartChar != "" && f.StartChar != "#" {
-		query += " AND UPPER(m.sort_title) >= ?"
-		args = append(args, strings.ToUpper(f.StartChar))
-	}
+		WHERE 1=1` + where
+	args := append([]any{f.UserID}, whereArgs...)
 
 	query += " GROUP BY m.id"
 
@@ -278,6 +233,72 @@ func (r *MediaRepo) ListFiltered(ctx context.Context, f model.MediaListFilter) (
 		results = append(results, item)
 	}
 	return results, rows.Err()
+}
+
+// CountFiltered counts the media ListFiltered lists for f, ignoring Sort,
+// Limit and Offset.
+func (r *MediaRepo) CountFiltered(ctx context.Context, f model.MediaListFilter) (int, error) {
+	where, args := mediaListWhere(f)
+	var n int
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM media m WHERE 1=1`+where, args...).Scan(&n); err != nil {
+		return 0, fmt.Errorf("counting filtered media: %w", err)
+	}
+	return n, nil
+}
+
+// mediaListWhere builds the conditions on media m that ListFiltered and
+// CountFiltered share, to follow "WHERE 1=1", and their args.
+func mediaListWhere(f model.MediaListFilter) (string, []any) {
+	where := ""
+	args := []any{}
+
+	// Library filter
+	if f.LibraryID > 0 {
+		where += " AND m.library_id = ?"
+		args = append(args, f.LibraryID)
+	}
+	if f.AccessUserID > 0 {
+		where += " AND m.library_id IN " + visibleLibraries("?")
+		args = append(args, f.AccessUserID)
+	}
+
+	// Media type filter ("movie" | "episode")
+	if f.MediaType != "" {
+		where += " AND m.media_type = ?"
+		args = append(args, f.MediaType)
+	}
+
+	// Search filter (LIKE on title OR sort_title)
+	if f.Search != "" {
+		where += " AND (m.title LIKE ? OR m.sort_title LIKE ?)"
+		pattern := "%" + f.Search + "%"
+		args = append(args, pattern, pattern)
+	}
+
+	// Genre filter using EXISTS subquery for exact match
+	// This avoids false positives like "Action" matching "Live Action"
+	if f.Genre != "" {
+		where += ` AND EXISTS (
+			SELECT 1 FROM media_genres mg2
+			JOIN genres g2 ON g2.id = mg2.genre_id
+			WHERE mg2.media_id = m.id AND g2.name = ?
+		)`
+		args = append(args, f.Genre)
+	}
+
+	// Year filter (extract year from release_date)
+	if f.Year != "" {
+		where += " AND m.release_date LIKE ?"
+		args = append(args, f.Year+"%")
+	}
+
+	// StartChar filter
+	if f.StartChar != "" && f.StartChar != "#" {
+		where += " AND UPPER(m.sort_title) >= ?"
+		args = append(args, strings.ToUpper(f.StartChar))
+	}
+
+	return where, args
 }
 
 // GetAlphabet returns the count of media items for each starting letter

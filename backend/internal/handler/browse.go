@@ -2,10 +2,13 @@ package handler
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
 
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/libraryerr"
 	"github.com/thawng/velox/internal/auth"
 	"github.com/thawng/velox/internal/service"
 )
@@ -28,7 +31,7 @@ func (h *BrowseHandler) Browse(w http.ResponseWriter, r *http.Request) {
 	relativePath := r.URL.Query().Get("path")
 
 	if strings.Contains(relativePath, "..") {
-		respondError(w, http.StatusBadRequest, "invalid path")
+		respondErr(w, r, apperror.Validation("path", "invalid path"))
 		return
 	}
 
@@ -36,7 +39,7 @@ func (h *BrowseHandler) Browse(w http.ResponseWriter, r *http.Request) {
 	if libraryIDStr != "" && libraryIDStr != "0" {
 		parsedID, err := strconv.ParseInt(libraryIDStr, 10, 64)
 		if err != nil || parsedID == 0 {
-			respondError(w, http.StatusBadRequest, "invalid library_id")
+			respondErr(w, r, apperror.Validation("library_id", "invalid library_id"))
 			return
 		}
 		libraryID = parsedID
@@ -44,17 +47,12 @@ func (h *BrowseHandler) Browse(w http.ResponseWriter, r *http.Request) {
 
 	userID, isAdmin, _ := auth.UserFromContext(r.Context())
 	result, err := h.browseSvc.Browse(r.Context(), userID, isAdmin, libraryID, relativePath)
+	if errors.Is(err, service.ErrNotFound) {
+		respondErr(w, r, libraryerr.NotFound())
+		return
+	}
 	if err != nil {
-		switch {
-		case errors.Is(err, service.ErrNotFound):
-			respondError(w, http.StatusNotFound, "library not found")
-		case errors.Is(err, service.ErrForbidden):
-			respondError(w, http.StatusForbidden, "no access to this library")
-		case errors.Is(err, service.ErrInvalidBrowseRoot), errors.Is(err, service.ErrLibraryHasNoRootPaths):
-			respondError(w, http.StatusBadRequest, err.Error())
-		default:
-			respondError(w, http.StatusInternalServerError, err.Error())
-		}
+		respondErr(w, r, fmt.Errorf("browse library: %w", err))
 		return
 	}
 

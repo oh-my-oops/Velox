@@ -2,11 +2,15 @@ package handler
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
 
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/mediaerr"
+	"github.com/thawng/velox/internal/apperror/trickplayerr"
 	"github.com/thawng/velox/internal/scanner"
 	"github.com/thawng/velox/internal/service"
 	"github.com/thawng/velox/internal/trickplay"
@@ -30,13 +34,13 @@ func NewTrickplayHandler(gen *trickplay.Generator, stream *service.StreamService
 // If sprites haven't been generated yet, triggers async generation and returns 202.
 func (h *TrickplayHandler) ServeVTT(w http.ResponseWriter, r *http.Request) {
 	if h.gen == nil {
-		respondError(w, http.StatusNotFound, "trickplay not enabled")
+		respondErr(w, r, trickplayerr.Disabled())
 		return
 	}
 
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
@@ -45,17 +49,17 @@ func (h *TrickplayHandler) ServeVTT(w http.ResponseWriter, r *http.Request) {
 		// Trigger async generation; client should poll until 200.
 		mf, err := h.stream.GetPrimaryFile(r.Context(), id, 0)
 		if errors.Is(err, service.ErrNotFound) {
-			respondError(w, http.StatusNotFound, "media not found")
+			respondErr(w, r, mediaerr.NotFound())
 			return
 		}
 		if err != nil {
-			respondError(w, http.StatusInternalServerError, "internal error")
+			respondErr(w, r, fmt.Errorf("get primary file for trickplay: %w", err))
 			return
 		}
 		// Cloud files can't generate trickplay — URLs are short-lived and ffmpeg
 		// needs random access to the full file for frame extraction.
 		if scanner.IsCloudPath(mf.FilePath) {
-			respondError(w, http.StatusNotFound, "trickplay unavailable for cloud media")
+			respondErr(w, r, trickplayerr.CloudUnsupported())
 			return
 		}
 		h.gen.GenerateAsync(id, mf.FilePath, int(mf.Duration))
@@ -72,26 +76,26 @@ func (h *TrickplayHandler) ServeVTT(w http.ResponseWriter, r *http.Request) {
 // sprite path value must be "sprite_N.jpg" (1-based index).
 func (h *TrickplayHandler) ServeSprite(w http.ResponseWriter, r *http.Request) {
 	if h.gen == nil {
-		respondError(w, http.StatusNotFound, "trickplay not enabled")
+		respondErr(w, r, trickplayerr.Disabled())
 		return
 	}
 
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	sprite := r.PathValue("sprite")
 	// Sanitize: only allow "sprite_N.jpg" to prevent path traversal.
 	if !validSpriteName.MatchString(sprite) {
-		respondError(w, http.StatusBadRequest, "invalid sprite name")
+		respondErr(w, r, apperror.Validation("sprite", "invalid sprite name"))
 		return
 	}
 
 	spritePath := filepath.Join(h.gen.MediaDir(id), sprite)
 	if _, err := os.Stat(spritePath); os.IsNotExist(err) {
-		respondError(w, http.StatusNotFound, "sprite not found")
+		respondErr(w, r, trickplayerr.SpriteNotFound())
 		return
 	}
 

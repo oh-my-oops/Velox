@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+
+	"github.com/thawng/velox/internal/apperror/libraryerr"
 )
 
 type fsDirEntry struct {
@@ -30,7 +32,7 @@ func FSBrowse(w http.ResponseWriter, r *http.Request) {
 
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "cannot read directory: "+err.Error())
+		respondErr(w, r, libraryerr.FolderUnreadable())
 		return
 	}
 

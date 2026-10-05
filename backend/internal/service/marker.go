@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"sync/atomic"
 
+	"github.com/thawng/velox/internal/apperror/adminerr"
 	"github.com/thawng/velox/internal/model"
 	"github.com/thawng/velox/internal/repository"
 	"github.com/thawng/velox/internal/scanner"
@@ -261,7 +262,7 @@ func (s *MarkerService) IsDetecting() bool {
 // Progress is sent via WebSocket to admin clients.
 func (s *MarkerService) BackfillLibraryAsync(libraryID int64) error {
 	if !s.detecting.CompareAndSwap(false, true) {
-		return fmt.Errorf("detection already running")
+		return adminerr.MarkerDetectionRunning()
 	}
 
 	go func() {

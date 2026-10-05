@@ -641,6 +641,55 @@ func TestSeriesRepo_ListFiltered_SortOrders(t *testing.T) {
 	assert.Equal(t, "First", byTitle[0].Title)
 }
 
+// The total of a series list counts the series the list holds, whatever the
+// filter and page.
+func TestSeriesRepo_CountFilteredMatchesList(t *testing.T) {
+	db := openCountTestDB(t)
+	repo := NewSeriesRepo(db)
+	ctx := context.Background()
+
+	for _, s := range []model.Series{
+		{LibraryID: 1, Title: "Alpha", SortTitle: "Alpha", FirstAirDate: "2020-01-01"},
+		{LibraryID: 1, Title: "Bravo", SortTitle: "Bravo", FirstAirDate: "2021-05-01"},
+		{LibraryID: 2, Title: "Bravo Again", SortTitle: "Bravo Again", FirstAirDate: "2021-07-01"},
+	} {
+		require.NoError(t, repo.Create(ctx, &s))
+	}
+	// Alpha has two genres and two seasons, which must not count it twice.
+	_, err := db.Exec(`
+		INSERT INTO media_genres (series_id, genre_id) VALUES (1, 1), (1, 2), (3, 1);
+		INSERT INTO seasons (series_id, season_number) VALUES (1, 1), (1, 2);`)
+	require.NoError(t, err)
+
+	tests := []struct {
+		name   string
+		filter model.SeriesListFilter
+		want   int
+	}{
+		{"all", model.SeriesListFilter{}, 3},
+		{"library", model.SeriesListFilter{LibraryID: 1}, 2},
+		{"visible to the user", model.SeriesListFilter{AccessUserID: 2}, 2},
+		{"search", model.SeriesListFilter{Search: "bravo"}, 2},
+		{"genre", model.SeriesListFilter{Genre: "Drama"}, 2},
+		{"year", model.SeriesListFilter{Year: "2021"}, 2},
+		{"start char", model.SeriesListFilter{StartChar: "B"}, 2},
+		{"combined", model.SeriesListFilter{AccessUserID: 2, Search: "bravo"}, 1},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			list, err := repo.ListFiltered(ctx, tt.filter)
+			require.NoError(t, err)
+			assert.Len(t, list, tt.want)
+
+			page := tt.filter
+			page.Limit, page.Offset = 1, 1
+			total, err := repo.CountFiltered(ctx, page)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, total)
+		})
+	}
+}
+
 func TestSeriesRepo_GetAlphabet(t *testing.T) {
 	t.Parallel()
 	db, repo, _, _ := setupSeriesTestDB(t)

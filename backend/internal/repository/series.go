@@ -325,6 +325,7 @@ func (r *SeriesRepo) Search(ctx context.Context, query string, limit int, access
 // ListFiltered retrieves series with advanced filtering, sorting, and pagination.
 // Supports filtering by library, search query, genre, and year.
 func (r *SeriesRepo) ListFiltered(ctx context.Context, f model.SeriesListFilter) ([]model.SeriesListItem, error) {
+	where, args := seriesListWhere(f)
 	query := `SELECT s.id, s.library_id, s.title, s.sort_title,
 		s.tmdb_id, s.imdb_id, s.tvdb_id, s.anilist_id, s.romaji_title, s.studio,
 		s.overview, s.status, s.network, s.first_air_date,
@@ -337,47 +338,7 @@ func (r *SeriesRepo) ListFiltered(ctx context.Context, f model.SeriesListFilter)
 		LEFT JOIN media_genres mg ON mg.series_id = s.id
 		LEFT JOIN genres g ON g.id = mg.genre_id
 		LEFT JOIN seasons sea ON sea.series_id = s.id
-		WHERE 1=1`
-	args := []any{}
-
-	// Library filter
-	if f.LibraryID > 0 {
-		query += " AND s.library_id = ?"
-		args = append(args, f.LibraryID)
-	}
-	if f.AccessUserID > 0 {
-		query += " AND s.library_id IN " + visibleLibraries("?")
-		args = append(args, f.AccessUserID)
-	}
-
-	// Search filter (LIKE on title OR sort_title)
-	if f.Search != "" {
-		query += " AND (s.title LIKE ? OR s.sort_title LIKE ?)"
-		pattern := "%" + f.Search + "%"
-		args = append(args, pattern, pattern)
-	}
-
-	// Genre filter using EXISTS subquery for exact match
-	if f.Genre != "" {
-		query += ` AND EXISTS (
-			SELECT 1 FROM media_genres mg2
-			JOIN genres g2 ON g2.id = mg2.genre_id
-			WHERE mg2.series_id = s.id AND g2.name = ?
-		)`
-		args = append(args, f.Genre)
-	}
-
-	// Year filter (extract year from first_air_date)
-	if f.Year != "" {
-		query += " AND s.first_air_date LIKE ?"
-		args = append(args, f.Year+"%")
-	}
-
-	// StartChar filter
-	if f.StartChar != "" && f.StartChar != "#" {
-		query += " AND UPPER(s.sort_title) >= ?"
-		args = append(args, strings.ToUpper(f.StartChar))
-	}
+		WHERE 1=1` + where
 
 	query += " GROUP BY s.id"
 
@@ -435,6 +396,65 @@ func (r *SeriesRepo) ListFiltered(ctx context.Context, f model.SeriesListFilter)
 		results = append(results, item)
 	}
 	return results, rows.Err()
+}
+
+// CountFiltered counts the series ListFiltered lists for f, ignoring Sort,
+// Limit and Offset.
+func (r *SeriesRepo) CountFiltered(ctx context.Context, f model.SeriesListFilter) (int, error) {
+	where, args := seriesListWhere(f)
+	var n int
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM series s WHERE 1=1`+where, args...).Scan(&n); err != nil {
+		return 0, fmt.Errorf("counting filtered series: %w", err)
+	}
+	return n, nil
+}
+
+// seriesListWhere builds the conditions on series s that ListFiltered and
+// CountFiltered share, to follow "WHERE 1=1", and their args.
+func seriesListWhere(f model.SeriesListFilter) (string, []any) {
+	where := ""
+	args := []any{}
+
+	// Library filter
+	if f.LibraryID > 0 {
+		where += " AND s.library_id = ?"
+		args = append(args, f.LibraryID)
+	}
+	if f.AccessUserID > 0 {
+		where += " AND s.library_id IN " + visibleLibraries("?")
+		args = append(args, f.AccessUserID)
+	}
+
+	// Search filter (LIKE on title OR sort_title)
+	if f.Search != "" {
+		where += " AND (s.title LIKE ? OR s.sort_title LIKE ?)"
+		pattern := "%" + f.Search + "%"
+		args = append(args, pattern, pattern)
+	}
+
+	// Genre filter using EXISTS subquery for exact match
+	if f.Genre != "" {
+		where += ` AND EXISTS (
+			SELECT 1 FROM media_genres mg2
+			JOIN genres g2 ON g2.id = mg2.genre_id
+			WHERE mg2.series_id = s.id AND g2.name = ?
+		)`
+		args = append(args, f.Genre)
+	}
+
+	// Year filter (extract year from first_air_date)
+	if f.Year != "" {
+		where += " AND s.first_air_date LIKE ?"
+		args = append(args, f.Year+"%")
+	}
+
+	// StartChar filter
+	if f.StartChar != "" && f.StartChar != "#" {
+		where += " AND UPPER(s.sort_title) >= ?"
+		args = append(args, strings.ToUpper(f.StartChar))
+	}
+
+	return where, args
 }
 
 // GetAlphabet returns the count of series items for each starting letter

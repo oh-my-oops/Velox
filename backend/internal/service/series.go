@@ -31,8 +31,18 @@ func NewSeriesService(
 	}
 }
 
-func (s *SeriesService) ListFiltered(ctx context.Context, filter model.SeriesListFilter) ([]model.SeriesListItem, error) {
-	return s.seriesRepo.ListFiltered(ctx, filter)
+// ListFiltered returns the page of series that filter asks for and how many
+// series match it in all.
+func (s *SeriesService) ListFiltered(ctx context.Context, filter model.SeriesListFilter) ([]model.SeriesListItem, int, error) {
+	items, err := s.seriesRepo.ListFiltered(ctx, filter)
+	if err != nil {
+		return nil, 0, err
+	}
+	total, err := s.seriesRepo.CountFiltered(ctx, filter)
+	if err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
 }
 
 func (s *SeriesService) GetAlphabet(ctx context.Context, filter model.SeriesListFilter) ([]model.AlphabetCount, error) {

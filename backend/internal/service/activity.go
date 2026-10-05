@@ -52,9 +52,18 @@ func (s *ActivityService) Log(userID *int64, action, ip string, mediaID *int64, 
 	}
 }
 
-// ListActivity retrieves activity logs with filters.
-func (s *ActivityService) ListActivity(ctx context.Context, filter model.ActivityFilter) ([]model.ActivityLog, error) {
-	return s.repo.List(ctx, filter)
+// ListActivity retrieves the page of activity logs that filter asks for and
+// how many logs match it in all.
+func (s *ActivityService) ListActivity(ctx context.Context, filter model.ActivityFilter) ([]model.ActivityLog, int, error) {
+	logs, err := s.repo.List(ctx, filter)
+	if err != nil {
+		return nil, 0, err
+	}
+	total, err := s.repo.Count(ctx, filter)
+	if err != nil {
+		return nil, 0, err
+	}
+	return logs, total, nil
 }
 
 // GetPlaybackStats returns aggregated playback statistics.

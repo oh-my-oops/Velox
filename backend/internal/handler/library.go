@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"os"
 
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/libraryerr"
 	"github.com/thawng/velox/internal/auth"
 	"github.com/thawng/velox/internal/model"
 	"github.com/thawng/velox/internal/service"
@@ -28,7 +30,7 @@ func (h *LibraryHandler) List(w http.ResponseWriter, r *http.Request) {
 	userID, _, _ := auth.UserFromContext(r.Context())
 	libs, err := h.svc.ListVisible(r.Context(), userID)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("list libraries: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, libs)
@@ -47,23 +49,23 @@ type createLibraryReq struct {
 func (h *LibraryHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var req createLibraryReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErr(w, r, apperror.Validation("body", "invalid request body"))
 		return
 	}
 	if req.Name == "" {
-		respondError(w, http.StatusBadRequest, "name is required")
+		respondErr(w, r, apperror.Validation("name", "name is required"))
 		return
 	}
 
 	// Cloud library path
 	if req.StorageProviderID != nil && req.SourceURL != nil && *req.SourceURL != "" {
 		if req.Type == model.LibraryTypeMusic {
-			respondError(w, http.StatusBadRequest, "music libraries must use local folders")
+			respondErr(w, r, libraryerr.MusicNeedsLocalFolders())
 			return
 		}
 		lib, err := h.svc.CreateCloud(r.Context(), req.Name, req.Type, *req.StorageProviderID, *req.SourceURL)
 		if err != nil {
-			respondError(w, http.StatusInternalServerError, err.Error())
+			respondErr(w, r, fmt.Errorf("create cloud library: %w", err))
 			return
 		}
 		respondJSON(w, http.StatusCreated, lib)
@@ -72,20 +74,20 @@ func (h *LibraryHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	// Local library path — existing flow.
 	if len(req.Paths) == 0 {
-		respondError(w, http.StatusBadRequest, "at least one path is required")
+		respondErr(w, r, apperror.Validation("paths", "at least one path is required"))
 		return
 	}
 	for _, p := range req.Paths {
 		info, err := os.Stat(p)
 		if err != nil || !info.IsDir() {
-			respondError(w, http.StatusBadRequest, "path does not exist or is not a directory: "+p)
+			respondErr(w, r, libraryerr.PathNotFolder())
 			return
 		}
 	}
 
 	lib, err := h.svc.Create(r.Context(), req.Name, req.Type, req.Paths)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("create library: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusCreated, lib)
@@ -94,11 +96,11 @@ func (h *LibraryHandler) Create(w http.ResponseWriter, r *http.Request) {
 func (h *LibraryHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 	if err := h.svc.Delete(r.Context(), id); err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("delete library: %w", err))
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -107,7 +109,7 @@ func (h *LibraryHandler) Delete(w http.ResponseWriter, r *http.Request) {
 func (h *LibraryHandler) Scan(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
@@ -115,7 +117,7 @@ func (h *LibraryHandler) Scan(w http.ResponseWriter, r *http.Request) {
 	force := r.URL.Query().Get("force") == "true"
 	job, err := h.svc.Scan(r.Context(), id, force)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("scan library: %w", err))
 		return
 	}
 
@@ -136,13 +138,13 @@ func (h *LibraryHandler) Scan(w http.ResponseWriter, r *http.Request) {
 func (h *LibraryHandler) ScanStatus(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	jobs, err := h.svc.ScanJobs(r.Context(), id)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("list scan jobs: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, jobs)

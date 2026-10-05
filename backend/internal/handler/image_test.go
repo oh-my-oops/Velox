@@ -1,7 +1,13 @@
 package handler
 
 import (
+	"errors"
+	"io"
+	"net/http"
+	"strings"
 	"testing"
+
+	"github.com/thawng/velox/internal/apperror"
 )
 
 func TestResolveTMDbSize(t *testing.T) {
@@ -34,4 +40,31 @@ func TestResolveTMDbSize(t *testing.T) {
 			t.Errorf("resolveTMDbSize(%q, %q) = %q, %v; want %q, %v", tt.imageType, tt.width, got, ok, tt.want, tt.ok)
 		}
 	}
+}
+
+// tmdbStub answers the image client's requests in place of TMDb.
+type tmdbStub func(*http.Request) (*http.Response, error)
+
+func (f tmdbStub) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestImageHandler_Errors(t *testing.T) {
+	tmdb := func(status int, err error) *ImageHandler {
+		return &ImageHandler{client: &http.Client{Transport: tmdbStub(func(*http.Request) (*http.Response, error) {
+			if err != nil {
+				return nil, err
+			}
+			return &http.Response{StatusCode: status, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(""))}, nil
+		})}}
+	}
+	poster := func() *http.Request {
+		return libReq("GET", "/api/images/tmdb/poster/abc.jpg", "", "type", "poster", "path", "abc.jpg")
+	}
+
+	runLibErrCases(t, []libErrCase{
+		{"path climbs out", tmdb(200, nil).Serve, libReq("GET", "/api/images/tmdb/poster/x", "", "type", "poster", "path", "../x.jpg"), 400, apperror.CodeValidation},
+		{"unknown type", tmdb(200, nil).Serve, libReq("GET", "/api/images/tmdb/banner/x.jpg", "", "type", "banner", "path", "x.jpg"), 400, apperror.CodeValidation},
+		{"tmdb unreachable", tmdb(0, errors.New("dial tcp: i/o timeout")).Serve, poster(), 502, "IMAGE:10001"},
+		{"tmdb has no such image", tmdb(404, nil).Serve, poster(), 404, "IMAGE:10002"},
+		{"tmdb fails", tmdb(503, nil).Serve, poster(), 503, "IMAGE:10002"},
+	})
 }

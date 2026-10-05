@@ -66,31 +66,14 @@ type ActivityEntry struct {
 
 // List retrieves activity log entries with optional filters and joined user/media info.
 func (r *ActivityRepo) List(ctx context.Context, filter model.ActivityFilter) ([]model.ActivityLog, error) {
+	where, args := activityWhere(filter)
 	query := `SELECT
 		a.id, a.user_id, COALESCE(u.username, ''), a.action,
 		a.media_id, COALESCE(m.title, ''), a.details_json, a.ip_address, a.created_at
 		FROM activity_log a
 		LEFT JOIN users u ON a.user_id = u.id
 		LEFT JOIN media m ON a.media_id = m.id
-		WHERE 1=1`
-	args := []any{}
-
-	if filter.UserID != nil {
-		query += " AND a.user_id = ?"
-		args = append(args, *filter.UserID)
-	}
-	if filter.Action != "" {
-		query += " AND a.action = ?"
-		args = append(args, filter.Action)
-	}
-	if filter.From != "" {
-		query += " AND a.created_at >= ?"
-		args = append(args, filter.From)
-	}
-	if filter.To != "" {
-		query += " AND a.created_at <= ?"
-		args = append(args, filter.To)
-	}
+		WHERE 1=1` + where
 
 	query += " ORDER BY a.created_at DESC"
 
@@ -119,6 +102,42 @@ func (r *ActivityRepo) List(ctx context.Context, filter model.ActivityFilter) ([
 		items = append(items, a)
 	}
 	return items, rows.Err()
+}
+
+// Count counts the entries List lists for filter, ignoring Limit and Offset.
+func (r *ActivityRepo) Count(ctx context.Context, filter model.ActivityFilter) (int, error) {
+	where, args := activityWhere(filter)
+	var n int
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM activity_log a WHERE 1=1`+where, args...).Scan(&n); err != nil {
+		return 0, fmt.Errorf("counting activity: %w", err)
+	}
+	return n, nil
+}
+
+// activityWhere builds the conditions on activity_log a that List and Count
+// share, to follow "WHERE 1=1", and their args.
+func activityWhere(filter model.ActivityFilter) (string, []any) {
+	where := ""
+	args := []any{}
+
+	if filter.UserID != nil {
+		where += " AND a.user_id = ?"
+		args = append(args, *filter.UserID)
+	}
+	if filter.Action != "" {
+		where += " AND a.action = ?"
+		args = append(args, filter.Action)
+	}
+	if filter.From != "" {
+		where += " AND a.created_at >= ?"
+		args = append(args, filter.From)
+	}
+	if filter.To != "" {
+		where += " AND a.created_at <= ?"
+		args = append(args, filter.To)
+	}
+
+	return where, args
 }
 
 // CountByAction returns action counts within a time range.
