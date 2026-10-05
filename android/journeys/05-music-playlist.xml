@@ -1,0 +1,12 @@
+<journey name="Create a playlist from a song">
+<description>
+Needs a signed-in user, the test Music library, and no playlist named "Road Trip" yet.
+</description>
+<actions>
+<action>Tap the "Music" tab in the bottom navigation bar, then tap the "Songs" tab</action>
+<action>Tap the "More options" button on the "Night Drive" row, then tap "Add to playlist"</action>
+<action>Type "Road Trip" in the "Playlist name" field of the dialog and tap "Create". The dialog should close</action>
+<action>Tap the "Playlists" tab. Verify "Road Trip" is listed</action>
+<action>Tap "Road Trip". Verify the playlist contains "Night Drive"</action>
+</actions>
+</journey>

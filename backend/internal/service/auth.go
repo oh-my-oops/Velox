@@ -432,6 +432,25 @@ func (s *AuthService) DeleteUser(ctx context.Context, id int64, deletedBy int64)
 	return s.userRepo.Delete(ctx, id)
 }
 
+// GetLibraryAccess returns the IDs of the libraries a user may see. Admins see
+// every library whatever this says.
+func (s *AuthService) GetLibraryAccess(ctx context.Context, userID int64) ([]int64, error) {
+	if _, err := s.userRepo.GetByID(ctx, userID); err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, ErrNotFound
+		}
+		return nil, fmt.Errorf("fetching user: %w", err)
+	}
+	ids, err := s.userRepo.GetLibraryIDs(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if ids == nil {
+		ids = []int64{}
+	}
+	return ids, nil
+}
+
 // SetLibraryAccess sets which libraries a user can access (replaces all existing)
 func (s *AuthService) SetLibraryAccess(ctx context.Context, userID int64, libraryIDs []int64) error {
 	// Verify user exists

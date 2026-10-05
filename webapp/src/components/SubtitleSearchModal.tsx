@@ -120,7 +120,7 @@ export function SubtitleSearchModal({
 
   // Re-search when language changes
   useEffect(() => {
-    setDownloadError(null)
+    queueMicrotask(() => setDownloadError(null))
     refetch()
   }, [lang, refetch])
 

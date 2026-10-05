@@ -31,19 +31,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 import android.content.res.Configuration
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalConfiguration
 import com.velox.app.data.api.AuthManager
+import com.velox.app.playback.music.MusicService
 import com.velox.app.presentation.navigation.VeloxNavHost
 import com.velox.app.ui.theme.VeloxTheme
 import com.velox.app.ui.theme.NetflixRed
@@ -56,43 +57,58 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var authManager: AuthManager
 
+    // Set when the music notification opens the app; the nav host then shows
+    // the music player.
+    private var openMusicPlayer by mutableStateOf(false)
+
+    // The language the resources were loaded in.
+    private lateinit var appliedLanguage: String
+
+    // The app language is set on the whole activity, not just the Compose
+    // tree, so it also reaches dialogs and popups (they get their own window).
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase)
+        appliedLanguage = AuthManager.appLanguageSync(newBase) ?: "en"
+        val locale = Locale.forLanguageTag(appliedLanguage)
+        Locale.setDefault(locale)
+        // An empty Configuration overrides only the locale: screen size and
+        // orientation keep following the device.
+        applyOverrideConfiguration(Configuration().apply { setLocale(locale) })
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent {
-            val appLanguage by authManager.appLanguage.collectAsState(initial = "en")
-            val currentLang = if (appLanguage.isNullOrEmpty()) "en" else appLanguage!!
-
-            val context = LocalContext.current
-            val locale = remember(currentLang) { Locale(currentLang) }
-            val wrappedContext = remember(currentLang) {
-                Locale.setDefault(locale)
-                val config = Configuration(context.resources.configuration)
-                config.setLocale(locale)
-                val configContext = context.createConfigurationContext(config)
-                object : android.content.ContextWrapper(context) {
-                    override fun getResources(): android.content.res.Resources {
-                        return configContext.resources
-                    }
-                }
+        // Not again after a rotation: the intent is still the same one.
+        if (savedInstanceState == null) openMusicPlayer = intent.opensMusicPlayer()
+        lifecycleScope.launch {
+            authManager.appLanguage.collect { language ->
+                if ((language ?: "en") != appliedLanguage) recreate()
             }
-
-            CompositionLocalProvider(
-                LocalContext provides wrappedContext,
-                LocalConfiguration provides wrappedContext.resources.configuration
-            ) {
-                VeloxTheme {
-                    Surface(modifier = Modifier.fillMaxSize()) {
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            VeloxNavHost(authManager = authManager)
-                            MandatoryUpdateOverlay()
-                            NotificationPermissionRequester()
-                        }
+        }
+        setContent {
+            VeloxTheme {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        VeloxNavHost(
+                            authManager = authManager,
+                            openMusicPlayer = openMusicPlayer,
+                            onMusicPlayerOpened = { openMusicPlayer = false },
+                        )
+                        MandatoryUpdateOverlay()
+                        NotificationPermissionRequester()
                     }
                 }
             }
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.opensMusicPlayer()) openMusicPlayer = true
+    }
+
+    private fun Intent?.opensMusicPlayer() = this?.getBooleanExtra(MusicService.EXTRA_OPEN_PLAYER, false) == true
 }
 
 @Composable

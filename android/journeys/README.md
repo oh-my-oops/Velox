@@ -1,0 +1,34 @@
+# Journeys
+
+End-to-end tests for the Android app, written in plain English. They use the
+[Journeys](https://developer.android.com/tools/agents/android-cli/journeys) format of
+Google's Android CLI: an AI agent reads each `<action>`, drives the emulator with
+`android layout`, `android screen` and `adb shell input`, and writes a pass/fail report.
+
+## Setup
+
+1. Install the Android CLI and its agent skill:
+   ```sh
+   curl -fsSL https://dl.google.com/android/cli/latest/linux_x86_64/install.sh | bash
+   android skills add --agent=claude-code android-cli
+   ```
+2. Start an emulator and install the debug build (`./gradlew :app:installDebug`).
+3. Start the test server: `android/journeys/test-server.sh <work dir>`. It prints
+   `NEW_MUSIC_DIR` (used by 06) and the command to run before 07.
+4. Reset the app and grant notifications, so 01 starts from the connect screen:
+   ```sh
+   adb shell pm clear com.velox.app.debug
+   adb shell pm grant com.velox.app.debug android.permission.POST_NOTIFICATIONS
+   ```
+
+## Run
+
+Ask the agent, for example: "Use the android-cli skill to run the journeys in
+android/journeys in order. Relaunch com.velox.app.debug before each one."
+
+The files are numbered because later journeys build on earlier ones: 01 signs in,
+05 creates the "Road Trip" playlist that 09 uses, 07 follows 06. Each journey's
+`<description>` lists what it needs.
+
+The scenarios for every platform are listed in
+[docs/automation-tests.md](../../docs/automation-tests.md).

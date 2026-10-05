@@ -89,6 +89,10 @@ android {
         // on KaCallableMemberCall under newer Kotlin Analysis API. Project doesn't use
         // MutableLiveData (StateFlow + Hilt only), so disabling is safe.
         disable += "NullSafeMutableLiveData"
+        // Voice search ("play X on Velox") isn't implemented: MusicLibraryCallback
+        // doesn't handle search queries, so a MEDIA_PLAY_FROM_SEARCH filter would
+        // advertise something that does nothing.
+        disable += "MissingIntentFilterForMediaSearch"
     }
 }
 
@@ -140,6 +144,8 @@ dependencies {
     implementation(libs.media3.exoplayer.hls)
     implementation(libs.media3.ui)
     implementation(libs.media3.session)
+    implementation(libs.media3.datasource.okhttp)
+    implementation(libs.reorderable)
 
     // DataStore
     implementation(libs.datastore.preferences)

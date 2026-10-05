@@ -37,6 +37,7 @@ import com.velox.app.domain.model.User
 import com.velox.app.domain.model.livetv.LiveChannel
 import com.velox.app.presentation.ui.components.LucideIcons
 import com.velox.app.presentation.ui.components.NotificationBell
+import com.velox.app.presentation.ui.components.libraryTypeLabel
 import com.velox.app.presentation.ui.components.livetv.LiveTvChannelCard
 import com.velox.app.presentation.viewmodel.HomeUiState
 import com.velox.app.presentation.viewmodel.HomeViewModel
@@ -60,6 +61,7 @@ fun HomeScreen(
     onNavigateToMovies: () -> Unit,
     onNavigateToSeries: () -> Unit,
     onNavigateToLiveTv: () -> Unit,
+    onNavigateToMusic: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -76,6 +78,7 @@ fun HomeScreen(
         onNavigateToMovies = onNavigateToMovies,
         onNavigateToSeries = onNavigateToSeries,
         onNavigateToLiveTv = onNavigateToLiveTv,
+        onNavigateToMusic = onNavigateToMusic,
         onDismissContinueWatching = { viewModel.dismissContinueWatching(it) },
         onRefresh = { viewModel.refresh() }
     )
@@ -95,6 +98,7 @@ fun HomeContent(
     onNavigateToMovies: () -> Unit,
     onNavigateToSeries: () -> Unit,
     onNavigateToLiveTv: () -> Unit,
+    onNavigateToMusic: () -> Unit = {},
     onDismissContinueWatching: (Int) -> Unit,
     onRefresh: () -> Unit,
 ) {
@@ -331,7 +335,8 @@ fun HomeContent(
                             items(uiState.libraries) { library ->
                                 LibraryCard(
                                     library = library,
-                                    onClick = { /* Navigate to browse with library */ },
+                                    // A music library opens the Music tab.
+                                    onClick = { if (library.type == "music") onNavigateToMusic() },
                                 )
                             }
                         }
@@ -701,7 +706,14 @@ fun LibraryCard(
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(text = if (library.type == "movie") "🎬" else "📺", fontSize = 24.sp)
+                    Text(
+                        text = when (library.type) {
+                            "movies" -> "🎬"
+                            "music" -> "🎵"
+                            else -> "📺"
+                        },
+                        fontSize = 24.sp,
+                    )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = library.name,
@@ -713,8 +725,9 @@ fun LibraryCard(
             }
         }
         Spacer(modifier = Modifier.height(8.dp))
+        // The library list carries no item counts; show the type, as the web does.
         Text(
-            text = "${library.itemCount ?: 0} items",
+            text = libraryTypeLabel(library.type),
             color = NetflixLightGray,
             fontSize = 12.sp,
         )

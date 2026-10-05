@@ -39,6 +39,11 @@ class AuthManager @Inject constructor(
         private val APP_LANGUAGE_KEY = stringPreferencesKey("app_language")
 
         private val json = Json { ignoreUnknownKeys = true }
+
+        // For Activity.attachBaseContext, which runs before Hilt injects.
+        fun appLanguageSync(context: Context): String? = runBlocking {
+            context.dataStore.data.first()[APP_LANGUAGE_KEY]
+        }
     }
 
     val isLoggedIn: Flow<Boolean> = context.dataStore.data.map { prefs ->

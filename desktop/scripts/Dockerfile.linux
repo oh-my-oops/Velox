@@ -31,3 +31,8 @@ COPY build-libmpv-linux.sh /src/desktop/scripts/
 RUN /src/desktop/scripts/build-libmpv-linux.sh \
     && mv /src/desktop/src-tauri/libmpv-linux /src/desktop/src-tauri/libva-linux /opt/ \
     && rm -rf /src
+# The AppImage's GStreamer plugins (bundleMediaFramework, for the web
+# player's <audio>) are deployed by a linuxdeploy plugin that needs patchelf.
+# Installed last so the libmpv layer above stays cached.
+RUN apt-get update && apt-get install -y --no-install-recommends patchelf \
+    && rm -rf /var/lib/apt/lists/*

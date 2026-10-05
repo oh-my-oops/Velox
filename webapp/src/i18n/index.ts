@@ -11,6 +11,7 @@ import enMedia from '../locales/en/media.json'
 import enWatch from '../locales/en/watch.json'
 import enErrors from '../locales/en/errors.json'
 import enWizard from '../locales/en/wizard.json'
+import enMusic from '../locales/en/music.json'
 
 // Vietnamese translations
 import viCommon from '../locales/vi/common.json'
@@ -21,6 +22,7 @@ import viMedia from '../locales/vi/media.json'
 import viWatch from '../locales/vi/watch.json'
 import viErrors from '../locales/vi/errors.json'
 import viWizard from '../locales/vi/wizard.json'
+import viMusic from '../locales/vi/music.json'
 
 const resources = {
   en: {
@@ -32,6 +34,7 @@ const resources = {
     watch: enWatch,
     errors: enErrors,
     wizard: enWizard,
+    music: enMusic,
   },
   vi: {
     common: viCommon,
@@ -42,6 +45,7 @@ const resources = {
     watch: viWatch,
     errors: viErrors,
     wizard: viWizard,
+    music: viMusic,
   },
 }
 

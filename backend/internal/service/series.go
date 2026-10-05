@@ -47,8 +47,8 @@ func (s *SeriesService) Get(ctx context.Context, id int64) (*model.Series, error
 	return series, err
 }
 
-func (s *SeriesService) Search(ctx context.Context, query string, limit int) ([]model.Series, error) {
-	return s.seriesRepo.Search(ctx, query, limit)
+func (s *SeriesService) Search(ctx context.Context, query string, limit int, accessUserID int64) ([]model.Series, error) {
+	return s.seriesRepo.Search(ctx, query, limit, accessUserID)
 }
 
 func (s *SeriesService) ListSeasons(ctx context.Context, seriesID int64) ([]model.Season, error) {

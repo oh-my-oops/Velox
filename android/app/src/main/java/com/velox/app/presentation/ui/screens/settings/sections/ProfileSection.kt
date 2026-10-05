@@ -160,9 +160,6 @@ fun PreferencesSectionRoute(
 
 @Composable
 internal fun PreferencesSectionContent(viewModel: UserProfileViewModel, uiState: UserProfileUiState) {
-    val appLanguage by viewModel.currentAppLanguage.collectAsStateWithLifecycle()
-    var showLangRestartDialog by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(stringResource(R.string.settings_title_preferences), color = NetflixWhite, fontSize = 20.sp, fontWeight = FontWeight.Bold)
         Text(stringResource(R.string.settings_desc_preferences), color = NetflixLightGray, fontSize = 14.sp)
@@ -230,14 +227,7 @@ internal fun PreferencesSectionContent(viewModel: UserProfileViewModel, uiState:
         }
 
         Button(
-            onClick = {
-                val newLang = uiState.preferences.language ?: ""
-                val didChangeLang = newLang.isNotEmpty() && newLang != appLanguage
-                viewModel.savePreferences()
-                if (didChangeLang) {
-                    showLangRestartDialog = true
-                }
-            },
+            onClick = { viewModel.savePreferences() },
             modifier = Modifier.wrapContentWidth(Alignment.Start),
             colors = ButtonDefaults.buttonColors(containerColor = NetflixRed),
             shape = RoundedCornerShape(8.dp),
@@ -256,23 +246,6 @@ internal fun PreferencesSectionContent(viewModel: UserProfileViewModel, uiState:
 
         uiState.successMessage?.let {
             Text(it, color = androidx.compose.ui.graphics.Color(0xFF4CAF50), fontSize = 14.sp)
-        }
-
-        if (showLangRestartDialog) {
-            androidx.compose.material3.AlertDialog(
-                onDismissRequest = { showLangRestartDialog = false },
-                confirmButton = {
-                    Button(
-                        onClick = { showLangRestartDialog = false },
-                        colors = ButtonDefaults.buttonColors(containerColor = NetflixRed)
-                    ) {
-                        Text("OK", color = NetflixWhite)
-                    }
-                },
-                title = { Text(stringResource(R.string.dialog_title_language_changed), color = NetflixWhite) },
-                text = { Text(stringResource(R.string.dialog_desc_language_changed), color = NetflixLightGray) },
-                containerColor = com.velox.app.ui.theme.NetflixDark
-            )
         }
     }
 }

@@ -367,6 +367,7 @@
   },
   "users": {
     "noUsers": "Không tìm thấy người dùng",
+    "librariesHint": "Thư viện mới chỉ tự động được chia sẻ cho người dùng đang xem được mọi thư viện.",
     "table": {
       "user": "Người dùng",
       "role": "Vai trò",
@@ -389,7 +390,8 @@
       "displayName": "Tên hiển thị",
       "password": "Mật khẩu *",
       "newPassword": "Mật khẩu mới (tùy chọn)",
-      "administrator": "Quản trị viên"
+      "administrator": "Quản trị viên",
+      "libraries": "Thư viện"
     },
     "modals": {
       "add": "Thêm người dùng",

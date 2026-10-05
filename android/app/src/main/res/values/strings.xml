@@ -229,8 +229,6 @@
     <string name="metadata_refresh_all">Refresh all metadata</string>
     <string name="metadata_bulk_fetch">Bulk fetch missing metadata and update ratings for all media.</string>
 
-    <string name="dialog_title_language_changed">Language Applied</string>
-    <string name="dialog_desc_language_changed">You have changed the application language. To ensure all texts and components are fully translated, a full app restart may be required.</string>
     <string name="status_enabled">Enabled</string>
     <string name="status_disabled">Disabled</string>
     <string name="subtitles_auto_translate">Auto-Translate</string>

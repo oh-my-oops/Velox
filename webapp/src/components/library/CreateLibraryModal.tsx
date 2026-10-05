@@ -90,6 +90,7 @@ export function CreateLibraryModal({ onClose }: CreateLibraryModalProps) {
               <option value="tvshows">TV Shows</option>
               <option value="anime">Anime</option>
               <option value="mixed">Mixed</option>
+              <option value="music">Music</option>
             </Select>
           </div>
 

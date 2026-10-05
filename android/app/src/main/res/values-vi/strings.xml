@@ -229,6 +229,8 @@
     <string name="metadata_refresh_all">Làm mới dữ liệu Metadata</string>
     <string name="metadata_bulk_fetch">Tải lại hàng loạt thông tin phim và số điểm đánh giá.</string>
 
-    <string name="dialog_title_language_changed">Đã áp dụng ngôn ngữ</string>
-    <string name="dialog_desc_language_changed">Bạn đã thay đổi ngôn ngữ ứng dụng. Để đảm bảo toàn bộ nội dung và thành phần giao diện được dịch đầy đủ, vui lòng khởi động lại ứng dụng.</string>
+    <string name="status_enabled">Đã bật</string>
+    <string name="status_disabled">Đã tắt</string>
+    <string name="subtitles_auto_translate">Tự động dịch phụ đề</string>
+    <string name="subtitles_auto_translate_desc">Tự động dịch phụ đề sang các ngôn ngữ còn thiếu khi xem hoặc tải xuống, nếu đã bật Dịch phụ đề bằng AI.</string>
 </resources>

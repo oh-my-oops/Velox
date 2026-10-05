@@ -1,12 +1,14 @@
 import { Link, useLocation } from 'react-router'
-import { LuHouse, LuFilm, LuTv, LuFolderOpen, LuMonitorPlay } from 'react-icons/lu'
+import { LuHouse, LuFilm, LuTv, LuFolderOpen, LuMonitorPlay, LuMusic } from 'react-icons/lu'
 import { useAuthStore } from '@/stores/auth'
 import { useTranslation } from '@/hooks/useTranslation'
+import { useHasMusicLibrary } from '@/hooks/stores/useMusic'
 
 const mobileItems = [
   { labelKey: 'nav.home', path: '/', icon: LuHouse },
   { labelKey: 'nav.movies', path: '/movies', icon: LuFilm },
   { labelKey: 'nav.series', path: '/series', icon: LuTv },
+  { labelKey: 'nav.music', path: '/music', icon: LuMusic },
   { labelKey: 'nav.liveTv', path: '/livetv', icon: LuMonitorPlay, isLive: true },
   { labelKey: 'nav.browse', path: '/browse', icon: LuFolderOpen },
 ]
@@ -15,13 +17,17 @@ export function MobileTabBar() {
   const location = useLocation()
   const { isAuthenticated } = useAuthStore()
   const { t } = useTranslation('navigation')
+  const hasMusic = useHasMusicLibrary()
+  const items = mobileItems.filter((item) => item.path !== '/music' || hasMusic)
 
   if (!isAuthenticated) return null
 
   return (
     <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-white/5 bg-black/95 px-2 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-2 backdrop-blur-md lg:hidden">
-      <div className="mx-auto grid max-w-md grid-cols-5 gap-1 md:max-w-3xl">
-        {mobileItems.map((item) => {
+      <div
+        className={`mx-auto grid max-w-md gap-1 md:max-w-3xl ${items.length > 5 ? 'grid-cols-6' : 'grid-cols-5'}`}
+      >
+        {items.map((item) => {
           const isActive = location.pathname === item.path
           const Icon = item.icon
 

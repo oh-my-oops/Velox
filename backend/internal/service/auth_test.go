@@ -246,6 +246,41 @@ func TestAuthService_Login(t *testing.T) {
 	}
 }
 
+func TestAuthService_Refresh(t *testing.T) {
+	db, svc := setupAuthTestDB(t)
+	defer db.Close()
+
+	ctx := context.Background()
+
+	if _, err := svc.CreateFirstAdmin(ctx, "testuser", "password123", "Test User"); err != nil {
+		t.Fatalf("CreateFirstAdmin() error = %v", err)
+	}
+	_, tokens, err := svc.Login(ctx, "testuser", "password123", "", "", "")
+	if err != nil {
+		t.Fatalf("Login() error = %v", err)
+	}
+	if _, err := svc.Refresh(ctx, tokens.RefreshToken, "", "", ""); err != nil {
+		t.Fatalf("Refresh() error = %v", err)
+	}
+
+	// Tokens that are gone must read as invalid (401), not as a server error.
+	tests := []struct {
+		name  string
+		token string
+	}{
+		{name: "already used", token: tokens.RefreshToken},
+		{name: "unknown", token: "not-a-token"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := svc.Refresh(ctx, tt.token, "", "", ""); !errors.Is(err, ErrInvalidToken) {
+				t.Errorf("Refresh() error = %v, want %v", err, ErrInvalidToken)
+			}
+		})
+	}
+}
+
 func TestAuthService_ChangePassword(t *testing.T) {
 	db, svc := setupAuthTestDB(t)
 	defer db.Close()

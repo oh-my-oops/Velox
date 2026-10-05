@@ -79,7 +79,7 @@ data class UpdateUserRequest(
 @Serializable
 data class CreateLibraryRequest(
     val name: String,
-    val type: String, // "movie", "series", "music"
+    val type: String, // "movies", "tvshows", "anime", "mixed", "music"
     val paths: List<String>,
     @SerialName("metadata_profile") val metadataProfile: String? = null,
 )

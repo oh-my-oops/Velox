@@ -1,0 +1,11 @@
+<journey name="A song added to a new library shows up on its own">
+<description>
+Regression test: libraries created while the server runs were not watched for new files.
+Run right after 06-add-library.xml: copy "Watched Song.mp3" into NEW_MUSIC_DIR, wait about
+30 seconds for the server to notice it, and don't start a scan.
+</description>
+<actions>
+<action>Go back to the Home screen, tap the "Music" tab in the bottom navigation bar, then tap the "Songs" tab</action>
+<action>Verify "Watched Song" is listed</action>
+</actions>
+</journey>

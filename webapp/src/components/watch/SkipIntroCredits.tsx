@@ -29,7 +29,7 @@ export function SkipIntroCredits({
   useEffect(() => {
     const newSet = new Set<number>()
     skippedRef.current = newSet
-    setSkippedSet(newSet)
+    queueMicrotask(() => setSkippedSet(newSet))
   }, [segments])
 
   // Find active segment with boundary threshold to prevent flicker

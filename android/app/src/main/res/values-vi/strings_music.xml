@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_title">Âm nhạc</string>
+    <string name="music_label_album">Album</string>
+    <string name="music_label_artist">Nghệ sĩ</string>
+    <string name="music_label_playlist">Playlist</string>
+    <string name="music_not_found">Mục này không còn tồn tại.</string>
+    <string name="music_load_failed">Không tải được nhạc. Kéo xuống để thử lại.</string>
+    <string name="music_back">Quay lại</string>
+    <string name="music_retry">Thử lại</string>
+
+    <string name="music_tab_albums">Album</string>
+    <string name="music_tab_artists">Nghệ sĩ</string>
+    <string name="music_tab_songs">Bài hát</string>
+    <string name="music_tab_playlists">Playlist</string>
+    <string name="music_search">Tìm nhạc…</string>
+    <string name="music_clear_search">Xoá tìm kiếm</string>
+
+    <string name="music_sort">Sắp xếp</string>
+    <string name="music_sort_title">Tên</string>
+    <string name="music_sort_artist">Nghệ sĩ</string>
+    <string name="music_sort_album">Album</string>
+    <string name="music_sort_year">Năm</string>
+    <string name="music_sort_added">Mới thêm</string>
+
+    <string name="music_empty_library">Chưa có nhạc. Quản trị viên có thể thêm thư viện Nhạc trong Cài đặt → Thư viện.</string>
+    <string name="music_empty_search">Không tìm thấy kết quả.</string>
+    <string name="music_empty_playlists">Chưa có playlist. Mở menu của một bài hát để thêm vào playlist mới.</string>
+
+    <plurals name="music_count_songs">
+        <item quantity="other">%d bài hát</item>
+    </plurals>
+    <plurals name="music_count_albums">
+        <item quantity="other">%d album</item>
+    </plurals>
+
+    <string name="music_action_play">Phát</string>
+    <string name="music_action_shuffle">Trộn bài</string>
+    <string name="music_action_shuffle_all">Trộn tất cả</string>
+    <string name="music_action_play_next">Phát tiếp theo</string>
+    <string name="music_action_add_to_queue">Thêm vào hàng đợi</string>
+    <string name="music_action_add_to_playlist">Thêm vào playlist</string>
+    <string name="music_action_go_to_album">Xem album</string>
+    <string name="music_action_go_to_artist">Xem nghệ sĩ</string>
+    <string name="music_action_remove_from_playlist">Xoá khỏi playlist</string>
+    <string name="music_action_rename">Đổi tên</string>
+    <string name="music_action_delete">Xoá</string>
+    <string name="music_action_new_playlist">Playlist mới</string>
+    <string name="music_action_create">Tạo</string>
+    <string name="music_action_save">Lưu</string>
+    <string name="music_action_cancel">Huỷ</string>
+    <string name="music_action_more">Tuỳ chọn khác</string>
+
+    <string name="music_album_disc">Đĩa %d</string>
+    <string name="music_artist_albums">Album</string>
+    <string name="music_artist_appears_on">Có mặt trong</string>
+    <string name="music_artist_read_more">Xem thêm</string>
+    <string name="music_artist_show_less">Thu gọn</string>
+
+    <string name="music_playlist_name">Tên playlist</string>
+    <string name="music_playlist_delete_confirm">Xoá playlist \"%s\"?</string>
+    <string name="music_playlist_added">Đã thêm vào %s</string>
+    <string name="music_playlist_empty">Playlist này đang trống. Mở menu của một bài hát để thêm vào.</string>
+    <string name="music_playlist_reorder_hint">Nhấn giữ rồi kéo để sắp xếp bài</string>
+    <string name="music_action_failed">Có lỗi xảy ra. Hãy thử lại.</string>
+
+    <string name="music_player_now_playing">Đang phát</string>
+    <string name="music_player_lyrics">Lời bài hát</string>
+    <string name="music_player_queue">Tiếp theo</string>
+    <string name="music_player_no_lyrics">Bài này chưa có lời</string>
+    <string name="music_player_lyrics_from">Lời từ LRCLIB</string>
+    <string name="music_player_queue_empty">Không còn bài nào tiếp theo</string>
+    <string name="music_player_more_in_queue">+%d bài nữa</string>
+    <string name="music_player_shuffle">Trộn bài</string>
+    <string name="music_player_repeat">Lặp lại</string>
+    <string name="music_player_repeat_one">Lặp một bài</string>
+    <string name="music_player_previous">Bài trước</string>
+    <string name="music_player_next">Bài tiếp</string>
+    <string name="music_player_play">Phát</string>
+    <string name="music_player_pause">Tạm dừng</string>
+    <string name="music_player_open">Mở trình phát</string>
+    <string name="music_player_close">Đóng</string>
+    <string name="music_player_remove">Xoá</string>
+    <string name="music_player_failed">Không phát được bài này</string>
+
+    <string name="music_notification_channel">Phát nhạc</string>
+</resources>

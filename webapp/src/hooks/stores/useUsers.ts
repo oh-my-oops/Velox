@@ -4,6 +4,7 @@ export {
   useCreateUser,
   useUpdateUser,
   useDeleteUser,
+  useLibraryAccess,
   useSetLibraryAccess,
   userKeys,
 } from '@velox/shared/hooks'

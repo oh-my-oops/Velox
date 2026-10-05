@@ -6,7 +6,7 @@ import { Trans } from 'react-i18next'
 import { useTranslation } from '@/hooks/useTranslation'
 import { SectionHeader, Spinner, timeAgo } from './shared'
 
-const getIntervalOptions = (t: any) => [
+const getIntervalOptions = (t: (key: string) => string) => [
   { label: t('tasks.intervalOptions.30m'), value: '30m' },
   { label: t('tasks.intervalOptions.1h'), value: '1h' },
   { label: t('tasks.intervalOptions.12h'), value: '12h' },
@@ -38,7 +38,7 @@ function EditIntervalModal({
   const [customVal, setCustomVal] = useState(!isPreset ? currentInterval : '')
 
   const handleSave = () => {
-    let finalVal = selectedPreset === 'custom' ? customVal : selectedPreset
+    const finalVal = selectedPreset === 'custom' ? customVal : selectedPreset
     if (!finalVal) return
     onSave(finalVal)
   }
@@ -144,7 +144,10 @@ export function TasksSection() {
 
   return (
     <div className="max-w-3xl">
-      <SectionHeader title={t('sections.tasks.title')} description={t('sections.tasks.description')} />
+      <SectionHeader
+        title={t('sections.tasks.title')}
+        description={t('sections.tasks.description')}
+      />
 
       {editingTask && (
         <EditIntervalModal
@@ -163,7 +166,9 @@ export function TasksSection() {
             <table className="w-full">
               <thead className="border-b border-netflix-gray bg-netflix-black/50">
                 <tr>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-400">{t('tasks.table.task')}</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-400">
+                    {t('tasks.table.task')}
+                  </th>
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-400">
                     {t('tasks.table.interval')}
                   </th>
@@ -173,8 +178,12 @@ export function TasksSection() {
                   <th className="px-4 py-3 text-left text-xs font-medium text-gray-400">
                     {t('tasks.table.nextRun')}
                   </th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-400">{t('tasks.table.status')}</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-400">{t('tasks.table.actions')}</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-400">
+                    {t('tasks.table.status')}
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-400">
+                    {t('tasks.table.actions')}
+                  </th>
                 </tr>
               </thead>
               <tbody>

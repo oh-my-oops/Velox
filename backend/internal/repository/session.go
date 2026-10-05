@@ -56,8 +56,11 @@ func (r *RefreshTokenRepo) ConsumeByTokenHash(ctx context.Context, tokenHash str
 		RETURNING id, user_id, token_hash, device_name, ip_address, expires_at, created_at`,
 		tokenHash).
 		Scan(&rt.ID, &rt.UserID, &rt.TokenHash, &rt.DeviceName, &rt.IPAddress, &rt.ExpiresAt, &rt.CreatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("consume refresh token: %w", err)
 	}
 	return &rt, nil
 }

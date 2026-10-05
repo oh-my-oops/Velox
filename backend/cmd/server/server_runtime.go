@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -38,33 +39,61 @@ func (app *serverApp) startFileWatcher() *watcher.Watcher {
 		return nil
 	}
 
+	scanLibrary := func(ctx context.Context, libraryID int64, path string) {
+		job, err := app.services.pipeline.CreateJob(ctx, libraryID)
+		if err != nil {
+			log.Printf("watcher: failed to create scan job for %s: %v", path, err)
+			return
+		}
+		if err := app.services.pipeline.RunJob(ctx, job, false); err != nil {
+			log.Printf("watcher: scan job failed for %s: %v", path, err)
+		}
+
+		if job.NewFiles <= 0 {
+			return
+		}
+
+		libraryName := fmt.Sprintf("Library #%d", libraryID)
+		if library, err := app.repos.library.GetByID(context.Background(), libraryID); err == nil {
+			libraryName = library.Name
+		}
+		if err := app.services.notification.NotifyLibraryWatcher(context.Background(), libraryID, libraryName, job.NewFiles); err != nil {
+			log.Printf("watcher: notify library %d: %v", libraryID, err)
+		}
+	}
+
+	// Audio changes come in bursts (copying or deleting an album) and a music
+	// scan covers the whole library, so they share one delayed scan per
+	// library. Removals rescan too: that is what moves playlist entries of a
+	// renamed track and drops deleted ones.
+	var musicMu sync.Mutex
+	musicTimers := make(map[int64]*time.Timer)
+	rescanMusic := func(libraryID int64, path string) {
+		musicMu.Lock()
+		defer musicMu.Unlock()
+		if t, ok := musicTimers[libraryID]; ok {
+			t.Stop()
+		}
+		musicTimers[libraryID] = time.AfterFunc(10*time.Second, func() {
+			scanLibrary(context.Background(), libraryID, path)
+		})
+	}
+
 	fileWatcher, err := watcher.New(
 		func(libraryID int64, path string) {
+			if scanner.IsAudioFile(path) {
+				rescanMusic(libraryID, path)
+				return
+			}
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 			defer cancel()
-
-			job, err := app.services.pipeline.CreateJob(ctx, libraryID)
-			if err != nil {
-				log.Printf("watcher: failed to create scan job for %s: %v", path, err)
-				return
-			}
-			if err := app.services.pipeline.RunJob(ctx, job, false); err != nil {
-				log.Printf("watcher: scan job failed for %s: %v", path, err)
-			}
-
-			if job.NewFiles <= 0 {
-				return
-			}
-
-			libraryName := fmt.Sprintf("Library #%d", libraryID)
-			if library, err := app.repos.library.GetByID(context.Background(), libraryID); err == nil {
-				libraryName = library.Name
-			}
-			if err := app.services.notification.NotifyLibraryWatcher(context.Background(), libraryID, libraryName, job.NewFiles); err != nil {
-				log.Printf("watcher: notify library %d: %v", libraryID, err)
-			}
+			scanLibrary(ctx, libraryID, path)
 		},
-		func(_ int64, path string) {
+		func(libraryID int64, path string) {
+			if scanner.IsAudioFile(path) {
+				rescanMusic(libraryID, path)
+				return
+			}
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
 
@@ -95,6 +124,7 @@ func (app *serverApp) startFileWatcher() *watcher.Watcher {
 		}
 	}
 
+	app.services.library.SetWatcher(fileWatcher)
 	fileWatcher.Start()
 	log.Printf("file watcher enabled (%d libraries)", len(libraries))
 
@@ -135,6 +165,10 @@ func (app *serverApp) registerScheduledTasks() {
 
 	app.services.scheduler.Register("transcode-cleanup", 1*time.Hour, func(ctx context.Context) error {
 		return app.services.transcoder.CleanupOlderThan(2 * time.Hour)
+	})
+
+	app.services.scheduler.Register("music-cache-cleanup", 24*time.Hour, func(ctx context.Context) error {
+		return app.services.music.CleanCache(7 * 24 * time.Hour)
 	})
 
 	app.services.scheduler.Register("library-scan", 24*time.Hour, func(ctx context.Context) error {

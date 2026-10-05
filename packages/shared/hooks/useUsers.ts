@@ -60,7 +60,7 @@ export function useDeleteUser() {
 export function useLibraryAccess(userId: number) {
   return useQuery({
     queryKey: userKeys.libraryAccess(userId),
-    queryFn: () => api.get<{ library_id: number; access_type: string }[]>(`/users/${userId}/libraries`),
+    queryFn: () => api.get<{ library_ids: number[] }>(`/users/${userId}/library-access`),
   })
 }
 

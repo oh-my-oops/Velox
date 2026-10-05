@@ -366,6 +366,11 @@ func (h *StreamHandler) serveV2HLSMedia(w http.ResponseWriter, r *http.Request) 
 	if err != nil {
 		return false
 	}
+	// The route's access check covered {id}, so the file must be for it too.
+	if id, err := parseID(r, "id"); err != nil || id != key.MediaID {
+		respondError(w, http.StatusNotFound, "media file not found")
+		return true
+	}
 
 	mf, err := h.svc.GetPrimaryFile(r.Context(), key.MediaID, key.FileID)
 	if err != nil {

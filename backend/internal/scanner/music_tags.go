@@ -1,0 +1,150 @@
+package scanner
+
+import (
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/thawng/velox/internal/model"
+)
+
+const unknownAlbum = "Unknown Album"
+
+var (
+	yearRe       = regexp.MustCompile(`\d{4}`)
+	mbidRe       = regexp.MustCompile(`[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}`)
+	discFolderRe = regexp.MustCompile(`(?i)^(cd|disc|disk)\s*\d+$`)
+)
+
+// audioTags is the subset of file tags the music scanner uses. ffprobe keys
+// differ per container (Vorbis comments, ID3 frames, MP4 atoms), so each field
+// checks every spelling seen in practice.
+type audioTags struct {
+	Title, Artist, AlbumArtist, Album, Genre string
+	Track, Disc, Year                        int
+	Compilation                              bool
+	AlbumMBID, ArtistMBID, AlbumArtistMBID   string
+	Lyrics                                   string
+}
+
+func parseAudioTags(raw map[string]string) audioTags {
+	first := func(keys ...string) string {
+		for _, k := range keys {
+			if v := strings.TrimSpace(raw[k]); v != "" {
+				return v
+			}
+		}
+		return ""
+	}
+
+	t := audioTags{
+		Title:           first("title"),
+		Artist:          first("artist"),
+		AlbumArtist:     first("album_artist", "albumartist", "album artist"),
+		Album:           first("album"),
+		Genre:           first("genre"),
+		Track:           leadingInt(first("track", "tracknumber")),
+		Disc:            leadingInt(first("disc", "discnumber")),
+		Year:            parseYear(first("date", "year", "originaldate", "original_year")),
+		Compilation:     first("compilation", "itunescompilation") == "1",
+		AlbumMBID:       firstMBID(first("musicbrainz_albumid", "musicbrainz album id")),
+		ArtistMBID:      firstMBID(first("musicbrainz_artistid", "musicbrainz artist id")),
+		AlbumArtistMBID: firstMBID(first("musicbrainz_albumartistid", "musicbrainz album artist id")),
+		Lyrics:          first("lyrics", "unsyncedlyrics", "unsynced lyrics"),
+	}
+	if t.Lyrics == "" {
+		// ID3 USLT frames come through as "lyrics-<language>".
+		for k, v := range raw {
+			if strings.HasPrefix(k, "lyrics-") && strings.TrimSpace(v) != "" {
+				t.Lyrics = strings.TrimSpace(v)
+				break
+			}
+		}
+	}
+	return t
+}
+
+// trackNames are the display names and album grouping key of one track,
+// with fallbacks applied for missing tags.
+type trackNames struct {
+	Title, Artist, AlbumArtist, Album string
+	AlbumKey                          string
+}
+
+func resolveTrackNames(t audioTags, path string) trackNames {
+	n := trackNames{Title: t.Title, Artist: t.Artist, Album: t.Album}
+	if n.Title == "" {
+		n.Title = strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
+	}
+	if n.Artist == "" {
+		n.Artist = t.AlbumArtist
+	}
+	if n.Artist == "" {
+		n.Artist = model.UnknownArtist
+	}
+	if n.Album == "" {
+		n.Album = filepath.Base(albumDir(path))
+		if n.Album == "." || n.Album == string(filepath.Separator) {
+			n.Album = unknownAlbum
+		}
+	}
+
+	switch {
+	case t.AlbumArtist != "":
+		n.AlbumArtist = t.AlbumArtist
+	case t.Compilation:
+		n.AlbumArtist = model.VariousArtists
+	default:
+		n.AlbumArtist = n.Artist
+	}
+
+	switch {
+	case t.AlbumMBID != "":
+		n.AlbumKey = "mb:" + t.AlbumMBID
+	case t.AlbumArtist != "" || t.Compilation:
+		n.AlbumKey = nameKey(n.AlbumArtist) + "|" + nameKey(n.Album)
+	default:
+		// Without an album artist tag, group by folder: a compilation whose
+		// tracks each name a different artist still becomes one album, and is
+		// switched to Various Artists after the scan (MarkFolderCompilations).
+		n.AlbumKey = "dir:" + albumDir(path) + "|" + nameKey(n.Album)
+	}
+	return n
+}
+
+// albumDir is the folder an album lives in, stepping out of CD1/Disc 2
+// subfolders so multi-disc albums stay together.
+func albumDir(path string) string {
+	dir := filepath.Dir(path)
+	if discFolderRe.MatchString(filepath.Base(dir)) {
+		return filepath.Dir(dir)
+	}
+	return dir
+}
+
+// nameKey normalizes a name for grouping: case and repeated spaces don't matter.
+func nameKey(s string) string {
+	return strings.ToLower(strings.Join(strings.Fields(s), " "))
+}
+
+// leadingInt parses "3", "03" and "3/12" as 3; anything else is 0.
+func leadingInt(s string) int {
+	end := 0
+	for end < len(s) && s[end] >= '0' && s[end] <= '9' {
+		end++
+	}
+	n, _ := strconv.Atoi(s[:end])
+	return n
+}
+
+func parseYear(s string) int {
+	y, _ := strconv.Atoi(yearRe.FindString(s))
+	return y
+}
+
+// firstMBID returns the first MusicBrainz id in a tag that may hold several
+// ("id1/id2" for multi-artist tracks).
+func firstMBID(s string) string {
+	return strings.ToLower(mbidRe.FindString(s))
+}

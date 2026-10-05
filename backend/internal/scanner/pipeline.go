@@ -50,6 +50,7 @@ type Pipeline struct {
 	trickplayGen   interface {
 		GenerateAsync(mediaID int64, inputPath string, durationSec int)
 	}
+	musicScanner *MusicScanner // nil = music libraries can't be scanned
 }
 
 // NewPipeline creates a new scan pipeline
@@ -96,6 +97,11 @@ func (p *Pipeline) SetSubtitleAutoDownloader(dl SubtitleAutoDownloader) {
 	p.subtitleDL = dl
 }
 
+// SetMusicScanner attaches the scanner that handles libraries of type music.
+func (p *Pipeline) SetMusicScanner(ms *MusicScanner) {
+	p.musicScanner = ms
+}
+
 // ScanContext holds state during a scan
 type ScanContext struct {
 	LibraryID   int64
@@ -129,6 +135,16 @@ func (p *Pipeline) RunJob(ctx context.Context, job *model.ScanJob, force bool) e
 	if err != nil {
 		p.scanJobRepo.Fail(ctx, job.ID, err.Error())
 		return fmt.Errorf("loading library %d: %w", job.LibraryID, err)
+	}
+
+	// Every scan entry point (scan button, watcher, daily task) goes through
+	// RunJob, so music libraries are routed here.
+	if lib.Type == model.LibraryTypeMusic {
+		if p.musicScanner == nil {
+			p.scanJobRepo.Fail(ctx, job.ID, "music scanning is not configured")
+			return fmt.Errorf("library %d: music scanner not configured", lib.ID)
+		}
+		return p.musicScanner.Run(ctx, lib, job, force)
 	}
 
 	scanCtx := &ScanContext{

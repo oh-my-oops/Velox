@@ -77,6 +77,7 @@ private const val IDLE_HIDE_MS = 3000L
 private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
 
 @Composable
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 fun LiveTvPlayerScreen(
     channelId: Int,
     viewModel: LiveTvPlayerViewModel = hiltViewModel(),

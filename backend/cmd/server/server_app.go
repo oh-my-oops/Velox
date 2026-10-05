@@ -31,7 +31,10 @@ import (
 	"github.com/thawng/velox/pkg/anilist"
 	"github.com/thawng/velox/pkg/fanart"
 	"github.com/thawng/velox/pkg/ffprobe"
+	"github.com/thawng/velox/pkg/lrclib"
+	"github.com/thawng/velox/pkg/musicbrainz"
 	"github.com/thawng/velox/pkg/omdb"
+	"github.com/thawng/velox/pkg/theaudiodb"
 	"github.com/thawng/velox/pkg/thetvdb"
 	"github.com/thawng/velox/pkg/tmdb"
 	"github.com/thawng/velox/pkg/tvmaze"
@@ -84,6 +87,8 @@ type serverRepos struct {
 	imageMetadata      *repository.ImageMetadataRepo
 	storageProvider    *repository.StorageProviderRepo
 	liveTV             *repository.LiveTVRepo
+	music              *repository.MusicRepo
+	musicPlaylist      *repository.MusicPlaylistRepo
 }
 
 type serverServices struct {
@@ -118,6 +123,9 @@ type serverServices struct {
 	imagemeta      *imagemeta.Service
 	download       *service.DownloadService
 	liveTV         *service.LiveTVService
+	musicScanner   *scanner.MusicScanner
+	music          *service.MusicService
+	musicPlaylist  *service.MusicPlaylistService
 }
 
 type serverHandlers struct {
@@ -153,6 +161,7 @@ type serverHandlers struct {
 	appVersion      *handler.AppVersionHandler
 	storageProvider *handler.StorageProviderHandler
 	liveTV          *handler.LiveTVHandler
+	music           *handler.MusicHandler
 }
 
 func newServerApp(cfg *config.Config) (*serverApp, error) {
@@ -289,6 +298,8 @@ func newServerRepos(db *sql.DB) serverRepos {
 		imageMetadata:      repository.NewImageMetadataRepo(db),
 		storageProvider:    repository.NewStorageProviderRepo(db),
 		liveTV:             repository.NewLiveTVRepo(db),
+		music:              repository.NewMusicRepo(db),
+		musicPlaylist:      repository.NewMusicPlaylistRepo(db),
 	}
 }
 
@@ -315,6 +326,8 @@ func (app *serverApp) initServices() error {
 		repos.marker,
 		trickplayGen,
 	)
+	app.services.musicScanner = scanner.NewMusicScanner(repos.music, repos.scanJob, repos.imageMetadata, storage.NewImageStorage(app.cfg.DataDir))
+	app.services.pipeline.SetMusicScanner(app.services.musicScanner)
 
 	app.services.subtitleSearch = service.NewSubtitleSearchService(
 		repos.media,
@@ -331,7 +344,7 @@ func (app *serverApp) initServices() error {
 
 	app.services.metadata, app.tmdbClient = app.initMetadataService(app.services.pipeline)
 	app.services.transcoder = transcoder.New(app.cfg.TranscodePath, app.hwAccel, app.cfg.MaxTranscodes, app.cfg.EnableHwTonemap)
-	app.services.library = service.NewLibraryService(repos.library, repos.scanJob, app.services.pipeline)
+	app.services.library = service.NewLibraryService(repos.library, repos.user, repos.scanJob, app.services.pipeline)
 	if app.cloudRegistry != nil {
 		cloudScanner := scanner.New(app.db, repos.media, repos.mediaFile, repos.library)
 		if app.services.metadata != nil {
@@ -410,6 +423,15 @@ func (app *serverApp) initServices() error {
 	)
 
 	app.services.liveTV = service.NewLiveTVService(repos.liveTV, m3uparser.New())
+
+	app.services.music = service.NewMusicService(repos.music, repos.imageMetadata, filepath.Join(app.cfg.DataDir, "cache", "music"))
+	app.services.music.SetLyricsFetcher(lrclib.New(musicUserAgent))
+	app.services.musicPlaylist = service.NewMusicPlaylistService(app.db, repos.musicPlaylist, repos.music, repos.imageMetadata)
+	musicMetadata := service.NewMusicMetadataService(repos.music, repos.imageMetadata, storage.NewImageStorage(app.cfg.DataDir),
+		musicbrainz.New(musicUserAgent), theaudiodb.New())
+	app.services.musicScanner.SetAfterScan(func(libraryID int64, force bool) {
+		musicMetadata.LookUpLibrary(context.Background(), libraryID, force)
+	})
 
 	return app.initTrickplayGenerator()
 }
@@ -532,6 +554,7 @@ func (app *serverApp) initHandlers() {
 		app.repos.library,
 		app.cfg.Cloud.SecretKey,
 	)
+	app.handlers.music = handler.NewMusicHandler(services.music, services.musicPlaylist, app.apiKeyStore)
 	app.handlers.liveTV = handler.NewLiveTVHandler(app.repos.liveTV, services.liveTV, services.auth, app.cfg.Cloud.SecretKey)
 
 	app.handlers.auth.SetActivityService(services.activity)

@@ -128,7 +128,8 @@ func (r *UserDataRepo) ListFavorites(ctx context.Context, userID int64, limit, o
 		FROM user_data ud
 		JOIN media m ON ud.media_id = m.id
 		LEFT JOIN media_files mf ON m.id = mf.media_id AND mf.is_primary = 1
-		WHERE ud.user_id = ? AND ud.is_favorite = 1`
+		WHERE ud.user_id = ? AND ud.is_favorite = 1
+		  AND m.library_id IN ` + visibleLibraries("ud.user_id")
 
 	args := []interface{}{userID}
 
@@ -183,6 +184,7 @@ func (r *UserDataRepo) GetFavoritesAlphabet(ctx context.Context, userID int64) (
 		FROM user_data ud
 		JOIN media m ON ud.media_id = m.id
 		WHERE ud.user_id = ? AND ud.is_favorite = 1
+		  AND m.library_id IN ` + visibleLibraries("ud.user_id") + `
 		GROUP BY letter
 	`
 
@@ -250,6 +252,7 @@ func (r *UserDataRepo) ListRecentlyWatched(ctx context.Context, userID int64, li
 		JOIN media m ON ud.media_id = m.id
 		LEFT JOIN media_files mf ON m.id = mf.media_id AND mf.is_primary = 1
 		WHERE ud.user_id = ? AND ud.last_played_at IS NOT NULL
+		  AND m.library_id IN `+visibleLibraries("ud.user_id")+`
 		ORDER BY ud.last_played_at DESC
 		LIMIT ?`,
 		userID, limit)
@@ -333,6 +336,7 @@ func (r *UserDataRepo) ListContinueWatching(ctx context.Context, userID int64, l
 		WHERE ud.user_id = ?
 		  AND ud.position > 0
 		  AND ud.completed = 0
+		  AND m.library_id IN `+visibleLibraries("ud.user_id")+`
 		ORDER BY ud.last_played_at DESC
 		LIMIT ?`,
 		userID, limit)
@@ -416,9 +420,10 @@ func (r *UserDataRepo) ListNextUp(ctx context.Context, userID int64, limit int) 
 		JOIN series s ON e.series_id = s.id
 		LEFT JOIN media_files mf ON m.id = mf.media_id AND mf.is_primary = 1
 		WHERE c.rn = 1  -- Only first unwatched episode per series
+		  AND m.library_id IN `+visibleLibraries("?")+`
 		ORDER BY c.last_watched DESC
 		LIMIT ?`,
-		userID, userID, limit)
+		userID, userID, userID, limit)
 	if err != nil {
 		return nil, fmt.Errorf("listing next up: %w", err)
 	}

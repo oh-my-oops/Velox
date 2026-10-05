@@ -35,7 +35,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.velox.app.R
 import com.velox.app.domain.model.Library
+import com.velox.app.presentation.ui.components.LIBRARY_TYPES
 import com.velox.app.presentation.ui.components.LucideIcons
+import com.velox.app.presentation.ui.components.libraryTypeLabel
 import com.velox.app.presentation.ui.screens.settings.components.*
 import com.velox.app.presentation.viewmodel.*
 import com.velox.app.presentation.viewmodel.SystemAdminUiState
@@ -190,6 +192,8 @@ internal fun LibraryCard(
                 val typeDetails = when(library.type.lowercase(java.util.Locale.US)) {
                     "movies" -> Triple(LucideIcons.Movie, Color(0xFF3B82F6), Color(0xFF1E3A8A)) // Blue
                     "tvshows" -> Triple(LucideIcons.Tv, Color(0xFFA855F7), Color(0xFF4C1D95)) // Purple
+                    "anime" -> Triple(LucideIcons.Tv, Color(0xFFF59E0B), Color(0xFF78350F)) // Amber
+                    "music" -> Triple(LucideIcons.MusicTrack, Color(0xFFEC4899), Color(0xFF831843)) // Pink
                     else -> Triple(LucideIcons.ListIcon, Color(0xFF22C55E), Color(0xFF14532D)) // Green
                 }
 
@@ -213,11 +217,7 @@ internal fun LibraryCard(
                         Text(p, color = NetflixLightGray, fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, maxLines = 1)
                     }
                     Spacer(modifier = Modifier.height(4.dp))
-                    val prettyType = when(library.type.lowercase(java.util.Locale.US)) {
-                        "movies" -> "Movies"
-                        "tvshows" -> "TV Shows"
-                        else -> "Mixed"
-                    }
+                    val prettyType = libraryTypeLabel(library.type.lowercase(java.util.Locale.US))
                     Surface(
                         shape = RoundedCornerShape(4.dp),
                         color = Color.Transparent,
@@ -311,7 +311,7 @@ internal fun LibraryDialog(
     onSave: (name: String, type: String, paths: List<String>) -> Unit,
 ) {
     var name by remember { mutableStateOf(library?.name ?: "") }
-    var type by remember { mutableStateOf(library?.type ?: "movie") }
+    var type by remember { mutableStateOf(library?.type ?: "movies") }
     var paths by remember { mutableStateOf(library?.paths?.joinToString(",") ?: "") }
     var typeExpanded by remember { mutableStateOf(false) }
 
@@ -329,7 +329,7 @@ internal fun LibraryDialog(
                 )
                 Box {
                     OutlinedTextField(
-                        value = type.replaceFirstChar { it.uppercase() },
+                        value = libraryTypeLabel(type),
                         onValueChange = {},
                         label = { Text(stringResource(R.string.library_type)) },
                         modifier = Modifier.fillMaxWidth(),
@@ -345,10 +345,10 @@ internal fun LibraryDialog(
                         expanded = typeExpanded,
                         onDismissRequest = { typeExpanded = false },
                     ) {
-                        listOf("movie", "series").forEach { t ->
+                        LIBRARY_TYPES.forEach { (value, label) ->
                             DropdownMenuItem(
-                                text = { Text(t.replaceFirstChar { it.uppercase() }) },
-                                onClick = { type = t; typeExpanded = false },
+                                text = { Text(label) },
+                                onClick = { type = value; typeExpanded = false },
                             )
                         }
                     }

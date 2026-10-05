@@ -5,8 +5,8 @@ import "fmt"
 type ImageResource struct {
 	URL      string            `json:"url"`
 	Srcset   map[string]string `json:"srcset"`
-	Type     string            `json:"type"`   // poster|backdrop|still|logo
-	Aspect   string            `json:"aspect"` // "2:3" | "16:9" | "variable"
+	Type     string            `json:"type"`   // poster|backdrop|still|logo|cover
+	Aspect   string            `json:"aspect"` // "2:3" | "16:9" | "1:1" | "variable"
 	Width    int               `json:"width,omitempty"`
 	Height   int               `json:"height,omitempty"`
 	Blurhash *string           `json:"blurhash,omitempty"`
@@ -31,6 +31,8 @@ func BuildImageResource(rawPath string, kind string, meta *ImageMetadata) *Image
 		aspect = "2:3"
 	case "backdrop", "still":
 		aspect = "16:9"
+	case "cover":
+		aspect = "1:1"
 	default:
 		aspect = "variable"
 	}

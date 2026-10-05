@@ -665,6 +665,75 @@ func TestRealMigrations_Rollback(t *testing.T) {
 	}
 }
 
+// Migration 042 pointed user_preferences.last_live_channel_id at a table that
+// never existed, so with foreign keys on every preferences write failed.
+func TestRealMigrations_PreferencesLastLiveChannel(t *testing.T) {
+	db := openTestDB(t)
+	if err := New(db, All()).Up(); err != nil {
+		t.Fatalf("Up() error: %v", err)
+	}
+
+	if _, err := db.Exec(`
+		INSERT INTO users (id, username, display_name, password_hash) VALUES (1, 'alice', 'Alice', 'x');
+		INSERT INTO live_playlists (id, name, url) VALUES (1, 'IPTV', 'http://example.com/list.m3u');
+		INSERT INTO live_channels (id, playlist_id, name, stream_url) VALUES (7, 1, 'News', 'http://example.com/news');
+	`); err != nil {
+		t.Fatalf("seeding: %v", err)
+	}
+
+	if _, err := db.Exec(`
+		INSERT INTO user_preferences (user_id, last_live_channel_id) VALUES (1, 7)
+		ON CONFLICT (user_id) DO UPDATE SET last_live_channel_id = excluded.last_live_channel_id`); err != nil {
+		t.Fatalf("upserting preferences: %v", err)
+	}
+
+	// Deleting the channel clears it from the preferences.
+	if _, err := db.Exec("DELETE FROM live_channels WHERE id = 7"); err != nil {
+		t.Fatalf("deleting channel: %v", err)
+	}
+	var last sql.NullInt64
+	if err := db.QueryRow("SELECT last_live_channel_id FROM user_preferences WHERE user_id = 1").Scan(&last); err != nil {
+		t.Fatalf("reading preferences: %v", err)
+	}
+	if last.Valid {
+		t.Errorf("last_live_channel_id = %d after the channel was deleted, want NULL", last.Int64)
+	}
+}
+
+// Migration 052 gives every user every library: before it, users only had the
+// libraries that existed when they were created.
+func TestRealMigrations_GrantExistingLibraryAccess(t *testing.T) {
+	db := openTestDB(t)
+	var before []Migration
+	for _, m := range All() {
+		if m.Version < 52 {
+			before = append(before, m)
+		}
+	}
+	if err := New(db, before).Up(); err != nil {
+		t.Fatalf("Up() to 051 error: %v", err)
+	}
+
+	if _, err := db.Exec(`
+		INSERT INTO users (id, username, display_name, password_hash) VALUES (1, 'old', 'Old', 'x'), (2, 'new', 'New', 'x');
+		INSERT INTO libraries (id, name, path) VALUES (1, 'Movies', '/movies'), (2, 'Music', '/music');
+		INSERT INTO user_library_access (user_id, library_id) VALUES (1, 1);
+	`); err != nil {
+		t.Fatalf("seeding: %v", err)
+	}
+	if err := New(db, All()).Up(); err != nil {
+		t.Fatalf("Up() error: %v", err)
+	}
+
+	var n int
+	if err := db.QueryRow("SELECT COUNT(*) FROM user_library_access").Scan(&n); err != nil {
+		t.Fatalf("counting access: %v", err)
+	}
+	if n != 4 {
+		t.Errorf("user_library_access has %d rows, want 4 (2 users x 2 libraries)", n)
+	}
+}
+
 // Migration 047 is the only one that drops an indexed column on the way down,
 // which SQLite refuses unless the index goes first. Exercise the round trip.
 func TestUp047_AddsAndRemovesUploadColumns(t *testing.T) {

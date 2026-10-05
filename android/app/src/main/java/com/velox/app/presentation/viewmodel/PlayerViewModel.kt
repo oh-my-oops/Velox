@@ -393,6 +393,7 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun loadPlaybackInfo() {
         viewModelScope.launch {
             _uiState.update {

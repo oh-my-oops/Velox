@@ -1,0 +1,89 @@
+{
+  "title": "Music",
+  "labels": {
+    "album": "Album",
+    "artist": "Artist",
+    "playlist": "Playlist"
+  },
+  "notFound": "This item no longer exists.",
+  "tabs": {
+    "albums": "Albums",
+    "artists": "Artists",
+    "songs": "Songs",
+    "playlists": "Playlists"
+  },
+  "search": "Search music...",
+  "sort": {
+    "title": "Title",
+    "artist": "Artist",
+    "album": "Album",
+    "year": "Year",
+    "added": "Recently added",
+    "name": "Name"
+  },
+  "empty": {
+    "library": "No music yet. An admin can add a Music library in Settings → Libraries.",
+    "search": "Nothing matches your search.",
+    "playlists": "No playlists yet. Add songs to a new playlist from any song's menu."
+  },
+  "count": {
+    "songs_one": "{{count}} song",
+    "songs_other": "{{count}} songs",
+    "albums_one": "{{count}} album",
+    "albums_other": "{{count}} albums"
+  },
+  "actions": {
+    "play": "Play",
+    "shuffle": "Shuffle",
+    "shuffleAll": "Shuffle all",
+    "playNext": "Play next",
+    "addToQueue": "Add to queue",
+    "addToPlaylist": "Add to playlist",
+    "goToAlbum": "Go to album",
+    "goToArtist": "Go to artist",
+    "removeFromPlaylist": "Remove from playlist",
+    "rename": "Rename",
+    "delete": "Delete",
+    "newPlaylist": "New playlist",
+    "create": "Create",
+    "save": "Save"
+  },
+  "album": {
+    "disc": "Disc {{n}}"
+  },
+  "artist": {
+    "albums": "Albums",
+    "appearsOn": "Appears on",
+    "readMore": "Read more",
+    "showLess": "Show less"
+  },
+  "playlist": {
+    "namePlaceholder": "Playlist name",
+    "deleteConfirm": "Delete the playlist \"{{name}}\"?",
+    "added": "Added to {{name}}",
+    "empty": "This playlist is empty. Add songs from any song's menu.",
+    "dragHint": "Drag songs to reorder"
+  },
+  "player": {
+    "nowPlaying": "Now playing",
+    "lyrics": "Lyrics",
+    "queue": "Up next",
+    "noLyrics": "No lyrics for this song",
+    "lyricsFrom": "Lyrics from LRCLIB",
+    "queueEmpty": "Nothing up next",
+    "moreInQueue": "+{{count}} more",
+    "shuffle": "Shuffle",
+    "repeat": "Repeat",
+    "repeatOne": "Repeat one",
+    "previous": "Previous",
+    "next": "Next",
+    "play": "Play",
+    "pause": "Pause",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "open": "Open player",
+    "close": "Close",
+    "remove": "Remove",
+    "failed": "Can't play this song"
+  }
+}

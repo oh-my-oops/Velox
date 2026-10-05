@@ -1,8 +1,5 @@
 package com.velox.app.presentation.viewmodel
 
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
-
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.velox.app.data.model.*
@@ -53,10 +50,6 @@ class UserProfileViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(UserProfileUiState())
     val uiState: StateFlow<UserProfileUiState> = _uiState.asStateFlow()
-
-    val currentAppLanguage: StateFlow<String> = authManager.appLanguage
-        .map { it ?: "en" }
-        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, "en")
 
     init {
         loadUserInfo()

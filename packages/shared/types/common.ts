@@ -22,7 +22,7 @@ export interface FsBrowseResponse {
 export interface ImageResource {
   url: string
   srcset: Record<string, string>
-  type: 'poster' | 'backdrop' | 'still' | 'logo'
+  type: 'poster' | 'backdrop' | 'still' | 'logo' | 'cover'
   aspect: string
   width?: number
   height?: number

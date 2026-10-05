@@ -36,10 +36,10 @@ func setupUserTestDB(t *testing.T) *sql.DB {
 			max_streaming_quality  TEXT DEFAULT 'auto',
 			theme                  TEXT DEFAULT 'dark',
 			language               TEXT DEFAULT 'en' CHECK (language IN ('en', 'vi')),
-			last_live_channel_id   INTEGER REFERENCES livetv_channels(id) ON DELETE SET NULL
+			last_live_channel_id   INTEGER REFERENCES live_channels(id) ON DELETE SET NULL
 		);
 
-		CREATE TABLE livetv_channels (
+		CREATE TABLE live_channels (
 			id INTEGER PRIMARY KEY
 		);
 
@@ -283,6 +283,41 @@ func TestUserRepo_CountAdmins(t *testing.T) {
 	}
 	if count != 1 {
 		t.Errorf("CountAdmins() = %v, want 1", count)
+	}
+}
+
+func TestUserRepo_GrantAllLibraries(t *testing.T) {
+	db := setupUserTestDB(t)
+	defer db.Close()
+
+	repo := NewUserRepo(db)
+	ctx := context.Background()
+
+	user := &model.User{
+		Username:     "testuser",
+		DisplayName:  "Test User",
+		PasswordHash: "hashedpassword",
+	}
+	if err := repo.Create(ctx, user); err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	if _, err := db.Exec("INSERT INTO libraries (id, name) VALUES (1, 'Movies'), (2, 'Music')"); err != nil {
+		t.Fatalf("inserting libraries: %v", err)
+	}
+
+	// Granting twice must not fail on the rows the first call added.
+	for i := 0; i < 2; i++ {
+		if err := repo.GrantAllLibraries(ctx, user.ID); err != nil {
+			t.Fatalf("GrantAllLibraries() call %d error = %v", i+1, err)
+		}
+	}
+
+	ids, err := repo.GetLibraryIDs(ctx, user.ID)
+	if err != nil {
+		t.Fatalf("GetLibraryIDs() error = %v", err)
+	}
+	if len(ids) != 2 {
+		t.Errorf("GetLibraryIDs() = %v, want 2 libraries", ids)
 	}
 }
 

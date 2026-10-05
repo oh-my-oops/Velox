@@ -10,6 +10,7 @@ export type Namespace =
   | 'watch'
   | 'errors'
   | 'wizard'
+  | 'music'
 
 export function useTranslation(ns: Namespace = 'common') {
   return useI18nTranslation(ns)

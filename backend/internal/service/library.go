@@ -13,6 +13,7 @@ import (
 
 type LibraryService struct {
 	repo                *repository.LibraryRepo
+	userRepo            *repository.UserRepo
 	scanJobRepo         *repository.ScanJobRepo
 	pipeline            *scanner.Pipeline
 	notificationSvc     *NotificationService
@@ -22,6 +23,14 @@ type LibraryService struct {
 	storageProviderRepo *repository.StorageProviderRepo
 	cloudScanner        *scanner.Scanner
 	cloudSecret         []byte
+	watcher             libraryWatcher
+}
+
+// libraryWatcher is the part of the file watcher that follows libraries added
+// or deleted while the server runs.
+type libraryWatcher interface {
+	AddLibrary(libraryID int64, paths []string) error
+	RemoveLibrary(libraryID int64)
 }
 
 // libraryImagemetaCoordinator is the subset of imagemeta.Service the library
@@ -32,8 +41,8 @@ type libraryImagemetaCoordinator interface {
 	InvalidatePaths(ctx context.Context, paths []string) error
 }
 
-func NewLibraryService(repo *repository.LibraryRepo, scanJobRepo *repository.ScanJobRepo, pipeline *scanner.Pipeline) *LibraryService {
-	return &LibraryService{repo: repo, scanJobRepo: scanJobRepo, pipeline: pipeline}
+func NewLibraryService(repo *repository.LibraryRepo, userRepo *repository.UserRepo, scanJobRepo *repository.ScanJobRepo, pipeline *scanner.Pipeline) *LibraryService {
+	return &LibraryService{repo: repo, userRepo: userRepo, scanJobRepo: scanJobRepo, pipeline: pipeline}
 }
 
 func (s *LibraryService) SetNotificationService(svc *NotificationService) {
@@ -62,23 +71,63 @@ func (s *LibraryService) SetCloud(registry *cloudstorage.Registry, spRepo *repos
 	s.cloudSecret = secret
 }
 
+// SetWatcher wires the file watcher, so libraries created or deleted later
+// are watched or dropped right away.
+func (s *LibraryService) SetWatcher(w libraryWatcher) {
+	s.watcher = w
+}
+
 func (s *LibraryService) List(ctx context.Context) ([]model.Library, error) {
 	return s.repo.List(ctx)
 }
 
+// ListVisible returns the libraries a user may see.
+func (s *LibraryService) ListVisible(ctx context.Context, userID int64) ([]model.Library, error) {
+	return s.repo.ListVisible(ctx, userID)
+}
+
 func (s *LibraryService) Create(ctx context.Context, name, libType string, paths []string) (*model.Library, error) {
-	return s.repo.Create(ctx, name, libType, paths)
+	lib, err := s.repo.Create(ctx, name, libType, paths)
+	if err != nil {
+		return nil, err
+	}
+	s.share(ctx, lib.ID)
+	if s.watcher != nil {
+		if err := s.watcher.AddLibrary(lib.ID, lib.Paths); err != nil {
+			log.Printf("file watcher: failed to watch library %d: %v", lib.ID, err)
+		}
+	}
+	return lib, nil
 }
 
 // CreateCloud creates a library backed by a cloud storage provider. The caller
 // is responsible for validating the URL shape against the provider before
 // persisting — the repo layer trusts its inputs.
 func (s *LibraryService) CreateCloud(ctx context.Context, name, libType string, storageProviderID int64, sourceURL string) (*model.Library, error) {
-	return s.repo.CreateCloud(ctx, name, libType, storageProviderID, sourceURL)
+	lib, err := s.repo.CreateCloud(ctx, name, libType, storageProviderID, sourceURL)
+	if err != nil {
+		return nil, err
+	}
+	s.share(ctx, lib.ID)
+	return lib, nil
+}
+
+// share gives a new library to the users who can see every other library.
+// On failure they don't see it until an admin grants it.
+func (s *LibraryService) share(ctx context.Context, libraryID int64) {
+	if err := s.userRepo.GrantToUnrestricted(ctx, libraryID); err != nil {
+		log.Printf("warning: %v", err)
+	}
 }
 
 func (s *LibraryService) Delete(ctx context.Context, id int64) error {
-	return s.repo.Delete(ctx, id)
+	if err := s.repo.Delete(ctx, id); err != nil {
+		return err
+	}
+	if s.watcher != nil {
+		s.watcher.RemoveLibrary(id)
+	}
+	return nil
 }
 
 // Scan creates a scan job and runs the pipeline asynchronously.

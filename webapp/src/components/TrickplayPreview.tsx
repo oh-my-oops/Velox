@@ -25,7 +25,6 @@ export function TrickplayPreview({
   positionX,
 }: TrickplayPreviewProps) {
   const [cues, setCues] = useState<VttCue[]>([])
-  const [currentCue, setCurrentCue] = useState<VttCue | null>(null)
   const loadedRef = useRef(false)
   const preloadedSprites = useRef<Set<string>>(new Set())
   const { accessToken } = useAuthStore()
@@ -160,18 +159,12 @@ export function TrickplayPreview({
       cancelled = true
       if (retryTimer) clearTimeout(retryTimer)
     }
-  }, [mediaId, parseVtt])
+  }, [mediaId, parseVtt, accessToken])
 
   // Find current cue based on hover time
-  useEffect(() => {
-    if (!visible || cues.length === 0) {
-      setCurrentCue(null)
-      return
-    }
-
-    const cue = cues.find((c) => currentHoverTime >= c.startTime && currentHoverTime < c.endTime)
-    setCurrentCue(cue || null)
-  }, [currentHoverTime, cues, visible])
+  const currentCue = visible
+    ? (cues.find((c) => currentHoverTime >= c.startTime && currentHoverTime < c.endTime) ?? null)
+    : null
 
   if (!visible || !currentCue) {
     return null

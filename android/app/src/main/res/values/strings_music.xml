@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="music_title">Music</string>
+    <string name="music_label_album">Album</string>
+    <string name="music_label_artist">Artist</string>
+    <string name="music_label_playlist">Playlist</string>
+    <string name="music_not_found">This item no longer exists.</string>
+    <string name="music_load_failed">Couldn\'t load music. Pull down to try again.</string>
+    <string name="music_back">Back</string>
+    <string name="music_retry">Retry</string>
+
+    <string name="music_tab_albums">Albums</string>
+    <string name="music_tab_artists">Artists</string>
+    <string name="music_tab_songs">Songs</string>
+    <string name="music_tab_playlists">Playlists</string>
+    <string name="music_search">Search music…</string>
+    <string name="music_clear_search">Clear search</string>
+
+    <string name="music_sort">Sort</string>
+    <string name="music_sort_title">Title</string>
+    <string name="music_sort_artist">Artist</string>
+    <string name="music_sort_album">Album</string>
+    <string name="music_sort_year">Year</string>
+    <string name="music_sort_added">Recently added</string>
+
+    <string name="music_empty_library">No music yet. An admin can add a Music library in Settings → Libraries.</string>
+    <string name="music_empty_search">Nothing matches your search.</string>
+    <string name="music_empty_playlists">No playlists yet. Add songs to a new playlist from any song\'s menu.</string>
+
+    <plurals name="music_count_songs">
+        <item quantity="one">%d song</item>
+        <item quantity="other">%d songs</item>
+    </plurals>
+    <plurals name="music_count_albums">
+        <item quantity="one">%d album</item>
+        <item quantity="other">%d albums</item>
+    </plurals>
+
+    <string name="music_action_play">Play</string>
+    <string name="music_action_shuffle">Shuffle</string>
+    <string name="music_action_shuffle_all">Shuffle all</string>
+    <string name="music_action_play_next">Play next</string>
+    <string name="music_action_add_to_queue">Add to queue</string>
+    <string name="music_action_add_to_playlist">Add to playlist</string>
+    <string name="music_action_go_to_album">Go to album</string>
+    <string name="music_action_go_to_artist">Go to artist</string>
+    <string name="music_action_remove_from_playlist">Remove from playlist</string>
+    <string name="music_action_rename">Rename</string>
+    <string name="music_action_delete">Delete</string>
+    <string name="music_action_new_playlist">New playlist</string>
+    <string name="music_action_create">Create</string>
+    <string name="music_action_save">Save</string>
+    <string name="music_action_cancel">Cancel</string>
+    <string name="music_action_more">More options</string>
+
+    <string name="music_album_disc">Disc %d</string>
+    <string name="music_artist_albums">Albums</string>
+    <string name="music_artist_appears_on">Appears on</string>
+    <string name="music_artist_read_more">Read more</string>
+    <string name="music_artist_show_less">Show less</string>
+
+    <string name="music_playlist_name">Playlist name</string>
+    <string name="music_playlist_delete_confirm">Delete the playlist \"%s\"?</string>
+    <string name="music_playlist_added">Added to %s</string>
+    <string name="music_playlist_empty">This playlist is empty. Add songs from any song\'s menu.</string>
+    <string name="music_playlist_reorder_hint">Long-press and drag to reorder</string>
+    <string name="music_action_failed">Something went wrong. Try again.</string>
+
+    <string name="music_player_now_playing">Now playing</string>
+    <string name="music_player_lyrics">Lyrics</string>
+    <string name="music_player_queue">Up next</string>
+    <string name="music_player_no_lyrics">No lyrics for this song</string>
+    <string name="music_player_lyrics_from">Lyrics from LRCLIB</string>
+    <string name="music_player_queue_empty">Nothing up next</string>
+    <string name="music_player_more_in_queue">+%d more</string>
+    <string name="music_player_shuffle">Shuffle</string>
+    <string name="music_player_repeat">Repeat</string>
+    <string name="music_player_repeat_one">Repeat one</string>
+    <string name="music_player_previous">Previous</string>
+    <string name="music_player_next">Next</string>
+    <string name="music_player_play">Play</string>
+    <string name="music_player_pause">Pause</string>
+    <string name="music_player_open">Open player</string>
+    <string name="music_player_close">Close</string>
+    <string name="music_player_remove">Remove</string>
+    <string name="music_player_failed">Can\'t play this song</string>
+
+    <string name="music_notification_channel">Music playback</string>
+</resources>

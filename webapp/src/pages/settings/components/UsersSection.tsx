@@ -1,7 +1,15 @@
 import { useState } from 'react'
 import { LuPlus } from 'react-icons/lu'
 import { useAuthStore } from '@/stores/auth'
-import { useUsers, useCreateUser, useUpdateUser, useDeleteUser } from '@/hooks/stores/useUsers'
+import {
+  useUsers,
+  useCreateUser,
+  useUpdateUser,
+  useDeleteUser,
+  useLibraryAccess,
+  useSetLibraryAccess,
+} from '@/hooks/stores/useUsers'
+import { useLibraries } from '@/hooks/stores/useMedia'
 import { SectionHeader, Field, Modal, ErrorMsg, Spinner, inputClass, inputDisabled } from './shared'
 import type { User } from '@/types/api'
 import { useTranslation } from '@/hooks/useTranslation'
@@ -37,10 +45,18 @@ export function UsersSection() {
             <table className="w-full">
               <thead className="border-b border-netflix-gray bg-netflix-black/50">
                 <tr>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-400">{t('users.table.user')}</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-400">{t('users.table.role')}</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-400">{t('users.table.created')}</th>
-                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-400">{t('users.table.actions')}</th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-400">
+                    {t('users.table.user')}
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-400">
+                    {t('users.table.role')}
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-400">
+                    {t('users.table.created')}
+                  </th>
+                  <th className="px-4 py-3 text-left text-xs font-medium text-gray-400">
+                    {t('users.table.actions')}
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -195,15 +211,21 @@ function CreateUserModal({ onClose }: { onClose: () => void }) {
 
 function EditUserModal({ user, onClose }: { user: User; onClose: () => void }) {
   const { t } = useTranslation('settings')
-  const { mutate: updateUser, isPending } = useUpdateUser()
+  const { mutateAsync: updateUser, isPending } = useUpdateUser()
+  const { mutateAsync: setLibraryAccess, isPending: isSavingAccess } = useSetLibraryAccess()
+  const { data: libraries } = useLibraries()
+  const { data: access } = useLibraryAccess(user.id)
   const [form, setForm] = useState({
     display_name: user.display_name || '',
     is_admin: user.is_admin,
     password: '',
   })
+  // null until a library is ticked or unticked, so the saved access shows until then.
+  const [libraryIds, setLibraryIds] = useState<number[] | null>(null)
+  const checkedIds = libraryIds ?? access?.library_ids ?? []
   const [error, setError] = useState('')
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
     const data: { display_name?: string; is_admin?: boolean; password?: string } = {
@@ -217,10 +239,16 @@ function EditUserModal({ user, onClose }: { user: User; onClose: () => void }) {
       }
       data.password = form.password
     }
-    updateUser(
-      { id: user.id, data },
-      { onSuccess: onClose, onError: (err: Error) => setError(err.message) },
-    )
+    try {
+      await updateUser({ id: user.id, data })
+      // Admins see every library, so their list is left as it is.
+      if (libraryIds && !form.is_admin) {
+        await setLibraryAccess({ userId: user.id, libraryIds })
+      }
+      onClose()
+    } catch (err) {
+      setError((err as Error).message)
+    }
   }
 
   return (
@@ -259,6 +287,33 @@ function EditUserModal({ user, onClose }: { user: User; onClose: () => void }) {
             {t('users.fields.administrator')}
           </label>
         </div>
+        {!form.is_admin && libraries && access && (
+          <Field label={t('users.fields.libraries')}>
+            <div className="space-y-2">
+              {libraries.map((lib) => (
+                <div key={lib.id} className="flex items-center gap-3">
+                  <input
+                    type="checkbox"
+                    id={`edit_library_${lib.id}`}
+                    checked={checkedIds.includes(lib.id)}
+                    onChange={(e) =>
+                      setLibraryIds(
+                        e.target.checked
+                          ? [...checkedIds, lib.id]
+                          : checkedIds.filter((id) => id !== lib.id),
+                      )
+                    }
+                    className="h-4 w-4 rounded"
+                  />
+                  <label htmlFor={`edit_library_${lib.id}`} className="text-sm text-gray-300">
+                    {lib.name}
+                  </label>
+                </div>
+              ))}
+              <p className="text-xs text-gray-500">{t('users.librariesHint')}</p>
+            </div>
+          </Field>
+        )}
         <div className="flex justify-end gap-3 pt-2">
           <button
             type="button"
@@ -269,10 +324,10 @@ function EditUserModal({ user, onClose }: { user: User; onClose: () => void }) {
           </button>
           <button
             type="submit"
-            disabled={isPending}
+            disabled={isPending || isSavingAccess}
             className="rounded bg-netflix-red px-4 py-2 font-semibold text-white hover:bg-netflix-red-hover disabled:opacity-50"
           >
-            {isPending ? t('users.modals.saving') : t('users.modals.save')}
+            {isPending || isSavingAccess ? t('users.modals.saving') : t('users.modals.save')}
           </button>
         </div>
       </form>

@@ -59,7 +59,16 @@ func scanLibrary(row interface{ Scan(...any) error }) (model.Library, error) {
 }
 
 func (r *LibraryRepo) List(ctx context.Context) ([]model.Library, error) {
-	rows, err := r.db.QueryContext(ctx, "SELECT "+libraryColumns+" FROM libraries ORDER BY name")
+	return r.list(ctx, "")
+}
+
+// ListVisible returns the libraries a user may see.
+func (r *LibraryRepo) ListVisible(ctx context.Context, userID int64) ([]model.Library, error) {
+	return r.list(ctx, " WHERE id IN "+visibleLibraries("?"), userID)
+}
+
+func (r *LibraryRepo) list(ctx context.Context, where string, args ...any) ([]model.Library, error) {
+	rows, err := r.db.QueryContext(ctx, "SELECT "+libraryColumns+" FROM libraries"+where+" ORDER BY name", args...)
 	if err != nil {
 		return nil, err
 	}

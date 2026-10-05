@@ -413,7 +413,7 @@ func (h *MetadataHandler) deleteImage(w http.ResponseWriter, r *http.Request, en
 // GET /api/images/local/{type}/{id}/{filename}
 func (h *MetadataHandler) ServeLocalImage(w http.ResponseWriter, r *http.Request) {
 	entityType := r.PathValue("type")
-	if entityType != "media" && entityType != "series" {
+	if entityType != "media" && entityType != "series" && entityType != "album" && entityType != "artist" {
 		respondError(w, http.StatusBadRequest, "invalid type")
 		return
 	}

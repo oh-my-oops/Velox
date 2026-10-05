@@ -1,0 +1,87 @@
+{
+  "title": "Âm nhạc",
+  "labels": {
+    "album": "Album",
+    "artist": "Nghệ sĩ",
+    "playlist": "Playlist"
+  },
+  "notFound": "Mục này không còn tồn tại.",
+  "tabs": {
+    "albums": "Album",
+    "artists": "Nghệ sĩ",
+    "songs": "Bài hát",
+    "playlists": "Playlist"
+  },
+  "search": "Tìm nhạc...",
+  "sort": {
+    "title": "Tên",
+    "artist": "Nghệ sĩ",
+    "album": "Album",
+    "year": "Năm",
+    "added": "Mới thêm",
+    "name": "Tên"
+  },
+  "empty": {
+    "library": "Chưa có nhạc. Quản trị viên có thể thêm thư viện Nhạc trong Cài đặt → Thư viện.",
+    "search": "Không tìm thấy kết quả.",
+    "playlists": "Chưa có playlist. Mở menu của một bài hát để thêm vào playlist mới."
+  },
+  "count": {
+    "songs_other": "{{count}} bài hát",
+    "albums_other": "{{count}} album"
+  },
+  "actions": {
+    "play": "Phát",
+    "shuffle": "Trộn bài",
+    "shuffleAll": "Trộn tất cả",
+    "playNext": "Phát tiếp theo",
+    "addToQueue": "Thêm vào hàng đợi",
+    "addToPlaylist": "Thêm vào playlist",
+    "goToAlbum": "Xem album",
+    "goToArtist": "Xem nghệ sĩ",
+    "removeFromPlaylist": "Xoá khỏi playlist",
+    "rename": "Đổi tên",
+    "delete": "Xoá",
+    "newPlaylist": "Playlist mới",
+    "create": "Tạo",
+    "save": "Lưu"
+  },
+  "album": {
+    "disc": "Đĩa {{n}}"
+  },
+  "artist": {
+    "albums": "Album",
+    "appearsOn": "Có mặt trong",
+    "readMore": "Xem thêm",
+    "showLess": "Thu gọn"
+  },
+  "playlist": {
+    "namePlaceholder": "Tên playlist",
+    "deleteConfirm": "Xoá playlist \"{{name}}\"?",
+    "added": "Đã thêm vào {{name}}",
+    "empty": "Playlist này đang trống. Mở menu của một bài hát để thêm vào.",
+    "dragHint": "Kéo thả để sắp xếp bài"
+  },
+  "player": {
+    "nowPlaying": "Đang phát",
+    "lyrics": "Lời bài hát",
+    "queue": "Tiếp theo",
+    "noLyrics": "Bài này chưa có lời",
+    "lyricsFrom": "Lời từ LRCLIB",
+    "queueEmpty": "Không còn bài nào tiếp theo",
+    "moreInQueue": "+{{count}} bài nữa",
+    "shuffle": "Trộn bài",
+    "repeat": "Lặp lại",
+    "repeatOne": "Lặp một bài",
+    "previous": "Bài trước",
+    "next": "Bài tiếp",
+    "play": "Phát",
+    "pause": "Tạm dừng",
+    "mute": "Tắt tiếng",
+    "unmute": "Bật tiếng",
+    "open": "Mở trình phát",
+    "close": "Đóng",
+    "remove": "Xoá",
+    "failed": "Không phát được bài này"
+  }
+}

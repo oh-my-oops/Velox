@@ -59,7 +59,7 @@ class AuthRepositoryImpl @Inject constructor(
                 )
             } else {
                 val errorBody = response.errorBody()?.string()
-                Result.failure(Exception(errorBody ?: "Login failed"))
+                Result.failure(Exception(apiErrorMessage(errorBody) ?: "Login failed"))
             }
         } catch (e: Exception) {
             Result.failure(e)
@@ -175,7 +175,7 @@ class AuthRepositoryImpl @Inject constructor(
                 Result.success(Unit)
             } else {
                 val errorBody = response.errorBody()?.string()
-                Result.failure(Exception(errorBody ?: "Password change failed"))
+                Result.failure(Exception(apiErrorMessage(errorBody) ?: "Password change failed"))
             }
         } catch (e: Exception) {
             Result.failure(e)

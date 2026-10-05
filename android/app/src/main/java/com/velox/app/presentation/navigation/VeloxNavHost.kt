@@ -1,15 +1,23 @@
 package com.velox.app.presentation.navigation
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.dialog
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.velox.app.data.api.AuthManager
@@ -28,14 +36,32 @@ import com.velox.app.presentation.ui.screens.settings.SettingsScreen
 import com.velox.app.presentation.ui.screens.settings.ProfileScreen
 import com.velox.app.presentation.ui.screens.settings.NotificationsScreen
 import com.velox.app.presentation.ui.screens.splash.SplashScreen
+import com.velox.app.presentation.ui.screens.music.MusicAddToPlaylistDialog
+import com.velox.app.presentation.ui.screens.music.MusicAlbumScreen
+import com.velox.app.presentation.ui.screens.music.MusicArtistScreen
+import com.velox.app.presentation.ui.screens.music.MusicPlaylistScreen
+import com.velox.app.presentation.ui.screens.music.MusicScreen
+import com.velox.app.presentation.ui.screens.music.NowPlayingScreen
+import com.velox.app.presentation.ui.screens.music.components.MusicMiniPlayer
+import com.velox.app.presentation.viewmodel.music.MusicPlayerViewModel
 
 private val mainTabs = listOf(
     Screen.Home.route,
     Screen.Movies.route,
     Screen.Series.route,
+    Screen.Music.route,
     Screen.LiveTv.route,
     Screen.Browse.route,
     Screen.Favorites.route,
+)
+
+// Full-screen routes, where the music mini player stays hidden.
+private val noMiniPlayerRoutes = setOf(
+    Screen.Splash.route,
+    Screen.Login.route,
+    Screen.Player.route,
+    Screen.LiveTvPlayer.route,
+    Screen.MusicPlayer.route,
 )
 
 @Suppress("UNUSED_PARAMETER")
@@ -44,28 +70,62 @@ fun VeloxNavHost(
     navController: NavHostController = rememberNavController(),
     authManager: AuthManager,
     startDestination: String = Screen.Splash.route,
+    // Set when the music notification opened the app.
+    openMusicPlayer: Boolean = false,
+    onMusicPlayerOpened: () -> Unit = {},
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = navBackStackEntry?.destination?.route
+    val route = navBackStackEntry?.destination?.route
+    // A dialog shows over the screen below it, which keeps its bars.
+    val currentRoute = if (route == Screen.MusicAddToPlaylist.route) navController.previousBackStackEntry?.destination?.route else route
+
+    val music: MusicPlayerViewModel = hiltViewModel()
+    val musicState by music.state.collectAsStateWithLifecycle()
+    val hasMusicLibrary by music.hasMusicLibrary.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { music.onAppStart() }
+
+    LaunchedEffect(openMusicPlayer, currentRoute) {
+        if (!openMusicPlayer || currentRoute == null || currentRoute == Screen.Splash.route) return@LaunchedEffect
+        onMusicPlayerOpened()
+        if (currentRoute != Screen.Login.route && currentRoute != Screen.MusicPlayer.route) {
+            navController.navigate(Screen.MusicPlayer.route)
+        }
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         bottomBar = {
-            if (currentRoute in mainTabs) {
-                VeloxBottomTabBar(
-                    currentRoute = currentRoute,
-                    onTabClick = { screen ->
-                        if (currentRoute != screen.route) {
-                            navController.navigate(screen.route) {
-                                popUpTo(Screen.Home.route) {
-                                    saveState = true
+            val showTabs = currentRoute in mainTabs
+            Column {
+                if (musicState.current != null && currentRoute != null && currentRoute !in noMiniPlayerRoutes) {
+                    val progress by music.progress.collectAsStateWithLifecycle()
+                    MusicMiniPlayer(
+                        state = musicState,
+                        progress = if (progress.durationMs > 0) progress.positionMs.toFloat() / progress.durationMs else 0f,
+                        onOpen = { navController.navigate(Screen.MusicPlayer.route) },
+                        onTogglePlay = music::togglePlay,
+                        onNext = music::next,
+                        // Without the tab bar under it, it sits above the system bar.
+                        modifier = if (showTabs) Modifier else Modifier.navigationBarsPadding(),
+                    )
+                }
+                if (showTabs) {
+                    VeloxBottomTabBar(
+                        currentRoute = currentRoute,
+                        showMusic = hasMusicLibrary,
+                        onTabClick = { screen ->
+                            if (currentRoute != screen.route) {
+                                navController.navigate(screen.route) {
+                                    popUpTo(Screen.Home.route) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
                                 }
-                                launchSingleTop = true
-                                restoreState = true
                             }
-                        }
-                    },
-                )
+                        },
+                    )
+                }
             }
         },
     ) { padding ->
@@ -148,6 +208,13 @@ fun VeloxNavHost(
                             restoreState = true
                         }
                     },
+                    onNavigateToMusic = {
+                        navController.navigate(Screen.Music.route) {
+                            popUpTo(Screen.Home.route) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
                 )
             }
 
@@ -210,6 +277,24 @@ fun VeloxNavHost(
                     onChannelClick = { channelId ->
                         navController.navigate(Screen.LiveTvPlayer.createRoute(channelId))
                     },
+                    onNotificationsClick = {
+                        navController.navigate(Screen.Notifications.route)
+                    },
+                    onSearchClick = {
+                        navController.navigate(Screen.Search.route)
+                    },
+                    onSettingsClick = {
+                        navController.navigate(Screen.Settings.route)
+                    },
+                )
+            }
+
+            composable(Screen.Music.route) {
+                MusicScreen(
+                    onAlbumClick = { navController.navigate(Screen.MusicAlbum.createRoute(it)) },
+                    onArtistClick = { navController.navigate(Screen.MusicArtist.createRoute(it)) },
+                    onPlaylistClick = { navController.navigate(Screen.MusicPlaylist.createRoute(it)) },
+                    onAddToPlaylist = { navController.navigate(Screen.MusicAddToPlaylist.createRoute(it)) },
                     onNotificationsClick = {
                         navController.navigate(Screen.Notifications.route)
                     },
@@ -310,6 +395,66 @@ fun VeloxNavHost(
                     channelId = channelId,
                     onBackClick = { navController.popBackStack() }
                 )
+            }
+
+            // Music
+            composable(
+                route = Screen.MusicAlbum.route,
+                arguments = listOf(navArgument("albumId") { type = NavType.LongType }),
+            ) {
+                MusicAlbumScreen(
+                    onBack = { navController.popBackStack() },
+                    onArtistClick = { navController.navigate(Screen.MusicArtist.createRoute(it)) },
+                    onAddToPlaylist = { navController.navigate(Screen.MusicAddToPlaylist.createRoute(it)) },
+                )
+            }
+
+            composable(
+                route = Screen.MusicArtist.route,
+                arguments = listOf(navArgument("artistId") { type = NavType.LongType }),
+            ) {
+                MusicArtistScreen(
+                    onBack = { navController.popBackStack() },
+                    onAlbumClick = { navController.navigate(Screen.MusicAlbum.createRoute(it)) },
+                )
+            }
+
+            composable(
+                route = Screen.MusicPlaylist.route,
+                arguments = listOf(navArgument("playlistId") { type = NavType.LongType }),
+            ) {
+                MusicPlaylistScreen(
+                    onBack = { navController.popBackStack() },
+                    onAlbumClick = { navController.navigate(Screen.MusicAlbum.createRoute(it)) },
+                    onArtistClick = { navController.navigate(Screen.MusicArtist.createRoute(it)) },
+                    onAddToPlaylist = { navController.navigate(Screen.MusicAddToPlaylist.createRoute(it)) },
+                )
+            }
+
+            composable(
+                route = Screen.MusicPlayer.route,
+                enterTransition = { slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Up) },
+                popExitTransition = { slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Down) },
+            ) {
+                NowPlayingScreen(
+                    onClose = { navController.popBackStack() },
+                    // The player gives way to the page it links to.
+                    onAlbumClick = {
+                        navController.popBackStack()
+                        navController.navigate(Screen.MusicAlbum.createRoute(it))
+                    },
+                    onArtistClick = {
+                        navController.popBackStack()
+                        navController.navigate(Screen.MusicArtist.createRoute(it))
+                    },
+                )
+            }
+
+            dialog(
+                route = Screen.MusicAddToPlaylist.route,
+                arguments = listOf(navArgument("trackIds") { type = NavType.StringType }),
+            ) {
+                MusicAddToPlaylistDialog(onDismiss = { navController.popBackStack() })
             }
 
             // Settings

@@ -4,6 +4,18 @@ import com.velox.app.data.dto.livetv.LiveChannelDto
 import com.velox.app.data.dto.livetv.LiveGroupDto
 import com.velox.app.data.dto.livetv.LiveProgramDto
 import com.velox.app.data.dto.livetv.ToggleHiddenResponse
+import com.velox.app.data.dto.music.CreateMusicPlaylistRequest
+import com.velox.app.data.dto.music.MusicAlbumDetailDto
+import com.velox.app.data.dto.music.MusicAlbumDto
+import com.velox.app.data.dto.music.MusicArtistDetailDto
+import com.velox.app.data.dto.music.MusicArtistDto
+import com.velox.app.data.dto.music.MusicLyricsResponse
+import com.velox.app.data.dto.music.MusicPlaylistDetailDto
+import com.velox.app.data.dto.music.MusicPlaylistDto
+import com.velox.app.data.dto.music.MusicPlaylistTracksRequest
+import com.velox.app.data.dto.music.MusicTrackDto
+import com.velox.app.data.dto.music.RenameMusicPlaylistRequest
+import com.velox.app.data.dto.music.ReorderMusicPlaylistRequest
 import com.velox.app.data.model.*
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
@@ -285,7 +297,7 @@ interface VeloxApi {
     suspend fun getLibraryStats(): Response<DataWrapper<List<LibraryStatsDto>>>
 
     // Admin - Libraries
-    @POST("admin/libraries")
+    @POST("libraries")
     suspend fun createLibrary(
         @Body request: CreateLibraryRequest,
     ): Response<DataWrapper<LibraryDto>>
@@ -296,12 +308,12 @@ interface VeloxApi {
         @Body request: UpdateLibraryRequest,
     ): Response<DataWrapper<LibraryDto>>
 
-    @DELETE("admin/libraries/{id}")
+    @DELETE("libraries/{id}")
     suspend fun deleteLibrary(
         @Path("id") libraryId: Int,
     ): Response<MessageResponse>
 
-    @POST("admin/libraries/{id}/scan")
+    @POST("libraries/{id}/scan")
     suspend fun scanLibrary(
         @Path("id") libraryId: Int,
         @Query("force") force: Boolean? = null,
@@ -568,4 +580,75 @@ interface VeloxApi {
         @Path("fileId") fileId: Int,
         @Path("subId") subId: Int,
     ): Response<okhttp3.ResponseBody>
+
+    // Music
+    @GET("music/albums")
+    suspend fun getMusicAlbums(
+        @Query("search") search: String? = null,
+        @Query("sort") sort: String? = null,
+        @Query("limit") limit: Int,
+        @Query("offset") offset: Int,
+    ): Response<DataWrapper<List<MusicAlbumDto>>>
+
+    @GET("music/albums/{id}")
+    suspend fun getMusicAlbum(@Path("id") albumId: Long): Response<DataWrapper<MusicAlbumDetailDto>>
+
+    @GET("music/artists")
+    suspend fun getMusicArtists(
+        @Query("search") search: String? = null,
+        @Query("sort") sort: String? = null,
+        @Query("limit") limit: Int,
+        @Query("offset") offset: Int,
+    ): Response<DataWrapper<List<MusicArtistDto>>>
+
+    @GET("music/artists/{id}")
+    suspend fun getMusicArtist(@Path("id") artistId: Long): Response<DataWrapper<MusicArtistDetailDto>>
+
+    @GET("music/tracks")
+    suspend fun getMusicTracks(
+        @Query("search") search: String? = null,
+        @Query("sort") sort: String? = null,
+        @Query("artist_id") artistId: Long? = null,
+        @Query("limit") limit: Int,
+        @Query("offset") offset: Int,
+    ): Response<DataWrapper<List<MusicTrackDto>>>
+
+    @GET("music/tracks/{id}/lyrics")
+    suspend fun getMusicLyrics(@Path("id") trackId: Long): Response<MusicLyricsResponse>
+
+    @GET("music/playlists")
+    suspend fun getMusicPlaylists(): Response<DataWrapper<List<MusicPlaylistDto>>>
+
+    @POST("music/playlists")
+    suspend fun createMusicPlaylist(@Body request: CreateMusicPlaylistRequest): Response<DataWrapper<MusicPlaylistDto>>
+
+    @GET("music/playlists/{id}")
+    suspend fun getMusicPlaylist(@Path("id") playlistId: Long): Response<DataWrapper<MusicPlaylistDetailDto>>
+
+    @PATCH("music/playlists/{id}")
+    suspend fun renameMusicPlaylist(
+        @Path("id") playlistId: Long,
+        @Body request: RenameMusicPlaylistRequest,
+    ): Response<MessageResponse>
+
+    @DELETE("music/playlists/{id}")
+    suspend fun deleteMusicPlaylist(@Path("id") playlistId: Long): Response<MessageResponse>
+
+    @POST("music/playlists/{id}/tracks")
+    suspend fun addMusicPlaylistTracks(
+        @Path("id") playlistId: Long,
+        @Body request: MusicPlaylistTracksRequest,
+    ): Response<MessageResponse>
+
+    @PUT("music/playlists/{id}/tracks")
+    suspend fun reorderMusicPlaylist(
+        @Path("id") playlistId: Long,
+        @Body request: ReorderMusicPlaylistRequest,
+    ): Response<MessageResponse>
+
+    @DELETE("music/playlists/{id}/tracks/{itemId}")
+    suspend fun removeMusicPlaylistItem(
+        @Path("id") playlistId: Long,
+        @Path("itemId") itemId: Long,
+    ): Response<MessageResponse>
 }

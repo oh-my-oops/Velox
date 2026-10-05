@@ -367,6 +367,7 @@
   },
   "users": {
     "noUsers": "No users found",
+    "librariesHint": "New libraries are shared automatically only with users who can see every library.",
     "table": {
       "user": "User",
       "role": "Role",
@@ -389,7 +390,8 @@
       "displayName": "Display Name",
       "password": "Password *",
       "newPassword": "New Password (optional)",
-      "administrator": "Administrator"
+      "administrator": "Administrator",
+      "libraries": "Libraries"
     },
     "modals": {
       "add": "Add User",

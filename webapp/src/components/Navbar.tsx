@@ -8,11 +8,13 @@ import { useAuthStore } from '@/stores/auth'
 import { useLogout } from '@/hooks/stores/useAuth'
 import { useTranslation } from '@/hooks/useTranslation'
 import { useUIStore } from '@/stores/ui'
+import { useHasMusicLibrary } from '@/hooks/stores/useMusic'
 
 const navItems = [
   { labelKey: 'nav.home', path: '/' },
   { labelKey: 'nav.movies', path: '/movies' },
   { labelKey: 'nav.series', path: '/series' },
+  { labelKey: 'nav.music', path: '/music' },
   { labelKey: 'nav.liveTv', path: '/livetv', isLive: true },
   { labelKey: 'nav.browse', path: '/browse' },
 ]
@@ -24,6 +26,8 @@ export function Navbar() {
   const { mutate: logout } = useLogout()
   const { isSearchOpen, toggleSearch } = useUIStore()
   const { t } = useTranslation('navigation')
+  const hasMusic = useHasMusicLibrary()
+  const items = navItems.filter((item) => item.path !== '/music' || hasMusic)
 
   const [scrolled, setScrolled] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -91,7 +95,7 @@ export function Navbar() {
             <Logo size="sm" className="shrink-0" />
             {isAuthenticated && (
               <nav className="hidden items-center gap-7 lg:flex">
-                {navItems.map((item) => {
+                {items.map((item) => {
                   const isActive = location.pathname === item.path
                   return (
                     <Link

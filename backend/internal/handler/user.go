@@ -150,6 +150,27 @@ type setLibraryAccessReq struct {
 	LibraryIDs []int64 `json:"library_ids"`
 }
 
+// GetLibraryAccess returns which libraries a user can access (admin only)
+func (h *UserHandler) GetLibraryAccess(w http.ResponseWriter, r *http.Request) {
+	userID, err := parseID(r, "id")
+	if err != nil {
+		respondError(w, http.StatusBadRequest, "invalid id")
+		return
+	}
+
+	ids, err := h.authSvc.GetLibraryAccess(r.Context(), userID)
+	if err != nil {
+		if errors.Is(err, service.ErrNotFound) {
+			respondError(w, http.StatusNotFound, "user not found")
+			return
+		}
+		respondError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	respondJSON(w, http.StatusOK, map[string][]int64{"library_ids": ids})
+}
+
 // SetLibraryAccess sets which libraries a user can access (admin only)
 func (h *UserHandler) SetLibraryAccess(w http.ResponseWriter, r *http.Request) {
 	userID, err := parseID(r, "id")

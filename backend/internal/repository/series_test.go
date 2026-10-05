@@ -496,7 +496,7 @@ func TestSeriesRepo_Search(t *testing.T) {
 	s3 := &model.Series{LibraryID: 1, Title: "The Office"}
 	require.NoError(t, repo.Create(ctx, s3))
 
-	results, err := repo.Search(ctx, "Bad", 10)
+	results, err := repo.Search(ctx, "Bad", 10, 0)
 	require.NoError(t, err)
 	assert.Len(t, results, 1)
 	assert.Equal(t, "Breaking Bad", results[0].Title)
@@ -511,7 +511,7 @@ func TestSeriesRepo_Search_NoResults(t *testing.T) {
 	s := &model.Series{LibraryID: 1, Title: "Breaking Bad"}
 	require.NoError(t, repo.Create(ctx, s))
 
-	results, err := repo.Search(ctx, " nonexistent ", 10)
+	results, err := repo.Search(ctx, " nonexistent ", 10, 0)
 	require.NoError(t, err)
 	assert.Len(t, results, 0)
 }
@@ -527,7 +527,7 @@ func TestSeriesRepo_Search_Limit(t *testing.T) {
 		require.NoError(t, repo.Create(ctx, s))
 	}
 
-	results, err := repo.Search(ctx, "Series", 3)
+	results, err := repo.Search(ctx, "Series", 3, 0)
 	require.NoError(t, err)
 	assert.Len(t, results, 3)
 }

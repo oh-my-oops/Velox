@@ -36,8 +36,8 @@ type Watcher struct {
 }
 
 // New creates a new file watcher.
-//   - onFileCreated is called (after debounce) when a new video file appears.
-//   - onFileRemoved is called when a video file is deleted.
+//   - onFileCreated is called (after debounce) when a new video or audio file appears.
+//   - onFileRemoved is called when a video or audio file is deleted.
 func New(
 	onFileCreated func(libraryID int64, path string),
 	onFileRemoved func(libraryID int64, path string),
@@ -158,7 +158,7 @@ func (w *Watcher) handleEvent(event fsnotify.Event) {
 			return
 		}
 
-		if !scanner.IsVideoFile(path) {
+		if !isMediaFile(path) {
 			return
 		}
 
@@ -175,7 +175,7 @@ func (w *Watcher) handleEvent(event fsnotify.Event) {
 		w.debounceCreate(libraryID, path)
 
 	case event.Op&fsnotify.Remove != 0:
-		if !scanner.IsVideoFile(path) {
+		if !isMediaFile(path) {
 			return
 		}
 
@@ -189,7 +189,7 @@ func (w *Watcher) handleEvent(event fsnotify.Event) {
 		}
 
 	case event.Op&fsnotify.Rename != 0:
-		if !scanner.IsVideoFile(path) {
+		if !isMediaFile(path) {
 			return
 		}
 
@@ -221,6 +221,11 @@ func (w *Watcher) handleEvent(event fsnotify.Event) {
 	case event.Op&fsnotify.Write != 0:
 		// Ignore write events — files are indexed on CREATE.
 	}
+}
+
+// isMediaFile reports whether a path is a file any library type indexes.
+func isMediaFile(path string) bool {
+	return scanner.IsVideoFile(path) || scanner.IsAudioFile(path)
 }
 
 func (w *Watcher) debounceCreate(libraryID int64, path string) {

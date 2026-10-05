@@ -5,7 +5,7 @@ package model
 type Library struct {
 	ID                int64    `json:"id"`
 	Name              string   `json:"name"`
-	Type              string   `json:"type"`  // "movies" | "tvshows" | "mixed" | "anime"
+	Type              string   `json:"type"`  // "movies" | "tvshows" | "mixed" | "anime" | "music"
 	Paths             []string `json:"paths"` // local roots; ignored when cloud-backed
 	StorageProviderID *int64   `json:"storage_provider_id,omitempty"`
 	SourceURL         *string  `json:"source_url,omitempty"`
@@ -17,6 +17,7 @@ const (
 	LibraryTypeTVShows = "tvshows"
 	LibraryTypeMixed   = "mixed"
 	LibraryTypeAnime   = "anime"
+	LibraryTypeMusic   = "music"
 )
 
 // IsCloudLibrary reports whether this library is backed by a cloud provider.

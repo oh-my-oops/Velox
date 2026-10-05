@@ -7,6 +7,7 @@ import (
 
 	"github.com/thawng/velox/internal/handler"
 	"github.com/thawng/velox/internal/middleware"
+	"github.com/thawng/velox/internal/repository"
 )
 
 var authSkipPaths = []string{
@@ -80,8 +81,17 @@ func (app *serverApp) newMux() *http.ServeMux {
 	app.registerAppVersionRoutes(mux)
 	app.registerDownloadRoutes(mux)
 	app.registerLiveTVRoutes(mux)
+	app.handlers.music.RegisterRoutes(mux, app.visible)
 
 	return mux
+}
+
+// visible wraps a route so it only serves the item that the path value param
+// names when the signed-in user may see its library.
+func (app *serverApp) visible(item repository.AccessItem, param string) func(http.Handler) http.Handler {
+	return middleware.RequireVisible(param, func(ctx context.Context, userID, id int64) (bool, error) {
+		return app.repos.user.CanSee(ctx, userID, item, id)
+	})
 }
 
 func (app *serverApp) registerLiveTVRoutes(mux *http.ServeMux) {
@@ -122,6 +132,7 @@ func (app *serverApp) registerAdminUserRoutes(mux *http.ServeMux) {
 	mux.Handle("POST /api/users", middleware.RequireAdmin(http.HandlerFunc(app.handlers.user.Create)))
 	mux.Handle("PATCH /api/users/{id}", middleware.RequireAdmin(http.HandlerFunc(app.handlers.user.Update)))
 	mux.Handle("DELETE /api/users/{id}", middleware.RequireAdmin(http.HandlerFunc(app.handlers.user.Delete)))
+	mux.Handle("GET /api/users/{id}/library-access", middleware.RequireAdmin(http.HandlerFunc(app.handlers.user.GetLibraryAccess)))
 	mux.Handle("PUT /api/users/{id}/library-access", middleware.RequireAdmin(http.HandlerFunc(app.handlers.user.SetLibraryAccess)))
 	mux.Handle("GET /api/admin/fs/browse", middleware.RequireAdmin(http.HandlerFunc(handler.FSBrowse)))
 }
@@ -201,46 +212,53 @@ func (app *serverApp) registerLibraryRoutes(mux *http.ServeMux) {
 }
 
 func (app *serverApp) registerProfileRoutes(mux *http.ServeMux) {
+	media := app.visible(repository.AccessMedia, "mediaId")
 	mux.HandleFunc("GET /api/profile", app.handlers.profile.GetProfile)
 	mux.HandleFunc("PATCH /api/profile", app.handlers.profile.UpdateProfile)
 	mux.HandleFunc("GET /api/profile/preferences", app.handlers.profile.GetPreferences)
 	mux.HandleFunc("PUT /api/profile/preferences", app.handlers.profile.UpdatePreferences)
-	mux.HandleFunc("GET /api/profile/progress/{mediaId}", app.handlers.profile.GetProgress)
-	mux.HandleFunc("PUT /api/profile/progress/{mediaId}", app.handlers.profile.UpdateProgress)
+	mux.Handle("GET /api/profile/progress/{mediaId}", media(http.HandlerFunc(app.handlers.profile.GetProgress)))
+	mux.Handle("PUT /api/profile/progress/{mediaId}", media(http.HandlerFunc(app.handlers.profile.UpdateProgress)))
 	mux.HandleFunc("GET /api/profile/favorites", app.handlers.profile.ListFavorites)
 	mux.HandleFunc("GET /api/profile/favorites/alphabet", app.handlers.profile.GetFavoritesAlphabet)
-	mux.HandleFunc("POST /api/profile/favorites/{mediaId}", app.handlers.profile.ToggleFavorite)
+	mux.Handle("POST /api/profile/favorites/{mediaId}", media(http.HandlerFunc(app.handlers.profile.ToggleFavorite)))
 	mux.HandleFunc("GET /api/profile/recently-watched", app.handlers.profile.ListRecentlyWatched)
 	mux.HandleFunc("GET /api/profile/continue-watching", app.handlers.profile.ContinueWatching)
 	mux.HandleFunc("GET /api/profile/next-up", app.handlers.profile.NextUp)
-	mux.HandleFunc("DELETE /api/profile/progress/{mediaId}/dismiss", app.handlers.profile.DismissProgress)
+	mux.Handle("DELETE /api/profile/progress/{mediaId}/dismiss", media(http.HandlerFunc(app.handlers.profile.DismissProgress)))
 }
 
 func (app *serverApp) registerDiscoveryRoutes(mux *http.ServeMux) {
+	media := app.visible(repository.AccessMedia, "id")
+	series := app.visible(repository.AccessSeries, "id")
 	mux.HandleFunc("GET /api/browse", app.handlers.browse.Browse)
 	mux.HandleFunc("GET /api/genres", app.handlers.catalog.ListGenres)
-	mux.HandleFunc("GET /api/media/{id}/genres", app.handlers.catalog.ListMediaGenres)
-	mux.HandleFunc("GET /api/media/{id}/credits", app.handlers.catalog.ListMediaCredits)
-	mux.HandleFunc("GET /api/series/{id}/genres", app.handlers.catalog.ListSeriesGenres)
-	mux.HandleFunc("GET /api/series/{id}/credits", app.handlers.catalog.ListSeriesCredits)
+	mux.Handle("GET /api/media/{id}/genres", media(http.HandlerFunc(app.handlers.catalog.ListMediaGenres)))
+	mux.Handle("GET /api/media/{id}/credits", media(http.HandlerFunc(app.handlers.catalog.ListMediaCredits)))
+	mux.Handle("GET /api/series/{id}/genres", series(http.HandlerFunc(app.handlers.catalog.ListSeriesGenres)))
+	mux.Handle("GET /api/series/{id}/credits", series(http.HandlerFunc(app.handlers.catalog.ListSeriesCredits)))
 	mux.HandleFunc("GET /api/search", app.handlers.catalog.Search)
 }
 
 func (app *serverApp) registerMediaRoutes(mux *http.ServeMux) {
+	media := app.visible(repository.AccessMedia, "id")
 	mux.HandleFunc("GET /api/media", app.handlers.media.List)
 	mux.HandleFunc("GET /api/media/alphabet", app.handlers.media.GetAlphabet)
-	mux.HandleFunc("GET /api/media/{id}", app.handlers.media.Get)
-	mux.HandleFunc("GET /api/media/{id}/files", app.handlers.media.GetWithFiles)
-	mux.HandleFunc("GET /api/media/{id}/versions", app.handlers.media.GetVersions)
+	mux.Handle("GET /api/media/{id}", media(http.HandlerFunc(app.handlers.media.Get)))
+	mux.Handle("GET /api/media/{id}/files", media(http.HandlerFunc(app.handlers.media.GetWithFiles)))
+	mux.Handle("GET /api/media/{id}/versions", media(http.HandlerFunc(app.handlers.media.GetVersions)))
 }
 
 func (app *serverApp) registerSeriesRoutes(mux *http.ServeMux) {
+	series := app.visible(repository.AccessSeries, "id")
+	// The episode list goes by season and ignores the series ID.
+	season := app.visible(repository.AccessSeason, "seasonId")
 	mux.HandleFunc("GET /api/series", app.handlers.series.ListSeries)
 	mux.HandleFunc("GET /api/series/alphabet", app.handlers.series.GetAlphabet)
 	mux.HandleFunc("GET /api/series/search", app.handlers.series.SearchSeries)
-	mux.HandleFunc("GET /api/series/{id}", app.handlers.series.GetSeries)
-	mux.HandleFunc("GET /api/series/{id}/seasons", app.handlers.series.ListSeasons)
-	mux.HandleFunc("GET /api/series/{id}/seasons/{seasonId}/episodes", app.handlers.series.ListEpisodes)
+	mux.Handle("GET /api/series/{id}", series(http.HandlerFunc(app.handlers.series.GetSeries)))
+	mux.Handle("GET /api/series/{id}/seasons", series(http.HandlerFunc(app.handlers.series.ListSeasons)))
+	mux.Handle("GET /api/series/{id}/seasons/{seasonId}/episodes", season(http.HandlerFunc(app.handlers.series.ListEpisodes)))
 }
 
 func (app *serverApp) registerMetadataRoutes(mux *http.ServeMux) {
@@ -268,21 +286,22 @@ func (app *serverApp) registerMetadataRoutes(mux *http.ServeMux) {
 }
 
 func (app *serverApp) registerCinemaRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/media/{id}/cinema", app.handlers.cinema.MediaCinema)
-	mux.HandleFunc("GET /api/series/{id}/cinema", app.handlers.cinema.SeriesCinema)
+	mux.Handle("GET /api/media/{id}/cinema", app.visible(repository.AccessMedia, "id")(http.HandlerFunc(app.handlers.cinema.MediaCinema)))
+	mux.Handle("GET /api/series/{id}/cinema", app.visible(repository.AccessSeries, "id")(http.HandlerFunc(app.handlers.cinema.SeriesCinema)))
 	mux.HandleFunc("GET /api/cinema/intro", app.handlers.cinema.ServeIntro)
 	mux.Handle("POST /api/admin/cinema/intro", middleware.RequireAdmin(http.HandlerFunc(app.handlers.cinema.UploadIntro)))
 }
 
 func (app *serverApp) registerStreamRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("POST /api/stream/{id}/url", app.handlers.streamURL.Create)
-	mux.HandleFunc("GET /api/stream/{id}", app.handlers.stream.DirectPlay)
-	mux.HandleFunc("GET /api/stream/{id}/hls/master.m3u8", app.handlers.stream.HLSMaster)
-	mux.HandleFunc("GET /api/stream/{id}/hls/abr.m3u8", app.handlers.stream.HLSABRMaster)
-	mux.HandleFunc("GET /api/stream/{id}/hls/{segment}", app.handlers.stream.HLSSegment)
+	media := app.visible(repository.AccessMedia, "id")
+	mux.Handle("POST /api/stream/{id}/url", media(http.HandlerFunc(app.handlers.streamURL.Create)))
+	mux.Handle("GET /api/stream/{id}", media(http.HandlerFunc(app.handlers.stream.DirectPlay)))
+	mux.Handle("GET /api/stream/{id}/hls/master.m3u8", media(http.HandlerFunc(app.handlers.stream.HLSMaster)))
+	mux.Handle("GET /api/stream/{id}/hls/abr.m3u8", media(http.HandlerFunc(app.handlers.stream.HLSABRMaster)))
+	mux.Handle("GET /api/stream/{id}/hls/{segment}", media(http.HandlerFunc(app.handlers.stream.HLSSegment)))
 
 	mux.HandleFunc("DELETE /api/stream/sessions/{ssid}", app.handlers.stream.StopTranscodeBySession)
-	mux.HandleFunc("DELETE /api/stream/by-id/{id}/session", app.handlers.stream.StopTranscode)
+	mux.Handle("DELETE /api/stream/by-id/{id}/session", media(http.HandlerFunc(app.handlers.stream.StopTranscode)))
 	mux.HandleFunc("GET /api/media/{id}/trickplay/manifest.vtt", app.handlers.trickplay.ServeVTT)
 	mux.HandleFunc("GET /api/media/{id}/trickplay/{sprite}", app.handlers.trickplay.ServeSprite)
 	// Width selection moved to query param: /api/images/tmdb/{path...}?width=500
@@ -290,25 +309,27 @@ func (app *serverApp) registerStreamRoutes(mux *http.ServeMux) {
 }
 
 func (app *serverApp) registerPlaybackRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("POST /api/playback/{id}/info", app.handlers.playback.GetPlaybackInfo)
+	mux.Handle("POST /api/playback/{id}/info", app.visible(repository.AccessMedia, "id")(http.HandlerFunc(app.handlers.playback.GetPlaybackInfo)))
 	mux.HandleFunc("GET /api/playback/capabilities", app.handlers.playback.GetClientCapabilities)
 }
 
 func (app *serverApp) registerSubtitleRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/media-files/{media_file_id}/subtitles", app.handlers.subtitle.ListByMediaFile)
-	mux.HandleFunc("GET /api/media-files/{media_file_id}/subtitles/{subtitle_id}/serve", app.handlers.subtitle.Serve)
+	media := app.visible(repository.AccessMedia, "id")
+	mux.Handle("GET /api/media-files/{media_file_id}/subtitles", app.visible(repository.AccessMediaFile, "media_file_id")(http.HandlerFunc(app.handlers.subtitle.ListByMediaFile)))
+	// Serving goes by subtitle and ignores the media file ID.
+	mux.Handle("GET /api/media-files/{media_file_id}/subtitles/{subtitle_id}/serve", app.visible(repository.AccessSubtitle, "subtitle_id")(http.HandlerFunc(app.handlers.subtitle.Serve)))
 	mux.Handle("POST /api/subtitles", middleware.RequireAdmin(http.HandlerFunc(app.handlers.subtitle.Create)))
 	mux.Handle("PATCH /api/subtitles/{id}", middleware.RequireAdmin(http.HandlerFunc(app.handlers.subtitle.Update)))
 	// Ownership is checked in the service: a user may delete their own upload,
 	// everything else stays admin-only.
 	mux.HandleFunc("DELETE /api/subtitles/{id}", app.handlers.subtitle.Delete)
 	mux.Handle("POST /api/media-files/{media_file_id}/subtitles/{subtitle_id}/default", middleware.RequireAdmin(http.HandlerFunc(app.handlers.subtitle.SetDefault)))
-	mux.HandleFunc("POST /api/subtitles/{id}/translate", app.handlers.subtitle.Translate)
-	mux.HandleFunc("GET /api/media/{id}/subtitles/search", app.handlers.subtitleSearch.Search)
-	mux.HandleFunc("POST /api/media/{id}/subtitles/download", app.handlers.subtitleSearch.Download)
-	mux.HandleFunc("POST /api/media/{id}/subtitles/auto-download", app.handlers.subtitleSearch.AutoDownload)
+	mux.Handle("POST /api/subtitles/{id}/translate", app.visible(repository.AccessSubtitle, "id")(http.HandlerFunc(app.handlers.subtitle.Translate)))
+	mux.Handle("GET /api/media/{id}/subtitles/search", media(http.HandlerFunc(app.handlers.subtitleSearch.Search)))
+	mux.Handle("POST /api/media/{id}/subtitles/download", media(http.HandlerFunc(app.handlers.subtitleSearch.Download)))
+	mux.Handle("POST /api/media/{id}/subtitles/auto-download", media(http.HandlerFunc(app.handlers.subtitleSearch.AutoDownload)))
 	// Not admin-gated: any signed-in user may upload, and the result is private to them.
-	mux.HandleFunc("POST /api/media/{id}/subtitles/upload", app.handlers.subtitle.Upload)
+	mux.Handle("POST /api/media/{id}/subtitles/upload", media(http.HandlerFunc(app.handlers.subtitle.Upload)))
 }
 
 func (app *serverApp) registerNotificationRoutes(mux *http.ServeMux) {
@@ -323,7 +344,7 @@ func (app *serverApp) registerNotificationRoutes(mux *http.ServeMux) {
 }
 
 func (app *serverApp) registerAudioTrackRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/media-files/{media_file_id}/audio-tracks", app.handlers.audioTrack.ListByMediaFile)
+	mux.Handle("GET /api/media-files/{media_file_id}/audio-tracks", app.visible(repository.AccessMediaFile, "media_file_id")(http.HandlerFunc(app.handlers.audioTrack.ListByMediaFile)))
 	mux.Handle("POST /api/audio-tracks", middleware.RequireAdmin(http.HandlerFunc(app.handlers.audioTrack.Create)))
 	mux.Handle("PATCH /api/audio-tracks/{id}", middleware.RequireAdmin(http.HandlerFunc(app.handlers.audioTrack.Update)))
 	mux.Handle("DELETE /api/audio-tracks/{id}", middleware.RequireAdmin(http.HandlerFunc(app.handlers.audioTrack.Delete)))

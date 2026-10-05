@@ -287,16 +287,23 @@ func (r *SeriesRepo) GetByImdbID(ctx context.Context, libraryID int64, imdbID st
 	return &s, nil
 }
 
-// Search searches series by title
-func (r *SeriesRepo) Search(ctx context.Context, query string, limit int) ([]model.Series, error) {
+// Search searches series by title. A non-zero accessUserID limits it to the
+// libraries that user may see.
+func (r *SeriesRepo) Search(ctx context.Context, query string, limit int, accessUserID int64) ([]model.Series, error) {
 	q := `SELECT id, library_id, title, sort_title,
 		tmdb_id, imdb_id, tvdb_id, anilist_id, romaji_title, studio, overview, status, network, first_air_date, poster_path, backdrop_path, logo_path, thumb_path,
 		metadata_locked, created_at, updated_at
-		FROM series WHERE title LIKE ? OR sort_title LIKE ?
-		ORDER BY sort_title LIMIT ?`
+		FROM series WHERE (title LIKE ? OR sort_title LIKE ?)`
 
 	pattern := "%" + query + "%"
-	rows, err := r.db.QueryContext(ctx, q, pattern, pattern, limit)
+	args := []any{pattern, pattern}
+	if accessUserID > 0 {
+		q += " AND library_id IN " + visibleLibraries("?")
+		args = append(args, accessUserID)
+	}
+	q += " ORDER BY sort_title LIMIT ?"
+	args = append(args, limit)
+	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {
 		return nil, fmt.Errorf("searching series: %w", err)
 	}
@@ -337,6 +344,10 @@ func (r *SeriesRepo) ListFiltered(ctx context.Context, f model.SeriesListFilter)
 	if f.LibraryID > 0 {
 		query += " AND s.library_id = ?"
 		args = append(args, f.LibraryID)
+	}
+	if f.AccessUserID > 0 {
+		query += " AND s.library_id IN " + visibleLibraries("?")
+		args = append(args, f.AccessUserID)
 	}
 
 	// Search filter (LIKE on title OR sort_title)
@@ -443,6 +454,10 @@ func (r *SeriesRepo) GetAlphabet(ctx context.Context, f model.SeriesListFilter) 
 	if f.LibraryID > 0 {
 		query += " AND s.library_id = ?"
 		args = append(args, f.LibraryID)
+	}
+	if f.AccessUserID > 0 {
+		query += " AND s.library_id IN " + visibleLibraries("?")
+		args = append(args, f.AccessUserID)
 	}
 	if f.Genre != "" {
 		query += ` AND EXISTS (

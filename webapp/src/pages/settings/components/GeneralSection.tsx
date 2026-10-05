@@ -90,7 +90,9 @@ export function GeneralSection() {
                             ? 'bg-blue-500/20 text-blue-400'
                             : lib.type === 'tvshows'
                               ? 'bg-purple-500/20 text-purple-400'
-                              : 'bg-green-500/20 text-green-400'
+                              : lib.type === 'music'
+                                ? 'bg-pink-500/20 text-pink-400'
+                                : 'bg-green-500/20 text-green-400'
                         }`}
                       >
                         {lib.type}

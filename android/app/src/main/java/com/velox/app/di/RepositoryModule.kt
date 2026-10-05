@@ -37,4 +37,10 @@ abstract class RepositoryModule {
     abstract fun bindLiveTvRepository(
         liveTvRepositoryImpl: com.velox.app.data.repository.livetv.LiveTvRepositoryImpl,
     ): com.velox.app.domain.repository.livetv.LiveTvRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindMusicRepository(
+        musicRepositoryImpl: com.velox.app.data.repository.music.MusicRepositoryImpl,
+    ): com.velox.app.domain.repository.music.MusicRepository
 }

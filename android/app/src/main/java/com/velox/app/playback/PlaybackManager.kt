@@ -46,6 +46,7 @@ data class PlaybackMetadata(
 )
 
 @Singleton
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class PlaybackManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val mediaRepository: MediaRepository,

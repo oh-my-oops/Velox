@@ -21,16 +21,17 @@ func (h *MediaHandler) List(w http.ResponseWriter, r *http.Request) {
 	// Always use ListFiltered — returns MediaListItem[] (superset of Media[])
 	userID, _, _ := auth.UserFromContext(r.Context())
 	filter := model.MediaListFilter{
-		UserID:    userID,
-		LibraryID: int64(parseIntQuery(r, "library_id", 0)),
-		MediaType: r.URL.Query().Get("type"),
-		Search:    r.URL.Query().Get("search"),
-		Genre:     r.URL.Query().Get("genre"),
-		Year:      r.URL.Query().Get("year"),
-		Sort:      r.URL.Query().Get("sort"),
-		Limit:     parseIntQuery(r, "limit", 50),
-		Offset:    parseIntQuery(r, "offset", 0),
-		StartChar: r.URL.Query().Get("start_char"),
+		UserID:       userID,
+		AccessUserID: userID,
+		LibraryID:    int64(parseIntQuery(r, "library_id", 0)),
+		MediaType:    r.URL.Query().Get("type"),
+		Search:       r.URL.Query().Get("search"),
+		Genre:        r.URL.Query().Get("genre"),
+		Year:         r.URL.Query().Get("year"),
+		Sort:         r.URL.Query().Get("sort"),
+		Limit:        parseIntQuery(r, "limit", 50),
+		Offset:       parseIntQuery(r, "offset", 0),
+		StartChar:    r.URL.Query().Get("start_char"),
 	}
 
 	items, err := h.svc.ListFiltered(r.Context(), filter)
@@ -104,11 +105,13 @@ func (h *MediaHandler) GetVersions(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *MediaHandler) GetAlphabet(w http.ResponseWriter, r *http.Request) {
+	userID, _, _ := auth.UserFromContext(r.Context())
 	filter := model.MediaListFilter{
-		LibraryID: int64(parseIntQuery(r, "library_id", 0)),
-		MediaType: r.URL.Query().Get("type"),
-		Genre:     r.URL.Query().Get("genre"),
-		Year:      r.URL.Query().Get("year"),
+		AccessUserID: userID,
+		LibraryID:    int64(parseIntQuery(r, "library_id", 0)),
+		MediaType:    r.URL.Query().Get("type"),
+		Genre:        r.URL.Query().Get("genre"),
+		Year:         r.URL.Query().Get("year"),
 	}
 
 	alphabet, err := h.svc.GetAlphabet(r.Context(), filter)

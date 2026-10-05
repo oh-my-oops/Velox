@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useLiveTVChannels, useLiveTVEpg, useLiveTVGroups } from '@/hooks/stores/useLiveTV'
 import { usePreferences, useUpdatePreferences } from '@/hooks/stores/useAuth'
+import { useNow } from '@/hooks/useNow'
 import type { LiveChannel } from '@/hooks/stores/useLiveTV'
 import { CategoryPills } from '@/components/livetv/CategoryPills'
 import { ChannelCard } from '@/components/livetv/ChannelCard'
@@ -39,8 +40,8 @@ export default function LiveTvPage() {
     }
   }, [channels, playingChannelInfo, preferences?.last_live_channel_id])
 
+  const now = useNow(30_000)
   const currentProgram = useMemo(() => {
-    const now = Date.now()
     return (
       epgPrograms.find((p) => {
         const start = new Date(p.start_time).getTime()
@@ -48,7 +49,7 @@ export default function LiveTvPage() {
         return start <= now && now < end
       }) ?? null
     )
-  }, [epgPrograms])
+  }, [epgPrograms, now])
 
   const handleChannelClick = (channel: LiveChannel) => {
     updatePrefs({ last_live_channel_id: channel.id })

@@ -123,14 +123,15 @@ type AlphabetCount struct {
 
 // MediaListFilter represents filter parameters for media list queries
 type MediaListFilter struct {
-	UserID    int64 // populated from auth context for progress join
-	LibraryID int64
-	MediaType string // "movie" | "episode" | ""
-	Search    string // LIKE on title + sort_title
-	Genre     string // exact match genre name
-	Year      string // 4-digit year string
-	Sort      string // "newest" | "oldest" | "rating" | "title"
-	Limit     int
-	Offset    int
-	StartChar string // "A", "B", "#", etc.
+	UserID       int64 // populated from auth context for progress join
+	LibraryID    int64
+	AccessUserID int64  // non-zero: only the libraries this user may see
+	MediaType    string // "movie" | "episode" | ""
+	Search       string // LIKE on title + sort_title
+	Genre        string // exact match genre name
+	Year         string // 4-digit year string
+	Sort         string // "newest" | "oldest" | "rating" | "title"
+	Limit        int
+	Offset       int
+	StartChar    string // "A", "B", "#", etc.
 }

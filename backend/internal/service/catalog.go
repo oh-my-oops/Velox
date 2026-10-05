@@ -53,19 +53,22 @@ func (s *CatalogService) ListSeriesCredits(ctx context.Context, id int64) ([]mod
 	return s.personRepo.ListCreditsBySeries(ctx, id)
 }
 
-func (s *CatalogService) Search(ctx context.Context, query string, limit int) (*model.SearchResult, error) {
+// Search finds movies and series in the libraries userID may see.
+func (s *CatalogService) Search(ctx context.Context, query string, limit int, userID int64) (*model.SearchResult, error) {
 	movieResults, err := s.mediaRepo.ListFiltered(ctx, model.MediaListFilter{
-		Search:    query,
-		MediaType: "movie",
-		Limit:     limit,
+		AccessUserID: userID,
+		Search:       query,
+		MediaType:    "movie",
+		Limit:        limit,
 	})
 	if err != nil {
 		return nil, err
 	}
 
 	seriesResults, err := s.seriesRepo.ListFiltered(ctx, model.SeriesListFilter{
-		Search: query,
-		Limit:  limit,
+		AccessUserID: userID,
+		Search:       query,
+		Limit:        limit,
 	})
 	if err != nil {
 		return nil, err

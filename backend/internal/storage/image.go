@@ -33,7 +33,8 @@ type ImageMetaResult struct {
 }
 
 // Save processes and saves an image. Returns the local:// path for DB storage.
-// entityType is "media" or "series". imageType is "poster" or "backdrop".
+// entityType is "media", "series", "album" or "artist". imageType is
+// "poster", "backdrop" or "cover" (square music art).
 func (s *ImageStorage) Save(entityType string, id int64, imageType string, data []byte) (string, ImageMetaResult, error) {
 	// Validate MIME type from magic bytes
 	mime := http.DetectContentType(data)
@@ -57,6 +58,8 @@ func (s *ImageStorage) Save(entityType string, id int64, imageType string, data 
 		maxW, maxH = 1000, 1500
 	case "backdrop":
 		maxW, maxH = 1920, 1080
+	case "cover":
+		maxW, maxH = 1000, 1000
 	default:
 		return "", ImageMetaResult{}, fmt.Errorf("unsupported image type: %s", imageType)
 	}

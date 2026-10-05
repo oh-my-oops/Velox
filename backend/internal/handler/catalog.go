@@ -3,6 +3,7 @@ package handler
 import (
 	"net/http"
 
+	"github.com/thawng/velox/internal/auth"
 	"github.com/thawng/velox/internal/service"
 )
 
@@ -103,7 +104,8 @@ func (h *CatalogHandler) Search(w http.ResponseWriter, r *http.Request) {
 
 	limit := parseIntQuery(r, "limit", 20)
 
-	result, err := h.catalogSvc.Search(r.Context(), query, limit)
+	userID, _, _ := auth.UserFromContext(r.Context())
+	result, err := h.catalogSvc.Search(r.Context(), query, limit, userID)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, err.Error())
 		return

@@ -7,6 +7,7 @@ import (
 	"os"
 
 	"github.com/thawng/velox/internal/auth"
+	"github.com/thawng/velox/internal/model"
 	"github.com/thawng/velox/internal/service"
 )
 
@@ -24,7 +25,8 @@ func (h *LibraryHandler) SetActivityService(svc *service.ActivityService) {
 }
 
 func (h *LibraryHandler) List(w http.ResponseWriter, r *http.Request) {
-	libs, err := h.svc.List(r.Context())
+	userID, _, _ := auth.UserFromContext(r.Context())
+	libs, err := h.svc.ListVisible(r.Context(), userID)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -55,6 +57,10 @@ func (h *LibraryHandler) Create(w http.ResponseWriter, r *http.Request) {
 
 	// Cloud library path
 	if req.StorageProviderID != nil && req.SourceURL != nil && *req.SourceURL != "" {
+		if req.Type == model.LibraryTypeMusic {
+			respondError(w, http.StatusBadRequest, "music libraries must use local folders")
+			return
+		}
 		lib, err := h.svc.CreateCloud(r.Context(), req.Name, req.Type, *req.StorageProviderID, *req.SourceURL)
 		if err != nil {
 			respondError(w, http.StatusInternalServerError, err.Error())

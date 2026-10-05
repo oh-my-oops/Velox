@@ -300,6 +300,24 @@ func All() []Migration {
 			Up:      up049,
 			Down:    down049,
 		},
+		{
+			Version: 50,
+			Name:    "music_library",
+			Up:      up050,
+			Down:    down050,
+		},
+		{
+			Version: 51,
+			Name:    "fix_last_live_channel_fk",
+			Up:      up051,
+			Down:    down051,
+		},
+		{
+			Version: 52,
+			Name:    "grant_existing_library_access",
+			Up:      up052,
+			Down:    down052,
+		},
 	}
 }
 

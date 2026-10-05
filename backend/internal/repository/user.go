@@ -217,15 +217,83 @@ func (r *UserRepo) SetLibraryAccess(ctx context.Context, userID int64, libraryID
 
 // GrantAllLibraries gives a user access to all existing libraries
 func (r *UserRepo) GrantAllLibraries(ctx context.Context, userID int64) error {
+	// "WHERE true" is required: without it SQLite parses ON CONFLICT as the
+	// start of a join constraint (see "Parsing Ambiguity" in its UPSERT docs).
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO user_library_access (user_id, library_id)
-		SELECT ?, id FROM libraries
+		SELECT ?, id FROM libraries WHERE true
 		ON CONFLICT (user_id, library_id) DO NOTHING`,
 		userID)
 	if err != nil {
 		return fmt.Errorf("granting all libraries to user %d: %w", userID, err)
 	}
 	return nil
+}
+
+// GrantToUnrestricted shares a new library with the users who can see every
+// other library. Users an admin limited to some libraries don't get it.
+func (r *UserRepo) GrantToUnrestricted(ctx context.Context, libraryID int64) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO user_library_access (user_id, library_id)
+		SELECT u.id, ? FROM users u
+		WHERE NOT EXISTS (
+			SELECT 1 FROM libraries l
+			WHERE l.id != ? AND NOT EXISTS (
+				SELECT 1 FROM user_library_access a WHERE a.user_id = u.id AND a.library_id = l.id))
+		ON CONFLICT (user_id, library_id) DO NOTHING`,
+		libraryID, libraryID)
+	if err != nil {
+		return fmt.Errorf("sharing library %d: %w", libraryID, err)
+	}
+	return nil
+}
+
+// visibleLibraries is a subquery for the IDs of the libraries a user may see:
+// all of them for an admin, otherwise the ones in user_library_access. user is
+// the SQL for the user's ID, a placeholder or a column.
+func visibleLibraries(user string) string {
+	return `(SELECT l.id FROM libraries l JOIN users u ON u.id = ` + user + `
+		WHERE u.is_admin = 1 OR EXISTS (
+			SELECT 1 FROM user_library_access a WHERE a.user_id = u.id AND a.library_id = l.id))`
+}
+
+// AccessItem is a kind of item a request names by ID.
+type AccessItem int
+
+const (
+	AccessMedia AccessItem = iota
+	AccessSeries
+	AccessSeason
+	AccessMediaFile
+	AccessSubtitle
+	AccessMusicAlbum
+	AccessMusicArtist
+	AccessMusicTrack
+)
+
+// itemLibrary selects the library of an item, given its ID.
+var itemLibrary = map[AccessItem]string{
+	AccessMedia:       `SELECT library_id FROM media WHERE id = ?`,
+	AccessSeries:      `SELECT library_id FROM series WHERE id = ?`,
+	AccessSeason:      `SELECT s.library_id FROM seasons se JOIN series s ON s.id = se.series_id WHERE se.id = ?`,
+	AccessMediaFile:   `SELECT m.library_id FROM media_files f JOIN media m ON m.id = f.media_id WHERE f.id = ?`,
+	AccessSubtitle:    `SELECT m.library_id FROM subtitles st JOIN media_files f ON f.id = st.media_file_id JOIN media m ON m.id = f.media_id WHERE st.id = ?`,
+	AccessMusicAlbum:  `SELECT library_id FROM music_albums WHERE id = ?`,
+	AccessMusicArtist: `SELECT library_id FROM music_artists WHERE id = ?`,
+	AccessMusicTrack:  `SELECT library_id FROM music_tracks WHERE id = ?`,
+}
+
+// CanSee reports whether a user may see an item: it exists, in a library
+// visible to them.
+func (r *UserRepo) CanSee(ctx context.Context, userID int64, item AccessItem, id int64) (bool, error) {
+	var ok bool
+	err := r.db.QueryRowContext(ctx,
+		`SELECT EXISTS (SELECT 1 FROM (`+itemLibrary[item]+`) i WHERE i.library_id IN `+visibleLibraries("?")+`)`,
+		id, userID).Scan(&ok)
+	if err != nil {
+		return false, fmt.Errorf("checking access of user %d to item %d: %w", userID, id, err)
+	}
+	return ok, nil
 }
 
 // UserPreferencesRepo handles user preferences

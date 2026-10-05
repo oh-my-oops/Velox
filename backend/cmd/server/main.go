@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strings"
 
 	"github.com/thawng/velox/internal/config"
 	"github.com/thawng/velox/internal/database"
@@ -11,6 +12,10 @@ import (
 )
 
 const version = "velox v0.1.9"
+
+// musicUserAgent identifies Velox to the online music services (MusicBrainz,
+// LRCLIB…), which ask for an app name, version and contact URL.
+var musicUserAgent = "Velox/" + strings.TrimPrefix(version, "velox v") + " ( https://github.com/thangho98/Velox )"
 
 func main() {
 	if err := config.LoadDotEnv(); err != nil {

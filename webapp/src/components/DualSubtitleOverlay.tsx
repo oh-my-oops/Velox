@@ -62,7 +62,7 @@ function useVTTCues(url: string | null | undefined): VTTCue[] {
   const [cues, setCues] = useState<VTTCue[]>([])
   useEffect(() => {
     if (!url) {
-      setCues([])
+      queueMicrotask(() => setCues([]))
       return
     }
     fetchVTT(url).then(setCues)

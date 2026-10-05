@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 
+	"github.com/thawng/velox/internal/auth"
 	"github.com/thawng/velox/internal/model"
 	"github.com/thawng/velox/internal/service"
 )
@@ -27,17 +28,19 @@ func (h *SeriesHandler) SetMediaService(m *service.MediaService) {
 // GET /api/series?library_id=&search=&genre=&year=&sort=&limit=&offset=
 func (h *SeriesHandler) ListSeries(w http.ResponseWriter, r *http.Request) {
 	libraryID, _ := parseInt64Query(r.URL.Query().Get("library_id"))
+	userID, _, _ := auth.UserFromContext(r.Context())
 
 	// Always use ListFiltered — returns SeriesListItem[] (superset of Series[])
 	filter := model.SeriesListFilter{
-		LibraryID: libraryID,
-		Search:    r.URL.Query().Get("search"),
-		Genre:     r.URL.Query().Get("genre"),
-		Year:      r.URL.Query().Get("year"),
-		Sort:      r.URL.Query().Get("sort"),
-		Limit:     parseIntQuery(r, "limit", 50),
-		Offset:    parseIntQuery(r, "offset", 0),
-		StartChar: r.URL.Query().Get("start_char"),
+		AccessUserID: userID,
+		LibraryID:    libraryID,
+		Search:       r.URL.Query().Get("search"),
+		Genre:        r.URL.Query().Get("genre"),
+		Year:         r.URL.Query().Get("year"),
+		Sort:         r.URL.Query().Get("sort"),
+		Limit:        parseIntQuery(r, "limit", 50),
+		Offset:       parseIntQuery(r, "offset", 0),
+		StartChar:    r.URL.Query().Get("start_char"),
 	}
 
 	series, err := h.seriesSvc.ListFiltered(r.Context(), filter)
@@ -90,7 +93,8 @@ func (h *SeriesHandler) SearchSeries(w http.ResponseWriter, r *http.Request) {
 
 	limit := parseIntQuery(r, "limit", 20)
 
-	results, err := h.seriesSvc.Search(r.Context(), q, limit)
+	userID, _, _ := auth.UserFromContext(r.Context())
+	results, err := h.seriesSvc.Search(r.Context(), q, limit, userID)
 	if err != nil {
 		respondError(w, http.StatusInternalServerError, err.Error())
 		return
@@ -151,10 +155,12 @@ func (h *SeriesHandler) ListEpisodes(w http.ResponseWriter, r *http.Request) {
 // GET /api/series/alphabet
 func (h *SeriesHandler) GetAlphabet(w http.ResponseWriter, r *http.Request) {
 	libraryID, _ := parseInt64Query(r.URL.Query().Get("library_id"))
+	userID, _, _ := auth.UserFromContext(r.Context())
 	filter := model.SeriesListFilter{
-		LibraryID: libraryID,
-		Genre:     r.URL.Query().Get("genre"),
-		Year:      r.URL.Query().Get("year"),
+		AccessUserID: userID,
+		LibraryID:    libraryID,
+		Genre:        r.URL.Query().Get("genre"),
+		Year:         r.URL.Query().Get("year"),
 	}
 
 	alphabet, err := h.seriesSvc.GetAlphabet(r.Context(), filter)

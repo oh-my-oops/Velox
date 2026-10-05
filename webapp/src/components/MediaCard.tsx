@@ -57,7 +57,7 @@ export function MediaCard({
   useEffect(() => {
     if (!isHovered || !cinemaEnabled) {
       if (hoverTimerRef.current) clearTimeout(hoverTimerRef.current)
-      setShowTrailer(false)
+      queueMicrotask(() => setShowTrailer(false))
       return
     }
     // After 2s hover, fetch trailer

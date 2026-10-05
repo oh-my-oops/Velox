@@ -13,7 +13,7 @@ import { ScrollRow } from '@/components/ScrollRow'
 import { ChannelCard } from '@/components/livetv/ChannelCard'
 import { useLiveTVRecentChannels } from '@/hooks/stores/useLiveTV'
 import { useAuthStore } from '@/stores/auth'
-import { LuPlay, LuFilm, LuLibrary } from 'react-icons/lu'
+import { LuPlay, LuFilm, LuLibrary, LuMusic } from 'react-icons/lu'
 
 export default function HomePage() {
   const { user } = useAuthStore()
@@ -230,11 +230,15 @@ export default function HomePage() {
               {libraries.map((lib) => (
                 <Link
                   key={lib.id}
-                  to={`/libraries?library=${lib.id}`}
+                  to={lib.type === 'music' ? '/music' : `/libraries?library=${lib.id}`}
                   className="group relative overflow-hidden rounded-lg bg-netflix-dark p-6 transition-all hover:bg-netflix-gray"
                 >
                   <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-netflix-red/20">
-                    <LuFilm size={20} className="text-netflix-red" />
+                    {lib.type === 'music' ? (
+                      <LuMusic size={20} className="text-netflix-red" />
+                    ) : (
+                      <LuFilm size={20} className="text-netflix-red" />
+                    )}
                   </div>
                   <h3 className="mb-1 font-semibold text-white transition-colors group-hover:text-netflix-red">
                     {lib.name}

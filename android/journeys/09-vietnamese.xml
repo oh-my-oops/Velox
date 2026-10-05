@@ -1,0 +1,15 @@
+<journey name="Switch the app to Vietnamese">
+<description>
+Checks that the app language reaches the music screens, their dialogs and toasts.
+Needs a signed-in user, the test Music library and the "Road Trip" playlist from 05-music-playlist.xml.
+Switches the language back to English at the end.
+</description>
+<actions>
+<action>Tap the "Settings" button on the Home screen, then tap "Preferences"</action>
+<action>Under "Language", choose "Tiếng Việt", then tap "Save Changes"</action>
+<action>Go back to the Home screen and tap the "Music" tab in the bottom navigation bar. Verify the screen title reads "Âm nhạc" and the tabs read "Album", "Nghệ sĩ", "Bài hát" and "Playlist"</action>
+<action>Tap "Bài hát", tap the "Tuỳ chọn khác" button on the "Evening Walk" row and tap "Thêm vào playlist". Verify the dialog that opens is titled "Thêm vào playlist" and its name field reads "Tên playlist"</action>
+<action>Tap "Road Trip". Verify the message "Đã thêm vào Road Trip" appears</action>
+<action>Tap the "Settings" button, tap "Tùy chọn" (Preferences), choose "English" under "Language" and tap "Save Changes"</action>
+</actions>
+</journey>

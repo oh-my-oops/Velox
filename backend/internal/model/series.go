@@ -135,12 +135,13 @@ type SeriesListItem struct {
 
 // SeriesListFilter represents filter parameters for series list queries
 type SeriesListFilter struct {
-	LibraryID int64
-	Search    string // LIKE on title + sort_title
-	Genre     string // exact match genre name
-	Year      string // 4-digit year string from first_air_date
-	Sort      string // "newest" | "oldest" | "rating" | "title"
-	Limit     int
-	Offset    int
-	StartChar string
+	LibraryID    int64
+	AccessUserID int64  // non-zero: only the libraries this user may see
+	Search       string // LIKE on title + sort_title
+	Genre        string // exact match genre name
+	Year         string // 4-digit year string from first_air_date
+	Sort         string // "newest" | "oldest" | "rating" | "title"
+	Limit        int
+	Offset       int
+	StartChar    string
 }

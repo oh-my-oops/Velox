@@ -28,6 +28,10 @@ const SearchPage = lazy(() => import('@/pages/SearchPage'))
 const BrowsePage = lazy(() => import('@/pages/BrowsePage'))
 const LiveTvPage = lazy(() => import('@/pages/LiveTvPage'))
 const WatchLivePage = lazy(() => import('@/pages/WatchLivePage'))
+const MusicPage = lazy(() => import('@/pages/music'))
+const MusicAlbumPage = lazy(() => import('@/pages/music/AlbumPage'))
+const MusicArtistPage = lazy(() => import('@/pages/music/ArtistPage'))
+const MusicPlaylistPage = lazy(() => import('@/pages/music/PlaylistPage'))
 
 // Auth guard component - wraps content with Layout
 function RequireAuth() {
@@ -130,6 +134,10 @@ export function RouterProvider() {
                 <Route path="/search" element={<SearchPage />} />
                 <Route path="/browse" element={<BrowsePage />} />
                 <Route path="/livetv" element={<LiveTvPage />} />
+                <Route path="/music" element={<MusicPage />} />
+                <Route path="/music/albums/:id" element={<MusicAlbumPage />} />
+                <Route path="/music/artists/:id" element={<MusicArtistPage />} />
+                <Route path="/music/playlists/:id" element={<MusicPlaylistPage />} />
                 {/* Redirects for old/missing routes */}
                 <Route
                   path="/notifications"

@@ -207,6 +207,7 @@ export default function WatchPage() {
       effectiveSubtitleLanguage,
       subtitleTrackId,
       audioTrackId,
+      isDesktop,
     ],
   )
 
@@ -244,6 +245,7 @@ export default function WatchPage() {
       qualityMaxHeight,
       audioTrackId,
       burnInSubtitleId,
+      isDesktop,
     ],
   )
   const { data: streamUrls, isLoading: streamLoading } = useStreamUrls(mediaId, streamRequestKey)
@@ -665,7 +667,7 @@ export default function WatchPage() {
     }, 2000)
 
     return () => clearInterval(interval)
-  }, [playbackSource, advanceFallback])
+  }, [playbackSource, advanceFallback, isDesktop])
 
   // On initial HLS load, use server-side seek for resume position.
   // startPosition alone doesn't work with EVENT playlists (segments don't exist yet).
@@ -1511,7 +1513,7 @@ export default function WatchPage() {
     return () => {
       video.textTracks.removeEventListener('addtrack', suppressTracks)
     }
-  }, [effectiveSubtitleLanguage, primarySub])
+  }, [effectiveSubtitleLanguage, primarySub, isDesktop])
 
   useEffect(() => {
     if (isDesktop) {
@@ -1650,7 +1652,7 @@ export default function WatchPage() {
       video.removeEventListener('stalled', onStalled)
       video.removeEventListener('suspend', onSuspend)
     }
-  }, [streamUrls])
+  }, [streamUrls, isDesktop])
 
   useKeyboardShortcuts({
     togglePlay,
@@ -1710,97 +1712,94 @@ export default function WatchPage() {
   // ── Gesture tracking ───────────────────────────────────────────────────────
   const lastTapRef = useRef<{ time: number; x: number; y: number } | null>(null)
 
-  const handlePointerUp = useCallback(
-    (e: React.PointerEvent<HTMLDivElement>) => {
-      // Ignore clicks on controls or links
-      if ((e.target as Element).closest('button, input, a, [role="button"], .pointer-events-auto'))
-        return
-      if (isLocked) return
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    // Ignore clicks on controls or links
+    if ((e.target as Element).closest('button, input, a, [role="button"], .pointer-events-auto'))
+      return
+    if (isLocked) return
 
-      const now = Date.now()
-      const lastTap = lastTapRef.current
-      const rect = e.currentTarget.getBoundingClientRect()
-      const x = e.clientX - rect.left
-      const y = e.clientY - rect.top
+    const now = Date.now()
+    const lastTap = lastTapRef.current
+    const rect = e.currentTarget.getBoundingClientRect()
+    const x = e.clientX - rect.left
+    const y = e.clientY - rect.top
 
-      // Loosen the strict distance check for rapid subsequent taps.
-      // And if we are already actively seeking, ANY tap in the zone within the 800ms window counts!
-      const isStrictDoubleTap =
-        lastTap &&
-        now - lastTap.time < 300 &&
-        Math.abs(e.clientX - lastTap.x) < 60 &&
-        Math.abs(e.clientY - lastTap.y) < 60
-      const zoneWidth = rect.width / 3
-      const isActivelySeekingBack = seekAccumulatorRef.current < 0 && x < zoneWidth
-      const isActivelySeekingFwd = seekAccumulatorRef.current > 0 && x > rect.width - zoneWidth
+    // Loosen the strict distance check for rapid subsequent taps.
+    // And if we are already actively seeking, ANY tap in the zone within the 800ms window counts!
+    const isStrictDoubleTap =
+      lastTap &&
+      now - lastTap.time < 300 &&
+      Math.abs(e.clientX - lastTap.x) < 60 &&
+      Math.abs(e.clientY - lastTap.y) < 60
+    const zoneWidth = rect.width / 3
+    const isActivelySeekingBack = seekAccumulatorRef.current < 0 && x < zoneWidth
+    const isActivelySeekingFwd = seekAccumulatorRef.current > 0 && x > rect.width - zoneWidth
 
-      if (isStrictDoubleTap || isActivelySeekingBack || isActivelySeekingFwd) {
-        // Treat as a double tap or a continuation of an active seek
-        lastTapRef.current = null
+    if (isStrictDoubleTap || isActivelySeekingBack || isActivelySeekingFwd) {
+      // Treat as a double tap or a continuation of an active seek
+      lastTapRef.current = null
 
-        if (e.pointerType === 'mouse') {
-          toggleFullscreen()
-        } else {
-          // Touch double tap / seeking continuation
-          if (x < zoneWidth) {
-            accumulateSeek(-5)
-          } else if (x > rect.width - zoneWidth) {
-            accumulateSeek(5)
-          } else {
-            // Center double tap
-            if (!showControls) {
-              setShowControls(true)
-              if (isPlaying) togglePlay()
-            } else {
-              togglePlay()
-            }
-          }
-        }
+      if (e.pointerType === 'mouse') {
+        toggleFullscreen()
       } else {
-        // Single tap candidate
-        lastTapRef.current = { time: now, x: e.clientX, y: e.clientY }
-
-        const v = videoRef.current
-        const isInsideViewport = () => {
-          if (!v) return true
-          const vw = v.videoWidth || 16
-          const vh = v.videoHeight || 9
-          const aspect = vw / vh
-          const screenAspect = rect.width / rect.height
-          let viewW = rect.width
-          let viewH = rect.height
-          if (aspectRatio === 'contain') {
-            if (aspect > screenAspect) viewH = rect.width / aspect
-            else viewW = rect.height * aspect
-          }
-          const pillar = Math.max(0, (rect.width - viewW) / 2)
-          const letter = Math.max(0, (rect.height - viewH) / 2)
-          return x >= pillar && x <= rect.width - pillar && y >= letter && y <= rect.height - letter
-        }
-
-        if (e.pointerType === 'mouse') {
-          // Instant play/pause for mouse
-          if (isInsideViewport()) togglePlay()
+        // Touch double tap / seeking continuation
+        if (x < zoneWidth) {
+          accumulateSeek(-5)
+        } else if (x > rect.width - zoneWidth) {
+          accumulateSeek(5)
         } else {
-          // Delayed single tap for touch
-          setTimeout(() => {
-            if (lastTapRef.current?.time === now) {
-              lastTapRef.current = null
-              if (showControls) {
-                setShowControls(false)
-              } else {
-                setShowControls(true)
-                if (isPlaying && isInsideViewport()) {
-                  togglePlay()
-                }
-              }
-            }
-          }, 300)
+          // Center double tap
+          if (!showControls) {
+            setShowControls(true)
+            if (isPlaying) togglePlay()
+          } else {
+            togglePlay()
+          }
         }
       }
-    },
-    [isLocked, showControls, isPlaying, aspectRatio, toggleFullscreen, togglePlay],
-  )
+    } else {
+      // Single tap candidate
+      lastTapRef.current = { time: now, x: e.clientX, y: e.clientY }
+
+      const v = videoRef.current
+      const isInsideViewport = () => {
+        if (!v) return true
+        const vw = v.videoWidth || 16
+        const vh = v.videoHeight || 9
+        const aspect = vw / vh
+        const screenAspect = rect.width / rect.height
+        let viewW = rect.width
+        let viewH = rect.height
+        if (aspectRatio === 'contain') {
+          if (aspect > screenAspect) viewH = rect.width / aspect
+          else viewW = rect.height * aspect
+        }
+        const pillar = Math.max(0, (rect.width - viewW) / 2)
+        const letter = Math.max(0, (rect.height - viewH) / 2)
+        return x >= pillar && x <= rect.width - pillar && y >= letter && y <= rect.height - letter
+      }
+
+      if (e.pointerType === 'mouse') {
+        // Instant play/pause for mouse
+        if (isInsideViewport()) togglePlay()
+      } else {
+        // Delayed single tap for touch
+        setTimeout(() => {
+          if (lastTapRef.current?.time === now) {
+            lastTapRef.current = null
+            if (showControls) {
+              setShowControls(false)
+            } else {
+              setShowControls(true)
+              if (isPlaying && isInsideViewport()) {
+                togglePlay()
+              }
+            }
+          }
+        }, 300)
+      }
+    }
+  }
 
   // ── Loading/Error ──────────────────────────────────────────────────────────
   if (mediaLoading || streamLoading) {

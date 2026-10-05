@@ -4,6 +4,9 @@ import com.velox.app.data.model.DataWrapper
 import com.velox.app.data.model.MessageResponse
 import com.velox.app.domain.model.DataResult
 import com.velox.app.domain.model.DataError
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import retrofit2.Response
 import timber.log.Timber
 import java.net.ConnectException
@@ -93,8 +96,18 @@ suspend fun <T, R> safeRawApiCall(
     }
 }
 
+/**
+ * The message in the backend's `{"error": "..."}` body, so screens don't show raw JSON.
+ * A body of another shape is returned as it is.
+ */
+internal fun apiErrorMessage(errorBody: String?): String? {
+    val body = errorBody?.takeIf { it.isNotBlank() } ?: return null
+    return runCatching { Json.parseToJsonElement(body).jsonObject["error"]?.jsonPrimitive?.content }
+        .getOrNull() ?: body
+}
+
 private fun <T> classifyHttpError(code: Int, errorBody: String?): DataResult<T> {
-    val message = errorBody?.takeIf { it.isNotBlank() } ?: "HTTP $code"
+    val message = apiErrorMessage(errorBody) ?: "HTTP $code"
     return when (code) {
         401 -> DataResult.unauthorized(message)
         404 -> DataResult.notFound(message)

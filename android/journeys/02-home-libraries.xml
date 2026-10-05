@@ -1,0 +1,11 @@
+<journey name="Home shows each library's type">
+<description>
+Regression test: library cards on Home used to say "0 items".
+Needs a signed-in admin and the test server's "Movies" and "Music" libraries. Home lists the
+libraries only while no movies or series exist, so run it while the Movies library is empty.
+</description>
+<actions>
+<action>Scroll down slowly on the Home screen until the "Your Libraries" section and its cards are visible</action>
+<action>Verify there is a "Movies" card whose type reads "Movies" and a "Music" card whose type reads "Music", and that no library card says "0 items"</action>
+</actions>
+</journey>

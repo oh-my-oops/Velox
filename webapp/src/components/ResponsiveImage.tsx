@@ -52,5 +52,6 @@ export function ResponsiveImage({ data, sizes, alt, className = '', loading = 'l
 function aspectToCss(aspect: string): React.CSSProperties {
   if (aspect === '2:3') return { aspectRatio: '2/3' }
   if (aspect === '16:9') return { aspectRatio: '16/9' }
+  if (aspect === '1:1') return { aspectRatio: '1/1' }
   return {}
 }

@@ -1,0 +1,14 @@
+<journey name="Sign in to the test server">
+<description>
+Signs in from a fresh install (app data cleared, notification permission granted).
+Needs the test server from README.md, reachable from the emulator at http://10.0.2.2:18099.
+</description>
+<actions>
+<action>Tap "Clear URL" to empty the "Server URL" field, then type "http://10.0.2.2:18099" in it</action>
+<action>Tap "Continue". A sign-in form with "Username" and "Password" fields should appear</action>
+<action>Type "admin" in the "Username" field</action>
+<action>Type "secret123" in the "Password" field</action>
+<action>Tap "Sign In". The Home screen should open</action>
+<action>Verify the bottom navigation bar has a "Music" tab</action>
+</actions>
+</journey>

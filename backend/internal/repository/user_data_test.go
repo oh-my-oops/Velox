@@ -109,6 +109,19 @@ func setupUserDataTestDB(t *testing.T) *sql.DB {
 			updated_at     DATETIME DEFAULT CURRENT_TIMESTAMP,
 			PRIMARY KEY (user_id, media_id)
 		);
+
+		CREATE TABLE libraries (id INTEGER PRIMARY KEY);
+		CREATE TABLE users (id INTEGER PRIMARY KEY, is_admin INTEGER NOT NULL DEFAULT 0);
+		CREATE TABLE user_library_access (
+			user_id    INTEGER NOT NULL,
+			library_id INTEGER NOT NULL,
+			PRIMARY KEY (user_id, library_id)
+		);
+
+		-- The users the tests read for, with access to the media's library.
+		INSERT INTO libraries (id) VALUES (1);
+		INSERT INTO users (id) VALUES (7), (9);
+		INSERT INTO user_library_access (user_id, library_id) VALUES (7, 1), (9, 1);
 	`)
 	if err != nil {
 		t.Fatalf("failed to create test schema: %v", err)

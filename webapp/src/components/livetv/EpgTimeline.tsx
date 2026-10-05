@@ -1,4 +1,5 @@
 import type { LiveProgram } from '@/hooks/stores/useLiveTV'
+import { useNow } from '@/hooks/useNow'
 
 interface EpgTimelineProps {
   programs: LiveProgram[]
@@ -13,21 +14,21 @@ function formatTime(iso: string) {
   })
 }
 
-function calcProgress(program: LiveProgram): number {
+function calcProgress(program: LiveProgram, now: number): number {
   const start = new Date(program.start_time).getTime()
   const end = new Date(program.end_time).getTime()
-  const now = Date.now()
   if (now < start) return 0
   if (now >= end) return 100
   return ((now - start) / (end - start)) * 100
 }
 
 export function EpgTimeline({ programs, channelName }: EpgTimelineProps) {
+  const now = useNow(30_000)
+
   if (!programs || programs.length === 0) {
     return null
   }
 
-  const now = Date.now()
   const currentId = programs.find((p) => {
     const s = new Date(p.start_time).getTime()
     const e = new Date(p.end_time).getTime()
@@ -50,7 +51,7 @@ export function EpgTimeline({ programs, channelName }: EpgTimelineProps) {
       <div className="hide-scrollbar flex gap-3 overflow-x-auto pb-2">
         {programs.map((program) => {
           const isCurrent = program.id === currentId
-          const progress = isCurrent ? calcProgress(program) : 0
+          const progress = isCurrent ? calcProgress(program, now) : 0
           return (
             <article
               key={program.id}

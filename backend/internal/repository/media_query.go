@@ -174,6 +174,10 @@ func (r *MediaRepo) ListFiltered(ctx context.Context, f model.MediaListFilter) (
 		query += " AND m.library_id = ?"
 		args = append(args, f.LibraryID)
 	}
+	if f.AccessUserID > 0 {
+		query += " AND m.library_id IN " + visibleLibraries("?")
+		args = append(args, f.AccessUserID)
+	}
 
 	// Media type filter ("movie" | "episode")
 	if f.MediaType != "" {
@@ -293,6 +297,10 @@ func (r *MediaRepo) GetAlphabet(ctx context.Context, f model.MediaListFilter) ([
 	if f.LibraryID > 0 {
 		query += " AND m.library_id = ?"
 		args = append(args, f.LibraryID)
+	}
+	if f.AccessUserID > 0 {
+		query += " AND m.library_id IN " + visibleLibraries("?")
+		args = append(args, f.AccessUserID)
 	}
 	if f.MediaType != "" {
 		query += " AND m.media_type = ?"

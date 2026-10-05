@@ -1,0 +1,205 @@
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api } from '@velox/shared/api'
+import { useLibraries } from '@/hooks/stores/useMedia'
+import type {
+  MusicAlbum,
+  MusicAlbumDetail,
+  MusicArtist,
+  MusicArtistDetail,
+  MusicListParams,
+  MusicLyrics,
+  MusicPlaylist,
+  MusicPlaylistDetail,
+  MusicTrack,
+} from '@/types/music'
+
+const PAGE_SIZE = 100
+
+// useHasMusicLibrary tells whether the server has a music library, to show
+// the Music section only when there is something in it.
+export function useHasMusicLibrary() {
+  const { data: libraries } = useLibraries()
+  return libraries?.some((lib) => lib.type === 'music') ?? false
+}
+
+function listQuery(params: MusicListParams) {
+  const q = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== '') q.append(key, String(value))
+  }
+  const s = q.toString()
+  return s ? `?${s}` : ''
+}
+
+const musicApi = {
+  albums: (p: MusicListParams) => api.get<MusicAlbum[]>(`/music/albums${listQuery(p)}`),
+  album: (id: number) => api.get<MusicAlbumDetail>(`/music/albums/${id}`),
+  artists: (p: MusicListParams) => api.get<MusicArtist[]>(`/music/artists${listQuery(p)}`),
+  artist: (id: number) => api.get<MusicArtistDetail>(`/music/artists/${id}`),
+  tracks: (p: MusicListParams) => api.get<MusicTrack[]>(`/music/tracks${listQuery(p)}`),
+  lyrics: (id: number) => api.get<MusicLyrics | null>(`/music/tracks/${id}/lyrics`),
+  playlists: () => api.get<MusicPlaylist[]>('/music/playlists'),
+  playlist: (id: number) => api.get<MusicPlaylistDetail>(`/music/playlists/${id}`),
+}
+
+export const musicKeys = {
+  all: ['music'] as const,
+  albums: (p: MusicListParams) => [...musicKeys.all, 'albums', p] as const,
+  album: (id: number) => [...musicKeys.all, 'album', id] as const,
+  artists: (p: MusicListParams) => [...musicKeys.all, 'artists', p] as const,
+  artist: (id: number) => [...musicKeys.all, 'artist', id] as const,
+  tracks: (p: MusicListParams) => [...musicKeys.all, 'tracks', p] as const,
+  lyrics: (id: number) => [...musicKeys.all, 'lyrics', id] as const,
+  playlists: () => [...musicKeys.all, 'playlists'] as const,
+  playlist: (id: number) => [...musicKeys.all, 'playlist', id] as const,
+}
+
+function nextOffset<T>(lastPage: T[], allPages: T[][]) {
+  return lastPage.length < PAGE_SIZE ? undefined : allPages.length * PAGE_SIZE
+}
+
+export function useMusicAlbums(params: MusicListParams = {}) {
+  return useInfiniteQuery({
+    queryKey: musicKeys.albums(params),
+    queryFn: ({ pageParam }) => musicApi.albums({ ...params, offset: pageParam, limit: PAGE_SIZE }),
+    initialPageParam: 0,
+    getNextPageParam: nextOffset,
+    staleTime: 60 * 1000,
+  })
+}
+
+export function useMusicArtists(params: MusicListParams = {}) {
+  return useInfiniteQuery({
+    queryKey: musicKeys.artists(params),
+    queryFn: ({ pageParam }) =>
+      musicApi.artists({ ...params, offset: pageParam, limit: PAGE_SIZE }),
+    initialPageParam: 0,
+    getNextPageParam: nextOffset,
+    staleTime: 60 * 1000,
+  })
+}
+
+export function useMusicTracks(params: MusicListParams = {}) {
+  return useInfiniteQuery({
+    queryKey: musicKeys.tracks(params),
+    queryFn: ({ pageParam }) => musicApi.tracks({ ...params, offset: pageParam, limit: PAGE_SIZE }),
+    initialPageParam: 0,
+    getNextPageParam: nextOffset,
+    staleTime: 60 * 1000,
+  })
+}
+
+// fetchMusicTracks loads one page of tracks outside React (e.g. "shuffle all").
+export function fetchMusicTracks(params: MusicListParams) {
+  return musicApi.tracks(params)
+}
+
+export function useMusicAlbum(id: number) {
+  return useQuery({
+    queryKey: musicKeys.album(id),
+    queryFn: () => musicApi.album(id),
+    enabled: id > 0,
+    staleTime: 60 * 1000,
+  })
+}
+
+// useFetchMusicAlbum loads an album (from cache when fresh) outside render,
+// e.g. to play it from its card.
+export function useFetchMusicAlbum() {
+  const queryClient = useQueryClient()
+  return (id: number) =>
+    queryClient.fetchQuery({
+      queryKey: musicKeys.album(id),
+      queryFn: () => musicApi.album(id),
+      staleTime: 60 * 1000,
+    })
+}
+
+export function useMusicArtist(id: number) {
+  return useQuery({
+    queryKey: musicKeys.artist(id),
+    queryFn: () => musicApi.artist(id),
+    enabled: id > 0,
+    staleTime: 60 * 1000,
+  })
+}
+
+export function useMusicLyrics(trackId: number | undefined) {
+  return useQuery({
+    queryKey: musicKeys.lyrics(trackId ?? 0),
+    queryFn: () => musicApi.lyrics(trackId!),
+    enabled: !!trackId,
+    staleTime: Infinity,
+  })
+}
+
+export function useMusicPlaylists() {
+  return useQuery({
+    queryKey: musicKeys.playlists(),
+    queryFn: musicApi.playlists,
+    staleTime: 60 * 1000,
+  })
+}
+
+export function useMusicPlaylist(id: number) {
+  return useQuery({
+    queryKey: musicKeys.playlist(id),
+    queryFn: () => musicApi.playlist(id),
+    enabled: id > 0,
+  })
+}
+
+// Every playlist write refreshes the list (counts, covers) and the playlist.
+function usePlaylistMutation<V, R>(fn: (vars: V) => Promise<R>, playlistId?: (vars: V) => number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (_data, vars) => {
+      queryClient.invalidateQueries({ queryKey: musicKeys.playlists() })
+      if (playlistId)
+        queryClient.invalidateQueries({ queryKey: musicKeys.playlist(playlistId(vars)) })
+    },
+  })
+}
+
+export function useCreateMusicPlaylist() {
+  return usePlaylistMutation((v: { name: string; trackIds?: number[] }) =>
+    api.post<MusicPlaylistDetail>('/music/playlists', { name: v.name, track_ids: v.trackIds }),
+  )
+}
+
+export function useRenameMusicPlaylist() {
+  return usePlaylistMutation(
+    (v: { id: number; name: string }) =>
+      api.patch<void>(`/music/playlists/${v.id}`, { name: v.name }),
+    (v) => v.id,
+  )
+}
+
+export function useDeleteMusicPlaylist() {
+  return usePlaylistMutation((id: number) => api.delete(`/music/playlists/${id}`))
+}
+
+export function useAddToMusicPlaylist() {
+  return usePlaylistMutation(
+    (v: { id: number; trackIds: number[] }) =>
+      api.post<void>(`/music/playlists/${v.id}/tracks`, { track_ids: v.trackIds }),
+    (v) => v.id,
+  )
+}
+
+export function useRemoveFromMusicPlaylist() {
+  return usePlaylistMutation(
+    (v: { id: number; itemId: number }) =>
+      api.delete(`/music/playlists/${v.id}/tracks/${v.itemId}`),
+    (v) => v.id,
+  )
+}
+
+export function useReorderMusicPlaylist() {
+  return usePlaylistMutation(
+    (v: { id: number; itemIds: number[] }) =>
+      api.put<void>(`/music/playlists/${v.id}/tracks`, { item_ids: v.itemIds }),
+    (v) => v.id,
+  )
+}

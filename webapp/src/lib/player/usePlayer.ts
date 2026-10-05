@@ -23,9 +23,11 @@ export function usePlayer(): IPlayer {
       ref.current?.destroy()
       ref.current = null
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // Reading the ref in render is fine here: it is only written by the lazy
+  // init above, so every render returns the same instance.
+  // eslint-disable-next-line react-hooks/refs
   return ref.current
 }
 

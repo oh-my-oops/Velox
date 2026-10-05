@@ -25,4 +25,18 @@ sealed class Screen(val route: String) {
     data object LiveTvPlayer : Screen("livetv_player/{channelId}") {
         fun createRoute(channelId: Int) = "livetv_player/$channelId"
     }
+    data object Music : Screen("music")
+    data object MusicAlbum : Screen("music/albums/{albumId}") {
+        fun createRoute(albumId: Long) = "music/albums/$albumId"
+    }
+    data object MusicArtist : Screen("music/artists/{artistId}") {
+        fun createRoute(artistId: Long) = "music/artists/$artistId"
+    }
+    data object MusicPlaylist : Screen("music/playlists/{playlistId}") {
+        fun createRoute(playlistId: Long) = "music/playlists/$playlistId"
+    }
+    data object MusicPlayer : Screen("music/player")
+    data object MusicAddToPlaylist : Screen("music/add-to-playlist/{trackIds}") {
+        fun createRoute(trackIds: List<Long>) = "music/add-to-playlist/${trackIds.joinToString(",")}"
+    }
 }

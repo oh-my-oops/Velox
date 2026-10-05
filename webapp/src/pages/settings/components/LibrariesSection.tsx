@@ -10,6 +10,7 @@ import {
   LuTv,
   LuList,
   LuLibrary,
+  LuMusic,
 } from 'react-icons/lu'
 import {
   useLibraries,
@@ -36,6 +37,7 @@ const LIBRARY_TYPES = [
     icon: <LuTv size={20} />,
   },
   { value: 'mixed', label: 'Mixed', description: 'Movies & TV', icon: <LuList size={20} /> },
+  { value: 'music', label: 'Music', description: 'Albums & songs', icon: <LuMusic size={20} /> },
 ]
 
 const TYPE_ICON_BG: Record<string, string> = {
@@ -43,6 +45,7 @@ const TYPE_ICON_BG: Record<string, string> = {
   tvshows: 'bg-purple-500/20 text-purple-400',
   anime: 'bg-amber-500/20 text-amber-400',
   mixed: 'bg-green-500/20 text-green-400',
+  music: 'bg-pink-500/20 text-pink-400',
 }
 
 const TYPE_COLORS: Record<string, string> = {
@@ -50,6 +53,7 @@ const TYPE_COLORS: Record<string, string> = {
   tvshows: 'bg-purple-500/20 text-purple-400 border-purple-500',
   anime: 'bg-amber-500/20 text-amber-400 border-amber-500',
   mixed: 'bg-green-500/20 text-green-400 border-green-500',
+  music: 'bg-pink-500/20 text-pink-400 border-pink-500',
 }
 
 type SourceKind = 'local' | 'cloud'
@@ -297,12 +301,22 @@ export function LibrariesSection() {
                     mixed: sel
                       ? 'border-green-500 bg-green-500/15 text-green-300'
                       : 'border-white/10 bg-netflix-gray text-gray-400 hover:border-white/20',
+                    music: sel
+                      ? 'border-pink-500 bg-pink-500/15 text-pink-300'
+                      : 'border-white/10 bg-netflix-gray text-gray-400 hover:border-white/20',
                   }
                   return (
                     <button
                       key={t.value}
                       type="button"
-                      onClick={() => setFormData({ ...formData, type: t.value })}
+                      onClick={() =>
+                        setFormData({
+                          ...formData,
+                          type: t.value,
+                          // Music libraries read local folders only.
+                          source: t.value === 'music' ? 'local' : formData.source,
+                        })
+                      }
                       className={`flex flex-col items-center gap-1.5 rounded-lg border-2 px-3 py-3 text-center transition-colors ${c[t.value]}`}
                     >
                       {t.icon}
@@ -329,7 +343,7 @@ export function LibrariesSection() {
                 <button
                   type="button"
                   onClick={() => setFormData({ ...formData, source: 'cloud' })}
-                  disabled={!providers || providers.length === 0}
+                  disabled={!providers || providers.length === 0 || formData.type === 'music'}
                   className={`rounded border-2 px-3 py-2 text-sm disabled:opacity-40 ${
                     formData.source === 'cloud'
                       ? 'border-netflix-red bg-netflix-red/10 text-white'

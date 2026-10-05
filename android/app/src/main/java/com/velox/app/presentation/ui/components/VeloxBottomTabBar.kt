@@ -26,15 +26,21 @@ fun VeloxBottomTabBar(
     currentRoute: String?,
     onTabClick: (Screen) -> Unit,
     modifier: Modifier = Modifier,
+    showMusic: Boolean = false,
 ) {
-    val tabs = listOf(
+    val tabs = listOfNotNull(
         TabItem(Screen.Home, "Home", LucideIcons.House),
         TabItem(Screen.Movies, "Movies", LucideIcons.Film),
         TabItem(Screen.Series, "Series", LucideIcons.Tv),
+        // Only when the server has a music library.
+        if (showMusic) TabItem(Screen.Music, "Music", LucideIcons.MusicTrack) else null,
         TabItem(Screen.LiveTv, "Live TV", LucideIcons.PlayCircle),
         TabItem(Screen.Browse, "Browse", LucideIcons.FolderOpen),
         TabItem(Screen.Favorites, "Favorites", LucideIcons.Heart),
     )
+
+    // With the Music tab there are seven labels to fit.
+    val labelSize = if (tabs.size > 6) 11.sp else 12.sp
 
     NavigationBar(
         modifier = modifier,
@@ -50,7 +56,9 @@ fun VeloxBottomTabBar(
                     Text(
                         text = tab.label,
                         color = if (selected) NetflixWhite else NetflixLightGray,
-                        style = TextStyle(fontSize = 12.sp),
+                        style = TextStyle(fontSize = labelSize),
+                        maxLines = 1,
+                        softWrap = false,
                     )
                 },
                 icon = {

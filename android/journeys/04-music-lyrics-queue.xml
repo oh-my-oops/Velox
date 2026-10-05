@@ -1,0 +1,12 @@
+<journey name="Lyrics and up next">
+<description>
+Needs a signed-in user and "Velox Test Album"; "Morning Light" has synced lyrics in its tags.
+</description>
+<actions>
+<action>Tap the "Music" tab in the bottom navigation bar</action>
+<action>Tap "Velox Test Album", then tap "Morning Light". A mini player showing "Morning Light" should appear</action>
+<action>Tap the mini player to open the full-screen player</action>
+<action>Tap "Lyrics", then scroll down slowly to the lyrics panel below the player controls. Verify the lyric lines "Open up the window" and "Let the music play" are shown</action>
+<action>Tap "Up next". Verify the panel lists "Evening Walk" and "Night Drive"</action>
+</actions>
+</journey>

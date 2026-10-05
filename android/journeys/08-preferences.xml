@@ -1,0 +1,12 @@
+<journey name="Save preferences">
+<description>
+Regression test: saving preferences failed with a server error (a foreign key pointed at a table
+that doesn't exist). Needs a signed-in user whose "English" subtitle language is not ticked yet.
+</description>
+<actions>
+<action>Tap the "Settings" button on the Home screen, then tap "Preferences"</action>
+<action>Tick the "English" checkbox under "Subtitle Languages"</action>
+<action>Tap "Save Changes". Verify the message "Preferences updated successfully" is shown and no error message is shown</action>
+<action>Go back to Settings, then tap "Preferences" again. Verify the "English" checkbox under "Subtitle Languages" is ticked</action>
+</actions>
+</journey>

@@ -1,0 +1,12 @@
+<journey name="Add a music library">
+<description>
+Regression test: the add-library dialog offered the wrong types and the request used the wrong API path.
+Needs a signed-in admin. NEW_MUSIC_DIR is an empty folder on the server (README.md says where).
+</description>
+<actions>
+<action>Tap the "Settings" button on the Home screen, then tap "Libraries"</action>
+<action>Tap "Add Library", then open the "Type" dropdown. Verify its choices are exactly "Movies", "TV Shows", "Anime", "Mixed" and "Music"</action>
+<action>Type "New Music" in the "Name" field, choose "Music" as the type, and type the NEW_MUSIC_DIR path in the "Paths" field</action>
+<action>Save the library. Verify "New Music" appears in the libraries list</action>
+</actions>
+</journey>
