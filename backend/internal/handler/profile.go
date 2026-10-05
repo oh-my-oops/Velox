@@ -182,7 +182,7 @@ func (h *ProfileHandler) ListFavorites(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	limit, offset := pageRequest(r, 50)
+	limit, offset := pageRequest(r, 50, 100)
 	limit, offset = service.ClampFavoritesPage(limit, offset)
 	startChar := r.URL.Query().Get("start_char")
 

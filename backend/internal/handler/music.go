@@ -227,7 +227,7 @@ func (h *MusicHandler) CreateStreamKey(w http.ResponseWriter, r *http.Request) {
 // musicPage reads which page of a music list the client wants, with the page
 // size the music service applies.
 func musicPage(r *http.Request) (limit, offset int) {
-	limit, offset = pageRequest(r, service.DefaultMusicPageSize)
+	limit, offset = pageRequest(r, service.DefaultMusicPageSize, service.MaxMusicPageSize)
 	return service.ClampMusicLimit(limit), offset
 }
 

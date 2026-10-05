@@ -177,10 +177,13 @@ func TestPageRequest(t *testing.T) {
 		{"?page=0&pageSize=10", 10, 0},
 		{"?limit=20&offset=60", 20, 60},
 		{"?limit=0", 0, 0},
+		{"?page=2&pageSize=0", 50, 50},
+		{"?page=2&pageSize=1000", 100, 100}, // capped before the offset
+		{"?limit=1000&offset=5", 1000, 5},   // the handler clamps an old app's limit
 	}
 	for _, tt := range tests {
 		t.Run(tt.query, func(t *testing.T) {
-			limit, offset := pageRequest(httptest.NewRequest(http.MethodGet, "/"+tt.query, nil), 50)
+			limit, offset := pageRequest(httptest.NewRequest(http.MethodGet, "/"+tt.query, nil), 50, 100)
 			assert.Equal(t, tt.limit, limit)
 			assert.Equal(t, tt.offset, offset)
 		})

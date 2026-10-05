@@ -33,7 +33,7 @@ func (h *NotificationHandler) List(w http.ResponseWriter, r *http.Request) {
 	}
 
 	unreadOnly := r.URL.Query().Get("unread_only") == "true"
-	limit, offset := pageRequest(r, 20)
+	limit, offset := pageRequest(r, 20, 100)
 	if limit < 1 {
 		limit = 20
 	}

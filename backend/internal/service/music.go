@@ -14,7 +14,7 @@ const (
 	// DefaultMusicPageSize is the page size of music lists when the client
 	// asks for none.
 	DefaultMusicPageSize = 50
-	maxMusicPageSize     = 500
+	MaxMusicPageSize     = 500
 	// maxAlbumTracks bounds detail pages; real albums are far smaller.
 	maxAlbumTracks = 5000
 )
@@ -54,8 +54,8 @@ func ClampMusicLimit(limit int) int {
 	switch {
 	case limit <= 0:
 		return DefaultMusicPageSize
-	case limit > maxMusicPageSize:
-		return maxMusicPageSize
+	case limit > MaxMusicPageSize:
+		return MaxMusicPageSize
 	}
 	return limit
 }

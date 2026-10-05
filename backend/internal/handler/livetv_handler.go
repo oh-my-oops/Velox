@@ -276,7 +276,7 @@ func (h *LiveTVHandler) handleSyncPlaylist(w http.ResponseWriter, r *http.Reques
 }
 
 func (h *LiveTVHandler) handleGetChannels(w http.ResponseWriter, r *http.Request) {
-	limit, offset := pageRequest(r, 100)
+	limit, offset := pageRequest(r, 100, 0)
 	if limit < 1 {
 		limit = 100
 	}

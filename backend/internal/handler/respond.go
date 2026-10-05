@@ -68,13 +68,21 @@ func writeEnvelope(w http.ResponseWriter, env envelope) {
 
 // pageRequest reads which page of a list the client wants. Clients send page
 // and pageSize; apps from before pagination send limit and offset, which
-// still work. size is the page size when the client sends neither.
-func pageRequest(r *http.Request, size int) (limit, offset int) {
+// still work. size is the page size when the client sends neither. maxSize
+// (0: none) caps pageSize before the page's offset is worked out, so a page
+// asked for with a bigger size doesn't skip items.
+func pageRequest(r *http.Request, size, maxSize int) (limit, offset int) {
 	q := r.URL.Query()
 	if !q.Has("page") && !q.Has("pageSize") {
 		return parseIntQuery(r, "limit", size), parseIntQuery(r, "offset", 0)
 	}
 	limit = parseIntQuery(r, "pageSize", size)
+	if limit < 1 {
+		limit = size
+	}
+	if maxSize > 0 {
+		limit = min(limit, maxSize)
+	}
 	page := max(parseIntQuery(r, "page", 1), 1)
 	return limit, (page - 1) * limit
 }
