@@ -9,38 +9,157 @@
   "required": "This field is required",
   "minLength": "Must be at least {{count}} characters",
   "invalidCredentials": "Invalid username or password",
+  "ADMIN": {
+    "10001": "Ophim sync is not available",
+    "10002": "Task not found",
+    "10003": "Task is already running",
+    "10004": "Marker detection is already running"
+  },
+  "AUDIO_TRACK": {
+    "10001": "Audio track not found"
+  },
   "AUTH": {
     "10001": "Invalid username or password",
     "10002": "Your session has expired. Please sign in again.",
     "10003": "Please sign in",
     "10004": "Access denied",
-    "10005": "Current password is incorrect"
+    "10005": "Current password is incorrect",
+    "10006": "Session not found",
+    "10007": "Session does not belong to you"
+  },
+  "CINEMA": {
+    "10001": "No cinema intro has been uploaded",
+    "10002": "Intro video is too large (max 100 MB)"
+  },
+  "CLOUD": {
+    "10001": "Cloud storage is turned off on this server",
+    "10002": "Cloud storage is not set up on this server",
+    "10003": "Storage provider not found",
+    "10004": "The storage provider of this library was not found",
+    "10005": "This type of storage provider is not supported",
+    "10006": "The cloud provider rejected the email or password",
+    "10007": "The cloud session has expired. Refresh the storage provider and try again.",
+    "10008": "The saved sign-in is incomplete. Remove the storage provider and add it again.",
+    "10009": "This storage provider can't refresh its session",
+    "10010": "A VIP cloud account is required to stream",
+    "10011": "The cloud provider is limiting requests. Try again in a minute.",
+    "10012": "The file is no longer available on the cloud provider",
+    "10013": "This link is not recognized for this cloud provider",
+    "10014": "This media is not stored in the cloud",
+    "10015": "The cloud provider could not complete the request. Try again later."
+  },
+  "DOWNLOAD": {
+    "10001": "This media is already stored locally",
+    "10002": "No downloaded copy to delete"
+  },
+  "IMAGE": {
+    "10001": "Failed to load image",
+    "10002": "Image not available"
   },
   "INTERNAL": {
     "00000": "Something went wrong on the server. Please try again."
+  },
+  "LIBRARY": {
+    "10001": "Library not found",
+    "10002": "You don't have access to this library",
+    "10003": "Invalid library folder",
+    "10004": "This library has no folders",
+    "10005": "Music libraries must use local folders",
+    "10006": "Path does not exist or is not a folder",
+    "10007": "Cannot read this folder"
+  },
+  "LIVETV": {
+    "10001": "Channel not found",
+    "10002": "Playlist not found",
+    "10003": "This channel has no stream",
+    "10004": "This channel's stream address is invalid",
+    "10005": "This stream link has expired",
+    "10006": "This stream link is invalid",
+    "10007": "Could not load the channel stream",
+    "10008": "The channel source returned an error"
   },
   "MEDIA": {
     "10001": "Media not found",
     "10002": "Media file not found",
     "10003": "No media files found"
   },
+  "METADATA": {
+    "10001": "TMDb is not configured",
+    "10002": "Could not get metadata from the provider. Try again later.",
+    "10003": "Image is too large (max 10 MB)",
+    "10004": "The file must be a JPEG, PNG or WebP image",
+    "10005": "Image not found"
+  },
   "MUSIC": {
     "10001": "Album not found",
     "10002": "Artist not found",
-    "10003": "Track not found"
+    "10003": "Track not found",
+    "10004": "Audio file not found",
+    "10005": "Playlist not found",
+    "10006": "This track is not in the playlist",
+    "10007": "Playlist name must be 1-200 characters",
+    "10008": "Choose at least one track",
+    "10009": "Some of the tracks could not be found",
+    "10010": "The playlist has changed. Reload it and try again.",
+    "10011": "Unsupported audio format"
+  },
+  "NOTIFICATION": {
+    "10001": "Notification not found"
   },
   "NOT_FOUND": {
     "00001": "Not found"
+  },
+  "PROFILE": {
+    "10001": "Display name is required"
   },
   "SERIES": {
     "10001": "Series not found",
     "10002": "Season not found",
     "10003": "Episode not found"
   },
+  "SETTINGS": {
+    "10001": "API key is required when an AI provider is selected",
+    "10002": "Model is required when an AI provider is selected"
+  },
+  "SETUP": {
+    "10001": "Setup is already complete"
+  },
+  "STREAM": {
+    "10001": "Segment not found",
+    "10002": "Transcoder failed to start",
+    "10003": "Adaptive bitrate playback is disabled for isolated stream sessions"
+  },
   "SUBTITLE": {
-    "10001": "Subtitle not found"
+    "10001": "Subtitle not found",
+    "10002": "Only an admin can delete this subtitle",
+    "10003": "Subtitle content not found",
+    "10004": "File too large (max 2 MB)",
+    "10005": "Only .srt and .vtt files are supported",
+    "10006": "This file does not look like a subtitle",
+    "10007": "Could not read the text encoding — please re-save the file as UTF-8",
+    "10008": "Upload limit reached for this title (max 5 per user)",
+    "10009": "Subtitle download failed",
+    "10010": "No matching subtitles found",
+    "10011": "The subtitle is already in that language",
+    "10012": "Subtitle translation failed"
+  },
+  "TRICKPLAY": {
+    "10001": "Trickplay is not enabled",
+    "10002": "Trickplay is not available for cloud media",
+    "10003": "Thumbnail sheet not found"
+  },
+  "USER": {
+    "10001": "User not found",
+    "10002": "Username already exists",
+    "10003": "Username must be 3-32 letters or digits",
+    "10004": "Password must be at least 8 characters",
+    "10005": "Cannot remove the last admin",
+    "10006": "Cannot delete your own account"
   },
   "VALIDATION": {
     "00001": "The request is invalid"
+  },
+  "WEBHOOK": {
+    "10001": "Webhook not found"
   }
 }

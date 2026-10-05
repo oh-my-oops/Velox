@@ -9,38 +9,157 @@
   "required": "Trường này là bắt buộc",
   "minLength": "Phải có ít nhất {{count}} ký tự",
   "invalidCredentials": "Tên đăng nhập hoặc mật khẩu không đúng",
+  "ADMIN": {
+    "10001": "Máy chủ này không hỗ trợ đồng bộ Ophim",
+    "10002": "Không tìm thấy tác vụ",
+    "10003": "Tác vụ đang chạy",
+    "10004": "Đang chạy phát hiện markers"
+  },
+  "AUDIO_TRACK": {
+    "10001": "Không tìm thấy bản âm thanh"
+  },
   "AUTH": {
     "10001": "Sai tên đăng nhập hoặc mật khẩu",
     "10002": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
     "10003": "Vui lòng đăng nhập",
     "10004": "Bạn không có quyền truy cập",
-    "10005": "Mật khẩu hiện tại không đúng"
+    "10005": "Mật khẩu hiện tại không đúng",
+    "10006": "Không tìm thấy phiên đăng nhập",
+    "10007": "Phiên đăng nhập này không phải của bạn"
+  },
+  "CINEMA": {
+    "10001": "Chưa có video intro nào được tải lên",
+    "10002": "Video intro quá lớn (tối đa 100 MB)"
+  },
+  "CLOUD": {
+    "10001": "Lưu trữ đám mây đang tắt trên máy chủ này",
+    "10002": "Máy chủ chưa thiết lập lưu trữ đám mây",
+    "10003": "Không tìm thấy tài khoản lưu trữ đám mây",
+    "10004": "Không tìm thấy tài khoản lưu trữ đám mây của thư viện này",
+    "10005": "Máy chủ không hỗ trợ loại lưu trữ đám mây này",
+    "10006": "Email hoặc mật khẩu tài khoản đám mây không đúng",
+    "10007": "Phiên đăng nhập đám mây đã hết hạn. Hãy làm mới tài khoản lưu trữ rồi thử lại.",
+    "10008": "Thông tin đăng nhập đã lưu bị thiếu. Hãy xóa tài khoản lưu trữ rồi thêm lại.",
+    "10009": "Tài khoản lưu trữ này không hỗ trợ làm mới phiên đăng nhập",
+    "10010": "Cần tài khoản đám mây VIP để phát",
+    "10011": "Dịch vụ đám mây đang giới hạn yêu cầu. Vui lòng thử lại sau một phút.",
+    "10012": "Tệp không còn trên dịch vụ đám mây",
+    "10013": "Liên kết này không hợp lệ với dịch vụ đám mây",
+    "10014": "Nội dung này không được lưu trên đám mây",
+    "10015": "Dịch vụ đám mây không xử lý được yêu cầu. Vui lòng thử lại sau."
+  },
+  "DOWNLOAD": {
+    "10001": "Nội dung này đã được lưu trên máy chủ",
+    "10002": "Không có bản tải về nào để xóa"
+  },
+  "IMAGE": {
+    "10001": "Không tải được hình ảnh",
+    "10002": "Hình ảnh không có sẵn"
   },
   "INTERNAL": {
     "00000": "Máy chủ gặp lỗi. Vui lòng thử lại."
+  },
+  "LIBRARY": {
+    "10001": "Không tìm thấy thư viện",
+    "10002": "Bạn không có quyền truy cập thư viện này",
+    "10003": "Thư mục thư viện không hợp lệ",
+    "10004": "Thư viện này chưa có thư mục nào",
+    "10005": "Thư viện nhạc phải dùng thư mục trên máy chủ",
+    "10006": "Đường dẫn không tồn tại hoặc không phải thư mục",
+    "10007": "Không đọc được thư mục này"
+  },
+  "LIVETV": {
+    "10001": "Không tìm thấy kênh",
+    "10002": "Không tìm thấy playlist IPTV",
+    "10003": "Kênh này chưa có luồng phát",
+    "10004": "Địa chỉ luồng phát của kênh không hợp lệ",
+    "10005": "Liên kết phát đã hết hạn",
+    "10006": "Liên kết phát không hợp lệ",
+    "10007": "Không tải được luồng phát của kênh",
+    "10008": "Nguồn phát của kênh đang gặp lỗi"
   },
   "MEDIA": {
     "10001": "Không tìm thấy nội dung",
     "10002": "Không tìm thấy tệp phim",
     "10003": "Nội dung này chưa có tệp để phát"
   },
+  "METADATA": {
+    "10001": "Chưa cấu hình TMDb",
+    "10002": "Không lấy được metadata từ nhà cung cấp. Vui lòng thử lại sau.",
+    "10003": "Ảnh quá lớn (tối đa 10 MB)",
+    "10004": "Tệp phải là ảnh JPEG, PNG hoặc WebP",
+    "10005": "Không tìm thấy ảnh"
+  },
   "MUSIC": {
     "10001": "Không tìm thấy album",
     "10002": "Không tìm thấy nghệ sĩ",
-    "10003": "Không tìm thấy bài hát"
+    "10003": "Không tìm thấy bài hát",
+    "10004": "Không tìm thấy tệp âm thanh",
+    "10005": "Không tìm thấy playlist",
+    "10006": "Bài hát này không có trong playlist",
+    "10007": "Tên playlist phải từ 1 đến 200 ký tự",
+    "10008": "Hãy chọn ít nhất một bài hát",
+    "10009": "Không tìm thấy một số bài hát",
+    "10010": "Playlist đã thay đổi. Hãy tải lại rồi thử lại.",
+    "10011": "Định dạng âm thanh không được hỗ trợ"
+  },
+  "NOTIFICATION": {
+    "10001": "Không tìm thấy thông báo"
   },
   "NOT_FOUND": {
     "00001": "Không tìm thấy"
+  },
+  "PROFILE": {
+    "10001": "Vui lòng nhập tên hiển thị"
   },
   "SERIES": {
     "10001": "Không tìm thấy phim bộ",
     "10002": "Không tìm thấy mùa phim",
     "10003": "Không tìm thấy tập phim"
   },
+  "SETTINGS": {
+    "10001": "Cần nhập API key khi đã chọn nhà cung cấp AI",
+    "10002": "Cần nhập model khi đã chọn nhà cung cấp AI"
+  },
+  "SETUP": {
+    "10001": "Máy chủ đã được cài đặt"
+  },
+  "STREAM": {
+    "10001": "Không tìm thấy đoạn video",
+    "10002": "Không khởi động được bộ chuyển mã",
+    "10003": "Phiên phát riêng không hỗ trợ bitrate thích ứng"
+  },
   "SUBTITLE": {
-    "10001": "Không tìm thấy phụ đề"
+    "10001": "Không tìm thấy phụ đề",
+    "10002": "Chỉ quản trị viên mới xóa được phụ đề này",
+    "10003": "Không tìm thấy nội dung phụ đề",
+    "10004": "Tệp quá lớn (tối đa 2 MB)",
+    "10005": "Chỉ hỗ trợ tệp .srt và .vtt",
+    "10006": "Tệp này có vẻ không phải phụ đề",
+    "10007": "Không đọc được bảng mã của tệp — hãy lưu lại tệp ở dạng UTF-8",
+    "10008": "Đã đạt giới hạn tải lên cho nội dung này (tối đa 5 tệp mỗi người)",
+    "10009": "Không tải được phụ đề",
+    "10010": "Không tìm thấy phụ đề phù hợp",
+    "10011": "Phụ đề đã ở ngôn ngữ này",
+    "10012": "Không dịch được phụ đề"
+  },
+  "TRICKPLAY": {
+    "10001": "Chưa bật ảnh xem trước khi tua",
+    "10002": "Nội dung trên đám mây không có ảnh xem trước khi tua",
+    "10003": "Không tìm thấy ảnh xem trước"
+  },
+  "USER": {
+    "10001": "Không tìm thấy người dùng",
+    "10002": "Tên đăng nhập đã có người dùng",
+    "10003": "Tên đăng nhập gồm 3-32 chữ hoặc số",
+    "10004": "Mật khẩu phải có ít nhất 8 ký tự",
+    "10005": "Không thể bỏ quản trị viên cuối cùng",
+    "10006": "Không thể tự xoá tài khoản của mình"
   },
   "VALIDATION": {
     "00001": "Yêu cầu không hợp lệ"
+  },
+  "WEBHOOK": {
+    "10001": "Không tìm thấy webhook"
   }
 }

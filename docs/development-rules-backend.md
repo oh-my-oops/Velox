@@ -116,7 +116,7 @@ Port of go-boilerplate's `docs/development-rules/09-error-handling.md` and `inte
 - Acknowledgements go inside `data`: `{"data": {"message": "..."}, "statusCode": 200}`.
 - A list cut into pages adds `"pagination": {"page", "pageSize", "totalPages", "total"}`:
   ```go
-  limit, offset := pageRequest(r, 50)   // page+pageSize, or the old limit+offset
+  limit, offset := pageRequest(r, 50, 100)   // default 50, max 100 (0: none); page+pageSize, or the old limit+offset
   items, total, err := h.svc.List(ctx, filter)  // total: COUNT(*) with the same filter
   respondPage(w, items, limit, offset, total)   // limit = the size actually used, after clamping
   ```
