@@ -226,6 +226,8 @@ val BackgroundDeep = Color(0xFF0A0A0A)
 ## Error Handling
 
 - **UI-facing:** sealed `UiError` → map to user-friendly Vietnamese strings in `strings.xml` (+ `values-vi/`).
+- **Server errors** come as `{"error", "errorCode": "MODULE:NNNNN", "statusCode"}`. `safeApiCall` keeps the code in `DataError.code` and sets `DataError.message` to the app's text for it, in the app language (`data/api/ApiErrorText.kt` + `ApiErrorCodes.kt` + `strings_errors.xml` in `values/` and `values-vi/`). Show `message`; branch on `code`, never on message text.
+- A new backend error code needs an entry in `ApiErrorCodes.kt` and both `strings_errors.xml` files.
 - **Snackbars** for transient errors, **Dialog** for blocking errors that need user action.
 - **Repository returns `Result<T>`** (Kotlin stdlib) or a sealed `DataResult<T>` — never throws to ViewModel.
 - **Timber** for logging in debug builds. Release builds: strip via ProGuard or use a no-op tree. **No `Log.d`** direct calls.

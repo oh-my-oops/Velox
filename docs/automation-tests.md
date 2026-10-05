@@ -8,8 +8,8 @@ When you add a scenario, add a row here.
 | Changed | Run |
 |---------|-----|
 | `backend/` | Backend checks, plus the W, J and D scenarios of the feature you touched |
-| `webapp/`, `packages/shared/` | Web checks and W1–W9, then a desktop build, the click check and D1–D8 (the desktop app embeds the webapp) |
-| `android/` | Android checks and J01–J09 |
+| `webapp/`, `packages/shared/` | Web checks and W1–W11, then a desktop build, the click check and D1–D8 (the desktop app embeds the webapp) |
+| `android/` | Android checks and J01–J10 |
 | `desktop/` | Desktop build, the click check and D1–D8 |
 
 Before reporting, list which scenarios passed, failed or were skipped, and why.
@@ -49,6 +49,7 @@ Then scan the Movies library: Settings → Libraries → Scan, or `POST /api/lib
 
 Notable tests:
 - `cmd/server/library_access_test.go`: per-user library access over HTTP, on about 40 routes.
+- `internal/apperror/error_test.go`, `internal/handler/respond_test.go`, `internal/middleware/auth_test.go`: the response envelope, error codes, pagination block and middleware errors. Each handler's `*_test.go` checks its module's `errorCode`s.
 - `internal/database/migrate/migrate_test.go`: the real migrations.
 
 ## Web
@@ -70,11 +71,13 @@ The MCP only writes inside the repo, so save screenshots under `.playwright-mcp/
 | W7 | Video click | Needs the test movie. Open it → Play. A click in the middle of the video pauses it. Wait over 300 ms (a double click toggles fullscreen), then click again: it plays and the time moves. Two 404s for the trickplay manifest are expected. |
 | W8 | Real FLAC (optional) | Copy a real FLAC album into the Music folder. Tracks play without `?format=flac`, and Lyrics finds online (LRCLIB) lyrics. Delete the copy afterwards. |
 | W9 | Library access | Settings → Users → Add User "kid" → Edit: both libraries are ticked. Untick Music → Save → Edit again: Music is unticked. Ticking Administrator hides the list. Signed in as kid: no Music tab, Your Libraries shows only Movies, and `GET /api/music/albums` returns `[]`. |
+| W10 | Error text by code | Sign out. Set the language to Vietnamese (`localStorage['velox-language'] = 'vi'`, reload). Sign in as admin with password "wrong": the form shows "Sai tên đăng nhập hoặc mật khẩu". The response is `401 {"error": "Invalid username or password", "errorCode": "AUTH:10001", "statusCode": 401}`. Set the language back to English. |
+| W11 | Paged list | Music → Songs: one `GET /api/music/tracks?limit=100` and no second page request. Its body has `"statusCode": 200` and `"pagination": {"page": 1, "pageSize": 100, "totalPages": 1, "total": 4}`. |
 
 ## Android
 
 **Checks:**
-`cd android && JAVA_HOME=/opt/android-studio/jbr ./gradlew :app:lintDebug :app:ktlintCheck :app:detekt`
+`cd android && JAVA_HOME=/opt/android-studio/jbr ./gradlew :app:lintDebug :app:ktlintCheck :app:detekt :app:testDebugUnitTest`
 
 **Scenarios:** the Journeys in `android/journeys/`. Setup and run steps are in its README.
 
@@ -93,6 +96,7 @@ The MCP only writes inside the repo, so save screenshots under `.playwright-mcp/
 | J07 | A song added to the new library shows up without a scan | Right after J06 |
 | J08 | Save preferences | "English" subtitles not ticked yet |
 | J09 | Vietnamese reaches the music screens, the dialog and the toast | J05 |
+| J10 | A wrong current password shows "Mật khẩu hiện tại không đúng" (AUTH:10005) | J01 |
 
 ## Desktop (Linux)
 

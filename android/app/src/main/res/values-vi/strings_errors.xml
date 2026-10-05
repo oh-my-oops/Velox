@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Text for the server's error codes (errorCode). Keep in sync with
+     webapp/src/locales/*/errors.json and data/api/ApiErrorCodes.kt. -->
+<resources>
+    <string name="error_auth_10001">Sai tên đăng nhập hoặc mật khẩu</string>
+    <string name="error_auth_10002">Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.</string>
+    <string name="error_auth_10003">Vui lòng đăng nhập</string>
+    <string name="error_auth_10004">Bạn không có quyền truy cập</string>
+    <string name="error_auth_10005">Mật khẩu hiện tại không đúng</string>
+    <string name="error_internal_00000">Máy chủ gặp lỗi. Vui lòng thử lại.</string>
+    <string name="error_media_10001">Không tìm thấy nội dung</string>
+    <string name="error_media_10002">Không tìm thấy tệp phim</string>
+    <string name="error_media_10003">Nội dung này chưa có tệp để phát</string>
+    <string name="error_music_10001">Không tìm thấy album</string>
+    <string name="error_music_10002">Không tìm thấy nghệ sĩ</string>
+    <string name="error_music_10003">Không tìm thấy bài hát</string>
+    <string name="error_not_found_00001">Không tìm thấy</string>
+    <string name="error_series_10001">Không tìm thấy phim bộ</string>
+    <string name="error_series_10002">Không tìm thấy mùa phim</string>
+    <string name="error_series_10003">Không tìm thấy tập phim</string>
+    <string name="error_subtitle_10001">Không tìm thấy phụ đề</string>
+    <string name="error_validation_00001">Yêu cầu không hợp lệ</string>
+</resources>

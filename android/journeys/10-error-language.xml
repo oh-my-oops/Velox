@@ -1,0 +1,15 @@
+<journey name="A server error shows in the app language">
+<description>
+Checks that a server error is shown with the app's own text for its error code, in Vietnamese.
+Needs a signed-in user (admin / secret123). Doesn't change the password: the current password typed is wrong.
+Switches the language back to English at the end.
+</description>
+<actions>
+<action>Tap the "Settings" button on the Home screen, then tap "Preferences"</action>
+<action>Under "Language", choose "Tiếng Việt", then tap "Save Changes"</action>
+<action>Go back to the settings list and tap "Bảo mật"</action>
+<action>Type "wrong-pass-1" in the "Mật khẩu hiện tại" field, and "newpass123" in both the "Mật khẩu mới" and "Xác nhận mật khẩu" fields</action>
+<action>Tap "Cập nhật mật khẩu". Verify a red message appears that contains "Mật khẩu hiện tại không đúng"</action>
+<action>Go back to the settings list, tap "Tùy chọn" (Preferences), choose "English" under "Language" and tap "Save Changes"</action>
+</actions>
+</journey>

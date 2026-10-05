@@ -1,5 +1,6 @@
 package com.velox.app.data.repository
 
+import com.velox.app.data.api.ApiErrorText
 import com.velox.app.data.model.DataWrapper
 import com.velox.app.data.model.MessageResponse
 import com.velox.app.domain.model.DataResult
@@ -97,24 +98,40 @@ suspend fun <T, R> safeRawApiCall(
 }
 
 /**
- * The message in the backend's `{"error": "..."}` body, so screens don't show raw JSON.
- * A body of another shape is returned as it is.
+ * The backend's error body, `{"error": "...", "errorCode": "AUTH:10001", "statusCode": 401}`.
+ * Older servers send only `error`; a body of another shape becomes the [message] as it is.
  */
-internal fun apiErrorMessage(errorBody: String?): String? {
+internal data class ApiErrorBody(val message: String, val code: String?)
+
+internal fun parseApiError(errorBody: String?): ApiErrorBody? {
     val body = errorBody?.takeIf { it.isNotBlank() } ?: return null
-    return runCatching { Json.parseToJsonElement(body).jsonObject["error"]?.jsonPrimitive?.content }
-        .getOrNull() ?: body
+    val json = runCatching { Json.parseToJsonElement(body).jsonObject }.getOrNull()
+        ?: return ApiErrorBody(body, null)
+    val code = runCatching { json["errorCode"]?.jsonPrimitive?.content }.getOrNull()
+    val message = runCatching { json["error"]?.jsonPrimitive?.content }.getOrNull()
+    return ApiErrorBody(message ?: body, code)
 }
 
-private fun <T> classifyHttpError(code: Int, errorBody: String?): DataResult<T> {
-    val message = apiErrorMessage(errorBody) ?: "HTTP $code"
-    return when (code) {
-        401 -> DataResult.unauthorized(message)
-        404 -> DataResult.notFound(message)
-        in 400..499 -> DataResult.error(DataError.Kind.Validation, message, code)
-        in 500..599 -> DataResult.server(message, code)
-        else -> DataResult.error(DataError.Kind.Unknown, message, code)
+/**
+ * The text to show for an error body: the app's text for its code, else the server's
+ * message, so screens don't show raw JSON.
+ */
+internal fun apiErrorMessage(errorBody: String?): String? {
+    val error = parseApiError(errorBody) ?: return null
+    return ApiErrorText.of(error.code) ?: error.message
+}
+
+private fun <T> classifyHttpError(httpCode: Int, errorBody: String?): DataResult<T> {
+    val error = parseApiError(errorBody)
+    val message = ApiErrorText.of(error?.code) ?: error?.message ?: "HTTP $httpCode"
+    val kind = when (httpCode) {
+        401 -> DataError.Kind.Unauthorized
+        404 -> DataError.Kind.NotFound
+        in 400..499 -> DataError.Kind.Validation
+        in 500..599 -> DataError.Kind.Server
+        else -> DataError.Kind.Unknown
     }
+    return DataResult.error(kind, message, httpCode, error?.code)
 }
 
 private fun <T> classifyException(e: Exception): DataResult<T> {

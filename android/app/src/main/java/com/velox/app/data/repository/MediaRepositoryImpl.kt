@@ -11,9 +11,6 @@ import com.velox.app.data.model.toDomain
 import com.velox.app.domain.model.*
 import com.velox.app.domain.repository.MediaRepository
 import com.velox.app.domain.repository.SubtitleSearchResult
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -22,19 +19,8 @@ import javax.inject.Singleton
 
 private val TEXT_PLAIN = "text/plain".toMediaType()
 
-/**
- * Pulls the message out of the backend's `{"error": "..."}` body. Falls back to
- * a generic string when the body is missing or is not the expected shape.
- */
-private fun subtitleUploadError(errorBody: String?): String {
-    val body = errorBody?.takeIf { it.isNotBlank() } ?: return "Failed to upload subtitle"
-    return try {
-        Json.parseToJsonElement(body).jsonObject["error"]?.jsonPrimitive?.content
-            ?: "Failed to upload subtitle"
-    } catch (e: Exception) {
-        "Failed to upload subtitle"
-    }
-}
+private fun subtitleUploadError(errorBody: String?): String =
+    apiErrorMessage(errorBody) ?: "Failed to upload subtitle"
 
 @Singleton
 class MediaRepositoryImpl @Inject constructor(

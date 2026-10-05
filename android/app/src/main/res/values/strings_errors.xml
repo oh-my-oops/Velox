@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Text for the server's error codes (errorCode). Keep in sync with
+     webapp/src/locales/*/errors.json and data/api/ApiErrorCodes.kt. -->
+<resources>
+    <string name="error_auth_10001">Invalid username or password</string>
+    <string name="error_auth_10002">Your session has expired. Please sign in again.</string>
+    <string name="error_auth_10003">Please sign in</string>
+    <string name="error_auth_10004">Access denied</string>
+    <string name="error_auth_10005">Current password is incorrect</string>
+    <string name="error_internal_00000">Something went wrong on the server. Please try again.</string>
+    <string name="error_media_10001">Media not found</string>
+    <string name="error_media_10002">Media file not found</string>
+    <string name="error_media_10003">No media files found</string>
+    <string name="error_music_10001">Album not found</string>
+    <string name="error_music_10002">Artist not found</string>
+    <string name="error_music_10003">Track not found</string>
+    <string name="error_not_found_00001">Not found</string>
+    <string name="error_series_10001">Series not found</string>
+    <string name="error_series_10002">Season not found</string>
+    <string name="error_series_10003">Episode not found</string>
+    <string name="error_subtitle_10001">Subtitle not found</string>
+    <string name="error_validation_00001">The request is invalid</string>
+</resources>

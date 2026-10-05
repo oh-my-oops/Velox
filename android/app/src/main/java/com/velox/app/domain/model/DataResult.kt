@@ -43,10 +43,8 @@ sealed class DataResult<out T> {
             kind: DataError.Kind,
             message: String,
             httpCode: Int? = null,
-        ): DataResult<T> = Error(DataError(kind, message, httpCode))
-
-        fun <T> unauthorized(message: String = "Unauthorized"): DataResult<T> =
-            error(DataError.Kind.Unauthorized, message, 401)
+            code: String? = null,
+        ): DataResult<T> = Error(DataError(kind, message, httpCode, code))
 
         fun <T> network(message: String = "Network error"): DataResult<T> =
             error(DataError.Kind.Network, message)
@@ -64,11 +62,15 @@ sealed class DataResult<out T> {
 
 /**
  * Structured error with a classifiable [kind] for branching in ViewModels/UI.
+ *
+ * [message] is ready to show: the app's text for the server's error [code]
+ * (MODULE:NNNNN) when it has one. Branch on [code], never on [message].
  */
 data class DataError(
     val kind: Kind,
     val message: String,
     val httpCode: Int? = null,
+    val code: String? = null,
 ) {
     enum class Kind {
         /** 401 — token expired or invalid */
