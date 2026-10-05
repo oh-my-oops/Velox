@@ -60,6 +60,10 @@ func TestLiveTVHandler_ErrorCodes(t *testing.T) {
 		http.Error(w, "upstream secret page", http.StatusNotFound)
 	}))
 	t.Cleanup(failing.Close)
+	locked := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "sign in", http.StatusUnauthorized)
+	}))
+	t.Cleanup(locked.Close)
 	gone := httptest.NewServer(http.NotFoundHandler())
 	gone.Close() // nothing listens there any more
 
@@ -67,7 +71,8 @@ func TestLiveTVHandler_ErrorCodes(t *testing.T) {
 		(1, 1, 'No URL', ''),
 		(2, 1, 'Bad URL', 'http://bad host/live.m3u8'),
 		(3, 1, 'Failing source', ?),
-		(4, 1, 'Gone source', ?)`, failing.URL+"/live.m3u8", gone.URL+"/live.m3u8")
+		(4, 1, 'Gone source', ?),
+		(5, 1, 'Locked source', ?)`, failing.URL+"/live.m3u8", gone.URL+"/live.m3u8", locked.URL+"/live.m3u8")
 	require.NoError(t, err)
 
 	future := time.Now().Add(time.Hour).Unix()
@@ -96,6 +101,7 @@ func TestLiveTVHandler_ErrorCodes(t *testing.T) {
 		{name: "channel without stream url", method: http.MethodGet, path: "/api/livetv/stream/1", status: 502, code: "LIVETV:10003"},
 		{name: "stream url can't be requested", method: http.MethodGet, path: "/api/livetv/stream/2", status: 400, code: "LIVETV:10004"},
 		{name: "source answers an error", method: http.MethodGet, path: "/api/livetv/stream/3", status: 404, code: "LIVETV:10008"},
+		{name: "source asks for a sign-in", method: http.MethodGet, path: "/api/livetv/stream/5", status: 502, code: "LIVETV:10008"},
 		{name: "source unreachable", method: http.MethodGet, path: "/api/livetv/stream/4", status: 502, code: "LIVETV:10007"},
 		{name: "proxy without signature", method: http.MethodGet, path: "/api/livetv/proxy?u=http%3A%2F%2Fcdn%2Fa.ts&exp=1", status: 400, code: apperror.CodeValidation, field: "sig"},
 		{name: "proxy exp not a number", method: http.MethodGet, path: "/api/livetv/proxy?u=http%3A%2F%2Fcdn%2Fa.ts&sig=00&exp=soon", status: 400, code: apperror.CodeValidation, field: "exp"},

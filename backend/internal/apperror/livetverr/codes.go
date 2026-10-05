@@ -45,7 +45,11 @@ func SourceUnavailable() apperror.AppError {
 }
 
 // SourceError — 10008 4xx/5xx: the channel's source answered with this error
-// status, which is passed on.
+// status, which is passed on. A 401 goes out as 502: clients take a 401 as an
+// expired Velox session.
 func SourceError(status int) apperror.AppError {
+	if status == http.StatusUnauthorized {
+		status = http.StatusBadGateway
+	}
 	return apperror.New("LIVETV:10008", status, "The channel source returned an error")
 }
