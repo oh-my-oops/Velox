@@ -165,7 +165,7 @@ Adding or changing a code means adding its English and Vietnamese text to the cl
 
 ## Linting
 
-- `go vet` + `golangci-lint` (config: `backend/.golangci.yml`).
+- `go vet` + `golangci-lint` v2 (config: `backend/.golangci.yml`, `version: "2"`; a v1 binary can't read it). `go install` puts it in `~/go/bin`, which must be on `PATH`.
 - Enabled linters: errcheck, staticcheck, sqlclosecheck, misspell, bodyclose.
 
 ---
