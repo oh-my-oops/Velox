@@ -45,7 +45,7 @@ Then scan the Movies library: Settings → Libraries → Scan, or `POST /api/lib
 | Check | Command |
 |-------|---------|
 | All Go tests | `cd backend && make test` |
-| Vet + lint | `cd backend && make lint` (runs golangci-lint only when it is installed) |
+| Vet + lint | `cd backend && make lint` (runs golangci-lint v2 only when it is on `PATH`). The code from before 2026-10-06 still has about 130 findings, so check new code with `golangci-lint run --new-from-rev=<base>` |
 
 Notable tests:
 - `cmd/server/library_access_test.go`: per-user library access over HTTP, on about 40 routes.
@@ -55,6 +55,8 @@ Notable tests:
 ## Web
 
 **Checks:** `cd webapp && npm run lint && npm run build`. The build runs the TypeScript check.
+
+**Order:** W11 counts the 4 songs of the test server, so run it before W5, J06 and J07 add songs. W6, J08, J09, J10 and D8 all save the admin's preferences: don't run them at the same time.
 
 **Scenarios:** there is no runner. Drive the browser with Playwright MCP against the dev server:
 `cd webapp && VITE_API_URL=http://127.0.0.1:18099 npx vite --port 3000 --host 127.0.0.1`.
@@ -66,11 +68,11 @@ The MCP only writes inside the repo, so save screenshots under `.playwright-mcp/
 | W2 | Play an album | Music → Albums → Velox Test Album → Morning Light. The player bar shows it. Next → Evening Walk. Pause → the button turns into Play. After 3 s, Previous restarts the track; pressing it again goes to the previous track. |
 | W3 | Lyrics, up next | Open the full player. Under Lyrics, the synced lines highlight as the song plays ("Open up the window"). Up next lists Evening Walk and Night Drive. |
 | W4 | Playlist | Songs → the row's "more" button on Night Drive → Add to playlist → new "Web Mix". The toast reads "Added to Web Mix", and Playlists → Web Mix contains Night Drive. |
-| W5 | Add a library, watcher | Settings → Libraries → add "Web Music" (type Music) on an empty folder. Copy a song into the folder and don't scan. The song shows in Songs within about 30 s. |
-| W6 | Preferences | Settings → Preferences → tick a subtitle language → Save Changes → reload: it is still ticked. The page shows no message, so also check `GET /api/profile/preferences`. |
+| W5 | Add a library, watcher | Settings → Libraries → add "Web Music" (type Music) on an empty folder. Copy a song into the folder and don't scan. Within about 30 s the server lists it: open Songs again and it is there (an open list doesn't refresh by itself). |
+| W6 | Preferences | Settings → Preferences → tick Vietnamese (leave English to J08) → Save Changes → reload: it is still ticked. The page shows no message, so also check `GET /api/profile/preferences`. |
 | W7 | Video click | Needs the test movie. Open it → Play. A click in the middle of the video pauses it. Wait over 300 ms (a double click toggles fullscreen), then click again: it plays and the time moves. Two 404s for the trickplay manifest are expected. |
 | W8 | Real FLAC (optional) | Copy a real FLAC album into the Music folder. Tracks play without `?format=flac`, and Lyrics finds online (LRCLIB) lyrics. Delete the copy afterwards. |
-| W9 | Library access | Settings → Users → Add User "kid" → Edit: both libraries are ticked. Untick Music → Save → Edit again: Music is unticked. Ticking Administrator hides the list. Signed in as kid: no Music tab, Your Libraries shows only Movies, and `GET /api/music/albums` returns `[]`. |
+| W9 | Library access | Settings → Users → Add User "kid" → Edit: every library is ticked. Untick the music libraries (Music, and Web Music from W5) → Save → Edit again: they are unticked. Ticking Administrator hides the list. Signed in as kid: no Music tab, Your Libraries shows only Movies, and `GET /api/music/albums` returns `[]`. |
 | W10 | Error text by code | Sign out. Set the language to Vietnamese (`localStorage['velox-language'] = 'vi'`, reload). Sign in as admin with password "wrong": the form shows "Sai tên đăng nhập hoặc mật khẩu". The response is `401 {"error": "Invalid username or password", "errorCode": "AUTH:10001", "statusCode": 401}`. Set the language back to English. |
 | W11 | Paged list | Music → Songs: one `GET /api/music/tracks?limit=100` and no second page request. Its body has `"statusCode": 200` and `"pagination": {"page": 1, "pageSize": 100, "totalPages": 1, "total": 4}`. |
 
