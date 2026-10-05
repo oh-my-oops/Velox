@@ -3,9 +3,13 @@ package handler
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"time"
 
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/autherr"
+	"github.com/thawng/velox/internal/apperror/clouderr"
 	"github.com/thawng/velox/internal/auth"
 	"github.com/thawng/velox/internal/cloudstorage"
 	"github.com/thawng/velox/internal/model"
@@ -82,7 +86,7 @@ func toView(p *model.StorageProvider, now time.Time) providerView {
 // ListDrivers returns registered drivers (for the admin UI type dropdown).
 func (h *StorageProviderHandler) ListDrivers(w http.ResponseWriter, r *http.Request) {
 	if !h.Enabled() {
-		respondError(w, http.StatusServiceUnavailable, "cloud storage feature disabled")
+		respondErr(w, r, clouderr.Disabled())
 		return
 	}
 	respondJSON(w, http.StatusOK, h.registry.List())
@@ -107,28 +111,32 @@ type createProviderRequest struct {
 // create time rather than at first playback.
 func (h *StorageProviderHandler) Create(w http.ResponseWriter, r *http.Request) {
 	if !h.Enabled() {
-		respondError(w, http.StatusServiceUnavailable, "cloud storage feature disabled")
+		respondErr(w, r, clouderr.Disabled())
 		return
 	}
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
 	var req createProviderRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid body")
+		respondErr(w, r, apperror.Validation("body", "invalid body"))
 		return
 	}
 	if req.ProviderType == "" || req.DisplayName == "" {
-		respondError(w, http.StatusBadRequest, "provider_type and display_name are required")
+		field := "provider_type"
+		if req.ProviderType != "" {
+			field = "display_name"
+		}
+		respondErr(w, r, apperror.Validation(field, "provider_type and display_name are required"))
 		return
 	}
 
 	driver, err := h.registry.Get(req.ProviderType)
 	if err != nil {
-		respondError(w, http.StatusBadRequest, err.Error())
+		respondErr(w, r, apperror.Validation("provider_type", "unknown provider type"))
 		return
 	}
 
@@ -138,27 +146,31 @@ func (h *StorageProviderHandler) Create(w http.ResponseWriter, r *http.Request) 
 	case "password":
 		pwDriver, ok := driver.(cloudstorage.PasswordAuthDriver)
 		if !ok {
-			respondError(w, http.StatusBadRequest, "driver does not support password auth")
+			respondErr(w, r, apperror.Validation("auth.flow", "driver does not support password auth"))
 			return
 		}
 		if req.Auth.Email == "" || req.Auth.Password == "" {
-			respondError(w, http.StatusBadRequest, "email and password are required")
+			field := "auth.email"
+			if req.Auth.Email != "" {
+				field = "auth.password"
+			}
+			respondErr(w, r, apperror.Validation(field, "email and password are required"))
 			return
 		}
 		creds, err = pwDriver.AuthenticatePassword(ctx, req.Auth.Email, req.Auth.Password)
 	case "oauth":
 		oauthDriver, ok := driver.(cloudstorage.OAuthDriver)
 		if !ok {
-			respondError(w, http.StatusBadRequest, "driver does not support oauth")
+			respondErr(w, r, apperror.Validation("auth.flow", "driver does not support oauth"))
 			return
 		}
 		creds, err = oauthDriver.ExchangeCode(ctx, req.Auth.Code, req.Auth.Redirect)
 	default:
-		respondError(w, http.StatusBadRequest, "auth.flow must be 'password' or 'oauth'")
+		respondErr(w, r, apperror.Validation("auth.flow", "auth.flow must be 'password' or 'oauth'"))
 		return
 	}
 	if err != nil {
-		writeCloudError(w, err)
+		respondErr(w, r, cloudError(err))
 		return
 	}
 
@@ -166,22 +178,22 @@ func (h *StorageProviderHandler) Create(w http.ResponseWriter, r *http.Request) 
 	// admin UI card without a second round-trip.
 	provider, err := driver.NewProvider(creds)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("new %s provider: %w", driver.Type(), err))
 		return
 	}
 	info, err := provider.GetAccountInfo(ctx)
 	if err != nil {
-		writeCloudError(w, err)
+		respondErr(w, r, cloudError(err))
 		return
 	}
 	if driver.Type() == "fshare" && info.AccountType != "Vip" {
-		respondError(w, http.StatusPaymentRequired, "fshare VIP account required for cloud streaming")
+		respondErr(w, r, clouderr.VIPRequired())
 		return
 	}
 
 	blob, err := cloudstorage.EncryptCredentials(h.cryptoKey, creds)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("encrypt credentials: %w", err))
 		return
 	}
 
@@ -210,7 +222,7 @@ func (h *StorageProviderHandler) Create(w http.ResponseWriter, r *http.Request) 
 	sp.LastCheckAt = &now
 
 	if err := h.providerRepo.Create(ctx, sp); err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("save storage provider: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusCreated, toView(sp, now))
@@ -219,17 +231,17 @@ func (h *StorageProviderHandler) Create(w http.ResponseWriter, r *http.Request) 
 // List returns all providers for the calling user.
 func (h *StorageProviderHandler) List(w http.ResponseWriter, r *http.Request) {
 	if !h.Enabled() {
-		respondError(w, http.StatusServiceUnavailable, "cloud storage feature disabled")
+		respondErr(w, r, clouderr.Disabled())
 		return
 	}
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 	providers, err := h.providerRepo.ListByUser(r.Context(), userID)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("list providers of user %d: %w", userID, err))
 		return
 	}
 	now := time.Now()
@@ -243,20 +255,20 @@ func (h *StorageProviderHandler) List(w http.ResponseWriter, r *http.Request) {
 // Delete removes a provider and nulls out storage_provider_id on its libraries.
 func (h *StorageProviderHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	if !h.Enabled() {
-		respondError(w, http.StatusServiceUnavailable, "cloud storage feature disabled")
+		respondErr(w, r, clouderr.Disabled())
 		return
 	}
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 	if err := h.providerRepo.Delete(r.Context(), id); err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			respondError(w, http.StatusNotFound, "provider not found")
+			respondErr(w, r, clouderr.ProviderNotFound())
 			return
 		}
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("delete provider %d: %w", id, err))
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -266,12 +278,12 @@ func (h *StorageProviderHandler) Delete(w http.ResponseWriter, r *http.Request) 
 // manually kicking a stale provider without waiting for the scheduler.
 func (h *StorageProviderHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 	if !h.Enabled() {
-		respondError(w, http.StatusServiceUnavailable, "cloud storage feature disabled")
+		respondErr(w, r, clouderr.Disabled())
 		return
 	}
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 	ctx := r.Context()
@@ -279,20 +291,20 @@ func (h *StorageProviderHandler) Refresh(w http.ResponseWriter, r *http.Request)
 	sp, err := h.providerRepo.GetByID(ctx, id)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			respondError(w, http.StatusNotFound, "provider not found")
+			respondErr(w, r, clouderr.ProviderNotFound())
 			return
 		}
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("get provider %d: %w", id, err))
 		return
 	}
 	driver, err := h.registry.Get(sp.ProviderType)
 	if err != nil {
-		respondError(w, http.StatusFailedDependency, err.Error())
+		respondErr(w, r, fmt.Errorf("%w: %w", clouderr.UnsupportedProvider(), err))
 		return
 	}
 	creds, err := cloudstorage.DecryptCredentials(h.cryptoKey, sp.CredentialsEncrypted)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to decrypt credentials")
+		respondErr(w, r, fmt.Errorf("decrypt credentials of provider %d: %w", sp.ID, err))
 		return
 	}
 
@@ -300,28 +312,28 @@ func (h *StorageProviderHandler) Refresh(w http.ResponseWriter, r *http.Request)
 	switch d := driver.(type) {
 	case cloudstorage.PasswordAuthDriver:
 		if creds.Email == "" || creds.Password == "" {
-			respondError(w, http.StatusFailedDependency, "stored credentials missing email/password — re-add provider")
+			respondErr(w, r, clouderr.CredentialsIncomplete())
 			return
 		}
 		fresh, err = d.AuthenticatePassword(ctx, creds.Email, creds.Password)
 	case cloudstorage.OAuthDriver:
 		fresh, err = d.RefreshToken(ctx, creds)
 	default:
-		respondError(w, http.StatusNotImplemented, "driver has no refresh mechanism")
+		respondErr(w, r, clouderr.RefreshNotSupported())
 		return
 	}
 	if err != nil {
-		writeCloudError(w, err)
+		respondErr(w, r, cloudError(err))
 		return
 	}
 
 	blob, err := cloudstorage.EncryptCredentials(h.cryptoKey, fresh)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("encrypt credentials: %w", err))
 		return
 	}
 	if err := h.providerRepo.UpdateCredentials(ctx, sp.ID, blob, fresh.ExpiresAt); err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("save credentials of provider %d: %w", sp.ID, err))
 		return
 	}
 
@@ -336,51 +348,51 @@ func (h *StorageProviderHandler) Refresh(w http.ResponseWriter, r *http.Request)
 // Returns the resolved folder ID + how many items are inside.
 func (h *StorageProviderHandler) ValidateURL(w http.ResponseWriter, r *http.Request) {
 	if !h.Enabled() {
-		respondError(w, http.StatusServiceUnavailable, "cloud storage feature disabled")
+		respondErr(w, r, clouderr.Disabled())
 		return
 	}
 	id, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 	var body struct {
 		URL string `json:"url"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid body")
+		respondErr(w, r, apperror.Validation("body", "invalid body"))
 		return
 	}
 
 	ctx := r.Context()
 	sp, err := h.providerRepo.GetByID(ctx, id)
 	if err != nil {
-		respondError(w, http.StatusNotFound, "provider not found")
+		respondErr(w, r, clouderr.ProviderNotFound())
 		return
 	}
 	driver, err := h.registry.Get(sp.ProviderType)
 	if err != nil {
-		respondError(w, http.StatusFailedDependency, err.Error())
+		respondErr(w, r, fmt.Errorf("%w: %w", clouderr.UnsupportedProvider(), err))
 		return
 	}
 	creds, err := cloudstorage.DecryptCredentials(h.cryptoKey, sp.CredentialsEncrypted)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("decrypt credentials of provider %d: %w", sp.ID, err))
 		return
 	}
 	provider, err := driver.NewProvider(creds)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("new %s provider: %w", sp.ProviderType, err))
 		return
 	}
 	folderID, err := provider.ParseFolderURL(body.URL)
 	if err != nil {
-		respondError(w, http.StatusBadRequest, err.Error())
+		respondErr(w, r, clouderr.InvalidURL())
 		return
 	}
 	items, err := provider.ListFolder(ctx, folderID)
 	if err != nil {
-		writeCloudError(w, err)
+		respondErr(w, r, cloudError(err))
 		return
 	}
 
@@ -396,23 +408,25 @@ func (h *StorageProviderHandler) ValidateURL(w http.ResponseWriter, r *http.Requ
 	})
 }
 
-// writeCloudError translates cloudstorage errors to HTTP responses. Shared with
-// stream_url.go for consistency.
-func writeCloudError(w http.ResponseWriter, err error) {
+// cloudError turns an error from a cloud driver or provider into the CLOUD
+// error the client gets. Shared with stream_url.go. An error that is none of
+// the cloudstorage ones is the provider failing: a 502 that keeps err in the
+// chain for the log.
+func cloudError(err error) error {
 	switch {
 	case errors.Is(err, cloudstorage.ErrInvalidCredentials):
-		respondError(w, http.StatusUnauthorized, err.Error())
+		return clouderr.InvalidCredentials()
 	case errors.Is(err, cloudstorage.ErrSessionExpired):
-		respondError(w, http.StatusUnauthorized, "cloud session expired")
+		return clouderr.SessionExpired()
 	case errors.Is(err, cloudstorage.ErrAccountNotPremium):
-		respondError(w, http.StatusPaymentRequired, err.Error())
+		return clouderr.VIPRequired()
 	case errors.Is(err, cloudstorage.ErrRateLimit):
-		respondError(w, http.StatusTooManyRequests, err.Error())
+		return clouderr.RateLimited()
 	case errors.Is(err, cloudstorage.ErrInvalidURL):
-		respondError(w, http.StatusBadRequest, err.Error())
+		return clouderr.InvalidURL()
 	case errors.Is(err, cloudstorage.ErrFileNotFound):
-		respondError(w, http.StatusNotFound, err.Error())
+		return clouderr.FileNotFound()
 	default:
-		respondError(w, http.StatusBadGateway, err.Error())
+		return fmt.Errorf("%w: %w", clouderr.ProviderFailed(), err)
 	}
 }

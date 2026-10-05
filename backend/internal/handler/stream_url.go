@@ -7,6 +7,10 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/autherr"
+	"github.com/thawng/velox/internal/apperror/clouderr"
+	"github.com/thawng/velox/internal/apperror/mediaerr"
 	"github.com/thawng/velox/internal/auth"
 	"github.com/thawng/velox/internal/cloudstorage"
 	"github.com/thawng/velox/internal/model"
@@ -60,7 +64,7 @@ func (h *StreamURLHandler) WithCloud(
 func (h *StreamURLHandler) Create(w http.ResponseWriter, r *http.Request) {
 	mediaID, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
@@ -93,7 +97,7 @@ func (h *StreamURLHandler) tryCloudURL(w http.ResponseWriter, r *http.Request, m
 	media, err := h.mediaRepo.GetByID(ctx, mediaID)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			respondError(w, http.StatusNotFound, "media not found")
+			respondErr(w, r, mediaerr.NotFound())
 			return true, err
 		}
 		return false, nil // fall through to local flow
@@ -111,32 +115,32 @@ func (h *StreamURLHandler) tryCloudURL(w http.ResponseWriter, r *http.Request, m
 
 	sp, err := h.providerRepo.GetByID(ctx, *library.StorageProviderID)
 	if err != nil {
-		respondError(w, http.StatusFailedDependency, "storage provider not found")
+		respondErr(w, r, fmt.Errorf("%w: %w", clouderr.LibraryProviderNotFound(), err))
 		return true, err
 	}
 
 	driver, err := h.registry.Get(sp.ProviderType)
 	if err != nil {
-		respondError(w, http.StatusFailedDependency, err.Error())
+		respondErr(w, r, fmt.Errorf("%w: %w", clouderr.UnsupportedProvider(), err))
 		return true, err
 	}
 
 	creds, err := cloudstorage.DecryptCredentials(h.cryptoKey, sp.CredentialsEncrypted)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to decrypt credentials")
+		respondErr(w, r, fmt.Errorf("decrypt credentials of provider %d: %w", sp.ID, err))
 		return true, err
 	}
 
 	provider, err := driver.NewProvider(creds)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("new %s provider: %w", sp.ProviderType, err))
 		return true, err
 	}
 
 	preToken := creds.AccessToken
 	downloadURL, err := provider.GetDownloadURL(ctx, fileID)
 	if err != nil {
-		statusForCloudError(w, err)
+		respondErr(w, r, cloudError(err))
 		return true, err
 	}
 
@@ -160,7 +164,7 @@ func (h *StreamURLHandler) tryCloudURL(w http.ResponseWriter, r *http.Request, m
 func (h *StreamURLHandler) serveLocalURL(w http.ResponseWriter, r *http.Request, mediaID int64) {
 	userID, isAdmin, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
@@ -206,21 +210,6 @@ func parseCloudMediaFileID(ctx context.Context, svc *service.StreamService, medi
 		return "", nil
 	}
 	return nativeID, nil
-}
-
-func statusForCloudError(w http.ResponseWriter, err error) {
-	switch {
-	case errors.Is(err, cloudstorage.ErrSessionExpired), errors.Is(err, cloudstorage.ErrInvalidCredentials):
-		respondError(w, http.StatusUnauthorized, "cloud session expired — re-authenticate the storage provider")
-	case errors.Is(err, cloudstorage.ErrAccountNotPremium):
-		respondError(w, http.StatusPaymentRequired, "cloud account tier does not allow downloads (VIP required)")
-	case errors.Is(err, cloudstorage.ErrRateLimit):
-		respondError(w, http.StatusTooManyRequests, "cloud provider is rate-limiting; try again in a minute")
-	case errors.Is(err, cloudstorage.ErrFileNotFound):
-		respondError(w, http.StatusNotFound, "file no longer available on cloud provider")
-	default:
-		respondError(w, http.StatusBadGateway, err.Error())
-	}
 }
 
 // ResolveCloudDirectURL translates a cloud native path (e.g. fshare://...) into a
@@ -286,32 +275,32 @@ func ResolveCloudDirectURL(ctx context.Context, mediaID int64, mf *model.MediaFi
 func (h *StreamURLHandler) CloudProbe(w http.ResponseWriter, r *http.Request) {
 	mediaID, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid id")
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
 		return
 	}
 
 	if !h.cloudEnabled() {
-		respondError(w, http.StatusNotFound, "cloud storage not configured")
+		respondErr(w, r, clouderr.NotConfigured())
 		return
 	}
 
 	mf, err := h.streamSvc.GetPrimaryFile(r.Context(), mediaID, 0)
 	if err != nil {
 		if errors.Is(err, service.ErrNotFound) {
-			respondError(w, http.StatusNotFound, "media not found")
+			respondErr(w, r, mediaerr.NotFound())
 			return
 		}
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("get primary file of media %d: %w", mediaID, err))
 		return
 	}
 
 	if _, _, ok := scanner.ParseCloudPath(mf.FilePath); !ok {
-		respondError(w, http.StatusBadRequest, "not a cloud media file")
+		respondErr(w, r, clouderr.NotCloudFile())
 		return
 	}
 
 	if err := h.streamSvc.ProbeAndUpdateCloudMetadata(r.Context(), mf); err != nil {
-		statusForCloudError(w, err)
+		respondErr(w, r, cloudError(err))
 		return
 	}
 
