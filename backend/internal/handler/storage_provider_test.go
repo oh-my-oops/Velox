@@ -181,13 +181,13 @@ func TestCloudError(t *testing.T) {
 		status int
 		code   string
 	}{
-		{"wrong password", fmt.Errorf("%w: captcha required", cloudstorage.ErrInvalidCredentials), http.StatusUnauthorized, "CLOUD:10006"},
-		{"session expired", cloudstorage.ErrSessionExpired, http.StatusUnauthorized, "CLOUD:10007"},
+		{"wrong password", fmt.Errorf("%w: captcha required", cloudstorage.ErrInvalidCredentials), http.StatusFailedDependency, "CLOUD:10006"},
+		{"session expired", cloudstorage.ErrSessionExpired, http.StatusFailedDependency, "CLOUD:10007"},
 		{"not VIP", cloudstorage.ErrAccountNotPremium, http.StatusPaymentRequired, "CLOUD:10010"},
 		{"rate limited", cloudstorage.ErrRateLimit, http.StatusTooManyRequests, "CLOUD:10011"},
 		{"dead link", cloudstorage.ErrFileNotFound, http.StatusNotFound, "CLOUD:10012"},
 		{"not a link of the provider", cloudstorage.ErrInvalidURL, http.StatusBadRequest, "CLOUD:10013"},
-		{"wrapped by the cloud probe", fmt.Errorf("failed to resolve path for probe: %w", cloudstorage.ErrSessionExpired), http.StatusUnauthorized, "CLOUD:10007"},
+		{"wrapped by the cloud probe", fmt.Errorf("failed to resolve path for probe: %w", cloudstorage.ErrSessionExpired), http.StatusFailedDependency, "CLOUD:10007"},
 		{"any other failure", errors.New("fshare: unexpected status 500"), http.StatusBadGateway, "CLOUD:10015"},
 	}
 	for _, tt := range tests {

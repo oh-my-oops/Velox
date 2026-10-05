@@ -33,14 +33,16 @@ func UnsupportedProvider() apperror.AppError {
 	return apperror.New("CLOUD:10005", http.StatusFailedDependency, "This type of storage provider is not supported")
 }
 
-// InvalidCredentials — 10006 401: the cloud provider rejected the email or password.
+// InvalidCredentials — 10006 424: the cloud provider rejected the email or password.
+// Not 401: clients answer a 401 by refreshing the Velox session and retrying.
 func InvalidCredentials() apperror.AppError {
-	return apperror.Unauthorized("CLOUD:10006", "The cloud provider rejected the email or password")
+	return apperror.New("CLOUD:10006", http.StatusFailedDependency, "The cloud provider rejected the email or password")
 }
 
-// SessionExpired — 10007 401: the storage provider's cloud session has expired.
+// SessionExpired — 10007 424: the storage provider's cloud session has expired.
+// Not 401, for the same reason as InvalidCredentials.
 func SessionExpired() apperror.AppError {
-	return apperror.Unauthorized("CLOUD:10007", "The cloud session has expired. Refresh the storage provider and try again.")
+	return apperror.New("CLOUD:10007", http.StatusFailedDependency, "The cloud session has expired. Refresh the storage provider and try again.")
 }
 
 // CredentialsIncomplete — 10008 424: the saved credentials lack the email or password to sign in again.

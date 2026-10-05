@@ -135,7 +135,8 @@ Port of go-boilerplate's `docs/development-rules/09-error-handling.md` and `inte
   }
   ```
   - Format `PREFIX:NNNNN`. Numbers start at `10001` in each module; take the next free one. A released code never changes meaning and is never reused: clients translate by it.
-  - Status comes from the constructor (`BadRequest`, `Unauthorized`, `Forbidden`, `NotFound`, `Conflict`, `Internal`, or `apperror.New(code, status, msg)` for 402/413/429/502/503).
+  - Status comes from the constructor (`BadRequest`, `Unauthorized`, `Forbidden`, `NotFound`, `Conflict`, `Internal`, or `apperror.New(code, status, msg)` for 402/413/424/429/502/503).
+  - 401 is only for `AUTH` codes: every client answers a 401 by refreshing the Velox session and retrying. An outside account (cloud provider, TMDb) that rejects its credentials is a 424.
   - `Message` is English for the user. No SQL, paths, driver or upstream text.
 - **Services return the module's `AppError`** for failures they expect (wrong password, name taken, quota reached). Generic `repository.ErrNotFound` / `service.ErrNotFound` stay; the handler maps them to its module's `NotFound()`.
 - **Malformed request** (path ID that isn't a number, body that isn't JSON, required field missing) → `apperror.Validation(field, msg)`: `400 VALIDATION:00001` with `errorTrace: [{field, message}]`. Velox keeps 400 where the boilerplate uses 422.
