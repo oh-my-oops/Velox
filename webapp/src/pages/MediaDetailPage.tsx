@@ -55,6 +55,7 @@ import { MetadataEditor } from '@/components/metadata/MetadataEditor'
 import { useTrailers } from '@/hooks/useCinemaMode'
 import { YouTubeBackground } from '@/components/YouTubeBackground'
 import { useTranslation } from '@/hooks/useTranslation'
+import { errorText } from '@/lib/errors'
 
 export default function MediaDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -424,7 +425,7 @@ export default function MediaDetailPage() {
                                   onError: (error) =>
                                     showToastError(
                                       t('detail.downloadError', 'Tải xuống thất bại'),
-                                      error instanceof Error ? error.message : '',
+                                      errorText(error, ''),
                                     ),
                                 })
                               },
@@ -464,7 +465,7 @@ export default function MediaDetailPage() {
                                     onError: (err) =>
                                       showToastError(
                                         t('actions.deleteDownloadFailed', 'Xoá file thất bại.'),
-                                        err instanceof Error ? err.message : '',
+                                        errorText(err, ''),
                                       ),
                                   })
                                 }

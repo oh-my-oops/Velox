@@ -9,6 +9,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useLogin } from '@/hooks/stores/useAuth'
 import { isTauri } from '@/platform'
 import { Logo } from '@/components/Logo'
+import { errorText } from '@/lib/errors'
 
 const URL_PATTERN = /^https?:\/\/[^/]+/i
 
@@ -88,7 +89,7 @@ export default function OnboardingPage() {
       { username, password },
       {
         onSuccess: () => navigate('/'),
-        onError: (err: Error) => setError(err.message || 'Đăng nhập thất bại'),
+        onError: (err: Error) => setError(errorText(err, 'Đăng nhập thất bại')),
       },
     )
   }

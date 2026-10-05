@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { LuX } from 'react-icons/lu'
 import { useCreateLibrary } from '@/hooks/stores/useMedia'
 import { Select } from '@/components/ui/Select'
+import { errorText } from '@/lib/errors'
 
 interface CreateLibraryModalProps {
   onClose: () => void
@@ -31,7 +32,7 @@ export function CreateLibraryModal({ onClose }: CreateLibraryModalProps) {
           onClose()
         },
         onError: (err: Error) => {
-          setError(err.message)
+          setError(errorText(err))
         },
       },
     )

@@ -8,5 +8,39 @@
   "server": "Server error. Please try again later.",
   "required": "This field is required",
   "minLength": "Must be at least {{count}} characters",
-  "invalidCredentials": "Invalid username or password"
+  "invalidCredentials": "Invalid username or password",
+  "AUTH": {
+    "10001": "Invalid username or password",
+    "10002": "Your session has expired. Please sign in again.",
+    "10003": "Please sign in",
+    "10004": "Access denied",
+    "10005": "Current password is incorrect"
+  },
+  "INTERNAL": {
+    "00000": "Something went wrong on the server. Please try again."
+  },
+  "MEDIA": {
+    "10001": "Media not found",
+    "10002": "Media file not found",
+    "10003": "No media files found"
+  },
+  "MUSIC": {
+    "10001": "Album not found",
+    "10002": "Artist not found",
+    "10003": "Track not found"
+  },
+  "NOT_FOUND": {
+    "00001": "Not found"
+  },
+  "SERIES": {
+    "10001": "Series not found",
+    "10002": "Season not found",
+    "10003": "Episode not found"
+  },
+  "SUBTITLE": {
+    "10001": "Subtitle not found"
+  },
+  "VALIDATION": {
+    "00001": "The request is invalid"
+  }
 }

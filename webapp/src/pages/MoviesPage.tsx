@@ -21,7 +21,7 @@ export default function MoviesPage() {
     limit: 100,
   })
 
-  const movies = data?.pages.flat() || []
+  const movies = data?.pages.flatMap((p) => p.items) || []
 
   const { targetRef, isIntersecting } = useIntersectionObserver({
     rootMargin: '200px',

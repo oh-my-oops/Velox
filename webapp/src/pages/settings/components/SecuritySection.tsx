@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useChangePassword } from '@/hooks/stores/useAuth'
 import { useTranslation } from '@/hooks/useTranslation'
 import { SectionHeader, Field, SaveButton, SuccessMsg, ErrorMsg, inputClass } from './shared'
+import { errorText } from '@/lib/errors'
 
 export function SecuritySection() {
   const { t } = useTranslation('settings')
@@ -33,7 +34,7 @@ export function SecuritySection() {
           setNewPassword('')
           setConfirmPassword('')
         },
-        onError: (err: Error) => setError(err.message),
+        onError: (err: Error) => setError(errorText(err)),
       },
     )
   }

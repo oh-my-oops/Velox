@@ -5,7 +5,7 @@
  * Token callbacks are injected by the auth store.
  */
 
-import type { ApiErrorResponse, ApiResponse } from '../types/index'
+import type { ApiErrorResponse, ApiResponse, Pagination } from '../types/index'
 import { getPlatform } from '../platform'
 
 // Token refresh state — module-level singleton
@@ -17,12 +17,47 @@ let refreshSubscribers: Array<{
 
 export class ApiError extends Error {
   status: number
+  /** MODULE:NNNNN from the server, to translate the error by. Missing on older servers. */
+  code?: string
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code?: string) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.code = code
   }
+}
+
+/** One page of a list. Older servers send no pagination block. */
+export interface Page<T> {
+  items: T[]
+  pagination?: Pagination
+}
+
+/**
+ * getNextPageParam for a list read with offset/limit: the offset of the page
+ * after lastPage, or undefined when it is the last one. Without a pagination
+ * block, a short page means the end.
+ */
+export function nextPageOffset<T>(
+  lastPage: Page<T>,
+  allPages: Page<T>[],
+  limit: number,
+): number | undefined {
+  const p = lastPage.pagination
+  if (p) return p.page < p.totalPages ? p.page * p.pageSize : undefined
+  return lastPage.items.length < limit ? undefined : allPages.length * limit
+}
+
+// readEnvelope returns the body of a response, or throws the error it carries.
+async function readEnvelope<T>(res: Response): Promise<ApiResponse<T> | undefined> {
+  if (res.status === 204) return undefined
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    const err = body as Partial<ApiErrorResponse>
+    throw new ApiError(err.error || `HTTP ${res.status}`, res.status, err.errorCode)
+  }
+  return body as ApiResponse<T>
 }
 
 // Token callbacks — injected by auth store
@@ -82,7 +117,10 @@ export async function refreshAccessToken(): Promise<string | null> {
   }
 }
 
-async function fetchWithAuth<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+async function fetchEnvelope<T>(
+  endpoint: string,
+  options: RequestInit = {},
+): Promise<ApiResponse<T> | undefined> {
   const platform = getPlatform()
   const url = `${platform.getApiBaseUrl()}${endpoint}`
   const token = getAccessToken()
@@ -123,11 +161,11 @@ async function fetchWithAuth<T>(endpoint: string, options: RequestInit = {}): Pr
       if (newToken) {
         onTokenRefreshed(newToken)
         // Retry the original request with new token
-        return fetchWithAuth(endpoint, options)
+        return fetchEnvelope<T>(endpoint, options)
       }
 
       // Refresh failed - notify all queued requests and clear auth
-      const sessionError = new ApiError('Session expired', 401)
+      const sessionError = new ApiError('Session expired', 401, 'AUTH:10002')
       onTokenRefreshFailed(sessionError)
       onSessionExpiredCallback()
       throw sessionError
@@ -145,23 +183,8 @@ async function fetchWithAuth<T>(endpoint: string, options: RequestInit = {}): Pr
             retryHeaders['Content-Type'] = retryHeaders['Content-Type'] || 'application/json'
           }
           fetch(url, { ...options, headers: retryHeaders })
-            .then(async (res) => {
-              if (res.status === 204) {
-                resolve(undefined as T)
-                return
-              }
-              const data = await res.json().catch(() => ({}))
-              if (!res.ok) {
-                reject(
-                  new ApiError(
-                    (data as ApiErrorResponse).error || `HTTP ${res.status}`,
-                    res.status,
-                  ),
-                )
-              } else {
-                resolve((data as ApiResponse<T>).data)
-              }
-            })
+            .then((res) => readEnvelope<T>(res))
+            .then(resolve)
             .catch(reject)
         },
         reject,
@@ -169,24 +192,23 @@ async function fetchWithAuth<T>(endpoint: string, options: RequestInit = {}): Pr
     })
   }
 
-  // Handle 204 No Content
-  if (response.status === 204) {
-    return undefined as T
-  }
+  return readEnvelope<T>(response)
+}
 
-  const data = await response.json().catch(() => ({}))
-
-  if (!response.ok) {
-    const errorMessage = (data as ApiErrorResponse).error || `HTTP ${response.status}`
-    throw new ApiError(errorMessage, response.status)
-  }
-
-  return (data as ApiResponse<T>).data
+async function fetchWithAuth<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+  const body = await fetchEnvelope<T>(endpoint, options)
+  return body?.data as T
 }
 
 // HTTP Methods
 export const api = {
   get: <T>(endpoint: string) => fetchWithAuth<T>(endpoint, { method: 'GET' }),
+
+  // A list endpoint that answers one page, with its pagination block.
+  getPage: async <T>(endpoint: string): Promise<Page<T>> => {
+    const body = await fetchEnvelope<T[]>(endpoint, { method: 'GET' })
+    return { items: body?.data ?? [], pagination: body?.pagination }
+  },
 
   // body is optional: several endpoints are pure triggers (auto-download,
   // refresh, probe) that take no payload.

@@ -8,5 +8,39 @@
   "server": "Lỗi máy chủ. Vui lòng thử lại sau.",
   "required": "Trường này là bắt buộc",
   "minLength": "Phải có ít nhất {{count}} ký tự",
-  "invalidCredentials": "Tên đăng nhập hoặc mật khẩu không đúng"
+  "invalidCredentials": "Tên đăng nhập hoặc mật khẩu không đúng",
+  "AUTH": {
+    "10001": "Sai tên đăng nhập hoặc mật khẩu",
+    "10002": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+    "10003": "Vui lòng đăng nhập",
+    "10004": "Bạn không có quyền truy cập",
+    "10005": "Mật khẩu hiện tại không đúng"
+  },
+  "INTERNAL": {
+    "00000": "Máy chủ gặp lỗi. Vui lòng thử lại."
+  },
+  "MEDIA": {
+    "10001": "Không tìm thấy nội dung",
+    "10002": "Không tìm thấy tệp phim",
+    "10003": "Nội dung này chưa có tệp để phát"
+  },
+  "MUSIC": {
+    "10001": "Không tìm thấy album",
+    "10002": "Không tìm thấy nghệ sĩ",
+    "10003": "Không tìm thấy bài hát"
+  },
+  "NOT_FOUND": {
+    "00001": "Không tìm thấy"
+  },
+  "SERIES": {
+    "10001": "Không tìm thấy phim bộ",
+    "10002": "Không tìm thấy mùa phim",
+    "10003": "Không tìm thấy tập phim"
+  },
+  "SUBTITLE": {
+    "10001": "Không tìm thấy phụ đề"
+  },
+  "VALIDATION": {
+    "00001": "Yêu cầu không hợp lệ"
+  }
 }

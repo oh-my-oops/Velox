@@ -11,6 +11,8 @@ export {
   getHlsMasterUrl,
   getLiveStreamUrl,
   refreshAccessToken,
+  nextPageOffset,
 } from './client'
 
-export type { ApiErrorResponse, ApiResponse } from '../types/index'
+export type { Page } from './client'
+export type { ApiErrorResponse, ApiResponse, Pagination } from '../types/index'

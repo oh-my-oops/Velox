@@ -9,7 +9,7 @@ export function ArtistsTab({ search }: { search: string }) {
   const { data, isLoading, hasNextPage, isFetchingNextPage, fetchNextPage } = useMusicArtists({
     search: search || undefined,
   })
-  const artists = data?.pages.flat() ?? []
+  const artists = data?.pages.flatMap((p) => p.items) ?? []
 
   if (isLoading) return <Spinner />
   if (artists.length === 0) {

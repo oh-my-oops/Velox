@@ -20,7 +20,7 @@ export default function FavoritesPage() {
     alphabetCounts?.filter((a) => a.count > 0).map((a) => a.letter) || [],
   )
 
-  const favorites = data?.pages.flat() || []
+  const favorites = data?.pages.flatMap((p) => p.items) || []
 
   const { targetRef, isIntersecting } = useIntersectionObserver({
     rootMargin: '200px',

@@ -35,6 +35,7 @@ import {
   LuLoaderCircle,
   LuTrash,
 } from 'react-icons/lu'
+import { errorText } from '@/lib/errors'
 
 export default function SeriesDetailPage() {
   const { seriesId } = useParams<{ seriesId: string }>()
@@ -252,7 +253,7 @@ export default function SeriesDetailPage() {
                               onError: (error) => {
                                 showToastError(
                                   t('detail.downloadError', 'Tải xuống thất bại'),
-                                  error instanceof Error ? error.message : 'Unknown error',
+                                  errorText(error),
                                 )
                               },
                             })
@@ -290,7 +291,7 @@ export default function SeriesDetailPage() {
                                 onError: (err) =>
                                   showToastError(
                                     t('actions.deleteSeriesFailed', 'Xoá series thất bại.'),
-                                    err instanceof Error ? err.message : '',
+                                    errorText(err, ''),
                                   ),
                               })
                             }

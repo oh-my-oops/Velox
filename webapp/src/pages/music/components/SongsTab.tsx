@@ -18,7 +18,7 @@ export function SongsTab({ search }: { search: string }) {
     search: search || undefined,
     sort,
   })
-  const tracks = data?.pages.flat() ?? []
+  const tracks = data?.pages.flatMap((p) => p.items) ?? []
 
   const shuffleAll = async () => {
     const sample = await fetchMusicTracks({

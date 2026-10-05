@@ -12,6 +12,7 @@ import {
 import { useUIStore } from '@/stores/ui'
 import { Select } from '@/components/ui/Select'
 import { LuLogOut, LuMonitor } from 'react-icons/lu'
+import { errorText } from '@/lib/errors'
 
 export default function ProfilePage() {
   // useLogout (not the raw store action): it revokes the refresh token
@@ -288,7 +289,7 @@ function SecurityTab() {
           setConfirmPassword('')
         },
         onError: (err: Error) => {
-          setError(err.message)
+          setError(errorText(err))
         },
       },
     )

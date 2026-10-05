@@ -141,6 +141,12 @@ React Compiler is enabled — follow these rules:
 | Component-local state | `useState` |
 | URL state | `useSearchParams` |
 
+### API errors & paged lists
+- Show a failed request with `errorText(err, fallback?)` from `@/lib/errors`, never `err.message`. It translates the server's `errorCode` (`ApiError.code`) through `locales/<lang>/errors.json`, keyed `MODULE.NNNNN` (`{"AUTH": {"10001": "..."}}`), then falls back to the server's message, then to `fallback`.
+- Branch on `err.code` (e.g. `'AUTH:10001'`), never on message text.
+- A new backend error code needs its text in `locales/en/errors.json` and `locales/vi/errors.json` (see "API Responses & Error Codes" in the backend rules).
+- Infinite lists: `api.getPage<T>(url)` returns `{ items, pagination }`; use `nextPageOffset(lastPage, allPages, limit)` as `getNextPageParam`. It falls back to "short page = end" for servers without `pagination`.
+
 **Query key factories** for consistent cache management:
 ```typescript
 export const mediaKeys = {

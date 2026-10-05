@@ -2,10 +2,24 @@
 
 export interface ApiResponse<T> {
   data: T
+  statusCode: number
+  /** Only on a list cut into pages. */
+  pagination?: Pagination
+}
+
+export interface Pagination {
+  page: number
+  pageSize: number
+  totalPages: number
+  total: number
 }
 
 export interface ApiErrorResponse {
   error: string
+  /** MODULE:NNNNN, e.g. "AUTH:10001". Older servers send only `error`. */
+  errorCode?: string
+  statusCode?: number
+  errorTrace?: { field: string; message: string }[]
 }
 
 export interface FsDirEntry {

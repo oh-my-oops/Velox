@@ -13,7 +13,7 @@ export function AlbumsTab({ search }: { search: string }) {
     search: search || undefined,
     sort,
   })
-  const albums = data?.pages.flat() ?? []
+  const albums = data?.pages.flatMap((p) => p.items) ?? []
 
   return (
     <div className="space-y-4">

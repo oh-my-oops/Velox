@@ -23,7 +23,7 @@ export default function SeriesPage() {
     },
   )
 
-  const series = data?.pages.flat() || []
+  const series = data?.pages.flatMap((p) => p.items) || []
 
   const { targetRef, isIntersecting } = useIntersectionObserver({
     rootMargin: '200px',

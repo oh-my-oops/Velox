@@ -3,6 +3,7 @@ import { useNavigate, Navigate } from 'react-router'
 import { useLogin, useSetupStatus } from '@/hooks/stores/useAuth'
 import { useTranslation } from '@/hooks/useTranslation'
 import { Logo } from '@/components/Logo'
+import { errorText } from '@/lib/errors'
 
 export default function LoginPage() {
   const navigate = useNavigate()
@@ -35,7 +36,7 @@ export default function LoginPage() {
           navigate('/')
         },
         onError: (err: Error) => {
-          setError(err.message || t('login.errors.invalid'))
+          setError(errorText(err, t('login.errors.invalid')))
         },
       },
     )

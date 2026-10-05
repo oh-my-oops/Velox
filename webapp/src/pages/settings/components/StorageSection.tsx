@@ -10,6 +10,7 @@ import {
 } from '@/hooks/stores/useAdmin'
 import type { ProviderHealth, StorageProvider } from '@velox/shared/types'
 import { ErrorMsg, Field, Modal, SectionHeader, Spinner, inputClass } from './shared'
+import { errorText } from '@/lib/errors'
 
 const HEALTH_STYLES: Record<ProviderHealth, { label: string; classes: string }> = {
   healthy: { label: '✅ Healthy', classes: 'bg-green-500/20 text-green-400' },
@@ -177,7 +178,7 @@ function AddProviderModal({
       },
       {
         onSuccess: () => onClose(),
-        onError: (err: Error) => setError(err.message || 'Failed to create provider'),
+        onError: (err: Error) => setError(errorText(err, 'Failed to create provider')),
       },
     )
   }

@@ -8,6 +8,7 @@ import {
 } from '@/hooks/stores/useAdmin'
 import type { Webhook } from '@/types/api'
 import { SectionHeader, Field, Spinner, ErrorMsg, Modal, inputClass } from './shared'
+import { errorText } from '@/lib/errors'
 
 const WEBHOOK_EVENTS = [
   'scan_complete',
@@ -66,7 +67,7 @@ export function WebhooksSection() {
           setFormUrl('')
           setFormEvents([])
         },
-        onError: (err: Error) => setFormError(err.message),
+        onError: (err: Error) => setFormError(errorText(err)),
       },
     )
   }

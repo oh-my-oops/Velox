@@ -3,8 +3,8 @@ import { LuX, LuUpload, LuLoaderCircle, LuFileText } from 'react-icons/lu'
 import { useUploadSubtitle } from '@/hooks/stores/useMedia'
 import { Select } from '@/components/ui/Select'
 import { useToast } from '@/components/Toast'
-import { ApiError } from '@/lib/fetch'
 import { LANG_NAMES, normalizeLanguageCode } from '@/lib/languages'
+import { errorText } from '@/lib/errors'
 
 // Must match the backend whitelist in service.allowedSubtitleExtensions.
 const ACCEPTED_EXTENSIONS = ['.srt', '.vtt']
@@ -82,8 +82,8 @@ export function SubtitleUploadModal({
         },
         onError: (err) => {
           // The backend returns a specific, user-facing reason for every
-          // validation failure, so surface it verbatim.
-          const message = err instanceof ApiError ? err.message : 'Subtitle upload failed'
+          // validation failure, translated by its error code.
+          const message = errorText(err, 'Subtitle upload failed')
           setError(message)
           showToastError('Upload failed', message)
         },

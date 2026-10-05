@@ -3,7 +3,7 @@
  */
 
 import { useQuery, useInfiniteQuery } from '@tanstack/react-query'
-import { api } from '../../api'
+import { api, nextPageOffset } from '../../api'
 import type {
   Season,
   Episode,
@@ -13,21 +13,24 @@ import type {
   AlphabetCount
 } from '../../types'
 
+function seriesListPath(params: SeriesListParams) {
+  const searchParams = new URLSearchParams()
+  if (params.library_id) searchParams.append('library_id', String(params.library_id))
+  if (params.search) searchParams.append('search', params.search)
+  if (params.genre) searchParams.append('genre', params.genre)
+  if (params.year) searchParams.append('year', params.year)
+  if (params.sort) searchParams.append('sort', params.sort)
+  if (params.limit) searchParams.append('limit', String(params.limit))
+  if (params.offset) searchParams.append('offset', String(params.offset))
+  if (params.start_char) searchParams.append('start_char', params.start_char)
+  const query = searchParams.toString()
+  return `/series${query ? `?${query}` : ''}`
+}
+
 // Season/Episode API Functions
 const seriesApi = {
-  list: (params: SeriesListParams = {}) => {
-    const searchParams = new URLSearchParams()
-    if (params.library_id) searchParams.append('library_id', String(params.library_id))
-    if (params.search) searchParams.append('search', params.search)
-    if (params.genre) searchParams.append('genre', params.genre)
-    if (params.year) searchParams.append('year', params.year)
-    if (params.sort) searchParams.append('sort', params.sort)
-    if (params.limit) searchParams.append('limit', String(params.limit))
-    if (params.offset) searchParams.append('offset', String(params.offset))
-    if (params.start_char) searchParams.append('start_char', params.start_char)
-    const query = searchParams.toString()
-    return api.get<SeriesListItem[]>(`/series${query ? `?${query}` : ''}`)
-  },
+  list: (params: SeriesListParams = {}) => api.get<SeriesListItem[]>(seriesListPath(params)),
+  page: (params: SeriesListParams) => api.getPage<SeriesListItem>(seriesListPath(params)),
   alphabet: (params: SeriesListParams = {}) => {
     const searchParams = new URLSearchParams()
     if (params.library_id) searchParams.append('library_id', String(params.library_id))
@@ -85,13 +88,9 @@ export function useSeriesAlphabet(params: SeriesListParams = {}) {
 export function useInfiniteSeriesList(params: SeriesListParams = {}) {
   return useInfiniteQuery({
     queryKey: [...seriesKeys.list(params), 'infinite'],
-    queryFn: ({ pageParam = 0 }) => seriesApi.list({ ...params, offset: pageParam as number, limit: params.limit || 100 }),
+    queryFn: ({ pageParam = 0 }) => seriesApi.page({ ...params, offset: pageParam as number, limit: params.limit || 100 }),
     initialPageParam: 0,
-    getNextPageParam: (lastPage, allPages) => {
-      const limit = params.limit || 100;
-      if (lastPage.length < limit) return undefined;
-      return allPages.length * limit;
-    },
+    getNextPageParam: (lastPage, allPages) => nextPageOffset(lastPage, allPages, params.limit || 100),
     staleTime: 60 * 1000,
   })
 }

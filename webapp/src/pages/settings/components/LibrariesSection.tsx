@@ -21,6 +21,7 @@ import {
 import { useStorageProviders } from '@/hooks/stores/useAdmin'
 import { DirectoryPicker } from '@/components/DirectoryPicker'
 import { SectionHeader, Spinner, Modal, Field, ErrorMsg, inputClass } from './shared'
+import { errorText } from '@/lib/errors'
 
 const LIBRARY_TYPES = [
   { value: 'movies', label: 'Movies', description: 'Feature films', icon: <LuFilm size={20} /> },
@@ -117,7 +118,7 @@ export function LibrariesSection() {
             setShowAddModal(false)
             setFormData(DEFAULT_LIB_FORM)
           },
-          onError: (err: Error) => setFormError(err.message || 'Failed to create library'),
+          onError: (err: Error) => setFormError(errorText(err, 'Failed to create library')),
         },
       )
       return
@@ -135,7 +136,7 @@ export function LibrariesSection() {
           setShowAddModal(false)
           setFormData(DEFAULT_LIB_FORM)
         },
-        onError: (err: Error) => setFormError(err.message || 'Failed to create library'),
+        onError: (err: Error) => setFormError(errorText(err, 'Failed to create library')),
       },
     )
   }

@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from '@velox/shared/api'
+import { api, nextPageOffset, type Page } from '@velox/shared/api'
 import { useLibraries } from '@/hooks/stores/useMedia'
 import type {
   MusicAlbum,
@@ -32,11 +32,11 @@ function listQuery(params: MusicListParams) {
 }
 
 const musicApi = {
-  albums: (p: MusicListParams) => api.get<MusicAlbum[]>(`/music/albums${listQuery(p)}`),
+  albums: (p: MusicListParams) => api.getPage<MusicAlbum>(`/music/albums${listQuery(p)}`),
   album: (id: number) => api.get<MusicAlbumDetail>(`/music/albums/${id}`),
-  artists: (p: MusicListParams) => api.get<MusicArtist[]>(`/music/artists${listQuery(p)}`),
+  artists: (p: MusicListParams) => api.getPage<MusicArtist>(`/music/artists${listQuery(p)}`),
   artist: (id: number) => api.get<MusicArtistDetail>(`/music/artists/${id}`),
-  tracks: (p: MusicListParams) => api.get<MusicTrack[]>(`/music/tracks${listQuery(p)}`),
+  tracks: (p: MusicListParams) => api.getPage<MusicTrack>(`/music/tracks${listQuery(p)}`),
   lyrics: (id: number) => api.get<MusicLyrics | null>(`/music/tracks/${id}/lyrics`),
   playlists: () => api.get<MusicPlaylist[]>('/music/playlists'),
   playlist: (id: number) => api.get<MusicPlaylistDetail>(`/music/playlists/${id}`),
@@ -54,8 +54,8 @@ export const musicKeys = {
   playlist: (id: number) => [...musicKeys.all, 'playlist', id] as const,
 }
 
-function nextOffset<T>(lastPage: T[], allPages: T[][]) {
-  return lastPage.length < PAGE_SIZE ? undefined : allPages.length * PAGE_SIZE
+function nextOffset<T>(lastPage: Page<T>, allPages: Page<T>[]) {
+  return nextPageOffset(lastPage, allPages, PAGE_SIZE)
 }
 
 export function useMusicAlbums(params: MusicListParams = {}) {
@@ -90,8 +90,8 @@ export function useMusicTracks(params: MusicListParams = {}) {
 }
 
 // fetchMusicTracks loads one page of tracks outside React (e.g. "shuffle all").
-export function fetchMusicTracks(params: MusicListParams) {
-  return musicApi.tracks(params)
+export async function fetchMusicTracks(params: MusicListParams) {
+  return (await musicApi.tracks(params)).items
 }
 
 export function useMusicAlbum(id: number) {

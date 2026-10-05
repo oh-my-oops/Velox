@@ -38,6 +38,7 @@ import { SubtitleSearchModal } from '@/components/SubtitleSearchModal'
 import { SubtitleManagerModal } from '@/components/SubtitleManagerModal'
 import type { Episode } from '@/types/api'
 import { useTranslation } from '@/hooks/useTranslation'
+import { errorText } from '@/lib/errors'
 
 interface EpisodeCardProps {
   episode: Episode
@@ -193,7 +194,7 @@ export function EpisodeCard({ episode, isAdmin, onEdit }: EpisodeCardProps) {
               onError: (err) =>
                 showToastError(
                   t('actions.deleteDownloadFailed', 'Xoá file thất bại.'),
-                  err instanceof Error ? err.message : '',
+                  errorText(err, ''),
                 ),
             })
           }
@@ -217,10 +218,7 @@ export function EpisodeCard({ episode, isAdmin, onEdit }: EpisodeCardProps) {
             onSuccess: () =>
               showToastSuccess(t('detail.downloadInitiated', 'Đã thêm vào hàng đợi tải xuống NAS')),
             onError: (err) =>
-              showToastError(
-                t('detail.downloadError', 'Tải xuống thất bại'),
-                err instanceof Error ? err.message : 'Unknown error',
-              ),
+              showToastError(t('detail.downloadError', 'Tải xuống thất bại'), errorText(err)),
           })
         },
       })

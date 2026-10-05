@@ -13,6 +13,7 @@ import { useLibraries } from '@/hooks/stores/useMedia'
 import { SectionHeader, Field, Modal, ErrorMsg, Spinner, inputClass, inputDisabled } from './shared'
 import type { User } from '@/types/api'
 import { useTranslation } from '@/hooks/useTranslation'
+import { errorText } from '@/lib/errors'
 
 export function UsersSection() {
   const { t } = useTranslation('settings')
@@ -142,7 +143,7 @@ function CreateUserModal({ onClose }: { onClose: () => void }) {
       setError(t('users.errors.passwordLength'))
       return
     }
-    createUser(form, { onSuccess: onClose, onError: (err: Error) => setError(err.message) })
+    createUser(form, { onSuccess: onClose, onError: (err: Error) => setError(errorText(err)) })
   }
 
   return (

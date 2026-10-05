@@ -3,8 +3,8 @@ import { LuX, LuDownload, LuCheck, LuLoaderCircle, LuSearch } from 'react-icons/
 import { useSubtitleSearch, useDownloadSubtitle } from '@/hooks/stores/useMedia'
 import { Select } from '@/components/ui/Select'
 import { useToast } from '@/components/Toast'
-import { ApiError } from '@/lib/fetch'
 import type { SubtitleSearchResult } from '@/types/api'
+import { errorText } from '@/lib/errors'
 
 const LANGUAGES = [
   { code: 'en', name: 'English' },
@@ -139,7 +139,7 @@ export function SubtitleSearchModal({
           onSubtitleDownloaded()
         },
         onError: (error) => {
-          const message = error instanceof ApiError ? error.message : 'Subtitle download failed'
+          const message = errorText(error, 'Subtitle download failed')
           const fullMessage = `${providerLabel(result.provider)}: ${message}`
           setDownloadError(fullMessage)
           showToastError(fullMessage)

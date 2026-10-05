@@ -9,6 +9,7 @@ import {
   useMusicPlaylists,
 } from '@/hooks/stores/useMusic'
 import { useTranslation } from '@/hooks/useTranslation'
+import { errorText } from '@/lib/errors'
 
 interface AddToPlaylistModalProps {
   trackIds: number[]
@@ -28,7 +29,7 @@ export function AddToPlaylistModal({ trackIds, onClose }: AddToPlaylistModalProp
     toast.success(t('playlist.added', { name: playlistName }))
     onClose()
   }
-  const failed = (err: Error) => toast.error(err.message)
+  const failed = (err: Error) => toast.error(errorText(err))
 
   const createPlaylist = (e: React.FormEvent) => {
     e.preventDefault()

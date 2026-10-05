@@ -3,7 +3,7 @@
  */
 
 import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from '@tanstack/react-query'
-import { api } from '../../api'
+import { api, nextPageOffset } from '../../api'
 import type {
   UserData,
   UpdateProgressRequest,
@@ -13,19 +13,22 @@ import type {
 } from '../../types'
 import { continueWatchingKeys, nextUpKeys, userDataKeys } from './queryKeys'
 
+function favoritesPath(params: FavoritesListParams) {
+  const searchParams = new URLSearchParams()
+  if (params.limit) searchParams.append('limit', String(params.limit))
+  if (params.offset) searchParams.append('offset', String(params.offset))
+  if (params.start_char) searchParams.append('start_char', params.start_char)
+  const query = searchParams.toString()
+  return `/profile/favorites${query ? `?${query}` : ''}`
+}
+
 // User Data API Functions (Progress, Favorites)
 const userDataApi = {
   getProgress: (mediaId: number) => api.get<UserData | null>(`/profile/progress/${mediaId}`),
   updateProgress: (mediaId: number, data: UpdateProgressRequest) =>
     api.put<void>(`/profile/progress/${mediaId}`, data),
-  listFavorites: (params: FavoritesListParams) => {
-    const searchParams = new URLSearchParams()
-    if (params.limit) searchParams.append('limit', String(params.limit))
-    if (params.offset) searchParams.append('offset', String(params.offset))
-    if (params.start_char) searchParams.append('start_char', params.start_char)
-    const query = searchParams.toString()
-    return api.get<UserData[]>(`/profile/favorites${query ? `?${query}` : ''}`)
-  },
+  listFavorites: (params: FavoritesListParams) => api.get<UserData[]>(favoritesPath(params)),
+  favoritesPage: (params: FavoritesListParams) => api.getPage<UserData>(favoritesPath(params)),
   getFavoritesAlphabet: () => api.get<any[]>('/profile/favorites/alphabet'),
   toggleFavorite: (mediaId: number) =>
     api.post<ToggleFavoriteResponse>(`/profile/favorites/${mediaId}`, {}),
@@ -81,13 +84,9 @@ export function useFavorites(params: FavoritesListParams = {}) {
 export function useInfiniteFavorites(params: FavoritesListParams = {}) {
   return useInfiniteQuery({
     queryKey: [...userDataKeys.favorites(params), 'infinite'],
-    queryFn: ({ pageParam = 0 }) => userDataApi.listFavorites({ ...params, offset: pageParam as number, limit: params.limit || 100 }),
+    queryFn: ({ pageParam = 0 }) => userDataApi.favoritesPage({ ...params, offset: pageParam as number, limit: params.limit || 100 }),
     initialPageParam: 0,
-    getNextPageParam: (lastPage, allPages) => {
-      const limit = params.limit || 100;
-      if (lastPage.length < limit) return undefined;
-      return allPages.length * limit;
-    },
+    getNextPageParam: (lastPage, allPages) => nextPageOffset(lastPage, allPages, params.limit || 100),
     staleTime: 60 * 1000,
   })
 }

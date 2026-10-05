@@ -17,6 +17,7 @@ import { useTranslation } from '@/hooks/useTranslation'
 import { formatTime } from '@/lib/music/format'
 import { useMusicStore } from '@/stores/music'
 import { DetailHeader, EmptyState, PlayButtons, Spinner } from './components/shared'
+import { errorText } from '@/lib/errors'
 
 export default function MusicPlaylistPage() {
   const { t } = useTranslation('music')
@@ -54,7 +55,7 @@ export default function MusicPlaylistPage() {
       {
         onError: (err) => {
           setPendingOrder(null)
-          toast.error(err.message)
+          toast.error(errorText(err))
         },
       },
     )
@@ -65,7 +66,7 @@ export default function MusicPlaylistPage() {
     if (!renaming?.trim()) return
     rename.mutate(
       { id: playlist.id, name: renaming.trim() },
-      { onSuccess: () => setRenaming(null), onError: (err) => toast.error(err.message) },
+      { onSuccess: () => setRenaming(null), onError: (err) => toast.error(errorText(err)) },
     )
   }
 
@@ -73,7 +74,7 @@ export default function MusicPlaylistPage() {
     if (!window.confirm(t('playlist.deleteConfirm', { name: playlist.name }))) return
     remove.mutate(playlist.id, {
       onSuccess: () => navigate('/music?tab=playlists', { replace: true }),
-      onError: (err) => toast.error(err.message),
+      onError: (err) => toast.error(errorText(err)),
     })
   }
 
@@ -129,7 +130,7 @@ export default function MusicPlaylistPage() {
                 onClick: () =>
                   removeItem.mutate(
                     { id: playlist.id, itemId: tracks[i].item_id },
-                    { onError: (err) => toast.error(err.message) },
+                    { onError: (err) => toast.error(errorText(err)) },
                   ),
               },
             ]}
