@@ -268,3 +268,52 @@ func TestUserDataRepo_ListNextUpIncludesSeriesIDAndSkipsInProgressEpisode(t *tes
 		t.Fatalf("next up episode_number = %d, want 3", got)
 	}
 }
+
+// CountFavorites counts what ListFavorites pages through: the user's own
+// favorites, in libraries they may see, from the start letter asked for.
+func TestUserDataRepo_CountFavoritesMatchesList(t *testing.T) {
+	db := setupUserDataTestDB(t)
+	defer db.Close()
+
+	repo := NewUserDataRepo(db)
+	ctx := context.Background()
+
+	// Library 2 is hidden from user 7, Akira isn't a favorite, and user 9's
+	// favorite isn't user 7's.
+	_, err := db.Exec(`
+		INSERT INTO libraries (id) VALUES (2);
+		INSERT INTO media (id, library_id, media_type, title) VALUES
+			(1, 1, 'movie', 'Alien'), (2, 1, 'movie', 'Amelie'), (3, 1, 'movie', 'Brazil'),
+			(4, 1, 'movie', '9 Songs'), (5, 2, 'movie', 'Arrival'), (6, 1, 'movie', 'Akira');
+		INSERT INTO user_data (user_id, media_id, is_favorite) VALUES
+			(7, 1, 1), (7, 2, 1), (7, 3, 1), (7, 4, 1), (7, 5, 1), (7, 6, 0), (9, 3, 1);
+	`)
+	if err != nil {
+		t.Fatalf("failed to seed data: %v", err)
+	}
+
+	tests := []struct {
+		startChar string
+		want      int
+	}{
+		{"", 4},
+		{"A", 2},
+		{"#", 1},
+		{"Z", 0},
+	}
+	for _, tt := range tests {
+		t.Run("start "+tt.startChar, func(t *testing.T) {
+			items, err := repo.ListFavorites(ctx, 7, 100, 0, tt.startChar)
+			if err != nil {
+				t.Fatalf("ListFavorites() error = %v", err)
+			}
+			total, err := repo.CountFavorites(ctx, 7, tt.startChar)
+			if err != nil {
+				t.Fatalf("CountFavorites() error = %v", err)
+			}
+			if len(items) != tt.want || total != tt.want {
+				t.Fatalf("ListFavorites() len = %d, CountFavorites() = %d, want %d", len(items), total, tt.want)
+			}
+		})
+	}
+}

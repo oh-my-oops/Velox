@@ -122,27 +122,11 @@ func (r *UserDataRepo) SetRating(ctx context.Context, userID, mediaID int64, rat
 
 // ListFavorites returns items where is_favorite = 1, JOIN media for title/poster
 func (r *UserDataRepo) ListFavorites(ctx context.Context, userID int64, limit, offset int, startChar string) ([]*model.UserData, error) {
+	from, args := favoritesFrom(userID, startChar)
 	query := `
 		SELECT ud.user_id, ud.media_id, ud.position, ud.completed, ud.is_favorite, ud.rating, ud.play_count, ud.last_played_at, ud.updated_at,
-			m.title, m.poster_path, COALESCE(mf.duration, 0)
-		FROM user_data ud
-		JOIN media m ON ud.media_id = m.id
-		LEFT JOIN media_files mf ON m.id = mf.media_id AND mf.is_primary = 1
-		WHERE ud.user_id = ? AND ud.is_favorite = 1
-		  AND m.library_id IN ` + visibleLibraries("ud.user_id")
-
-	args := []interface{}{userID}
-
-	if startChar != "" {
-		if startChar == "#" {
-			query += " AND (m.title < 'A' OR m.title > 'z')"
-		} else {
-			query += " AND m.title LIKE ?"
-			args = append(args, startChar+"%")
-		}
-	}
-
-	query += ` ORDER BY m.title ASC LIMIT ? OFFSET ?`
+			m.title, m.poster_path, COALESCE(mf.duration, 0)` + from + `
+		ORDER BY m.title ASC LIMIT ? OFFSET ?`
 	args = append(args, limit, offset)
 
 	rows, err := r.db.QueryContext(ctx, query, args...)
@@ -173,6 +157,39 @@ func (r *UserDataRepo) ListFavorites(ctx context.Context, userID int64, limit, o
 		items = append(items, item)
 	}
 	return items, rows.Err()
+}
+
+// CountFavorites counts the favorites ListFavorites pages through.
+func (r *UserDataRepo) CountFavorites(ctx context.Context, userID int64, startChar string) (int, error) {
+	from, args := favoritesFrom(userID, startChar)
+	var n int
+	if err := r.db.QueryRowContext(ctx, `SELECT COUNT(*)`+from, args...).Scan(&n); err != nil {
+		return 0, fmt.Errorf("count favorites of user %d: %w", userID, err)
+	}
+	return n, nil
+}
+
+// favoritesFrom is the FROM and WHERE of a user's favorites, shared by
+// ListFavorites and CountFavorites so the count is the length of the list.
+func favoritesFrom(userID int64, startChar string) (string, []interface{}) {
+	from := `
+		FROM user_data ud
+		JOIN media m ON ud.media_id = m.id
+		LEFT JOIN media_files mf ON m.id = mf.media_id AND mf.is_primary = 1
+		WHERE ud.user_id = ? AND ud.is_favorite = 1
+		  AND m.library_id IN ` + visibleLibraries("ud.user_id")
+
+	args := []interface{}{userID}
+
+	if startChar != "" {
+		if startChar == "#" {
+			from += " AND (m.title < 'A' OR m.title > 'z')"
+		} else {
+			from += " AND m.title LIKE ?"
+			args = append(args, startChar+"%")
+		}
+	}
+	return from, args
 }
 
 // GetFavoritesAlphabet returns alphabet counts for the user's favorites

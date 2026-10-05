@@ -42,8 +42,9 @@ func (s *UserDataService) UpdateProgress(ctx context.Context, userID, mediaID in
 	return nil
 }
 
-// ListFavorites returns user's favorite items
-func (s *UserDataService) ListFavorites(ctx context.Context, userID int64, limit, offset int, startChar string) ([]*model.UserData, error) {
+// ClampFavoritesPage applies the limits of a favorites page: 50 items when
+// limit isn't set, 100 at most, and no negative offset.
+func ClampFavoritesPage(limit, offset int) (int, int) {
 	if limit <= 0 {
 		limit = 50
 	}
@@ -53,12 +54,23 @@ func (s *UserDataService) ListFavorites(ctx context.Context, userID int64, limit
 	if offset < 0 {
 		offset = 0
 	}
+	return limit, offset
+}
+
+// ListFavorites returns one page of the user's favorite items and how many
+// there are in all.
+func (s *UserDataService) ListFavorites(ctx context.Context, userID int64, limit, offset int, startChar string) ([]*model.UserData, int, error) {
+	limit, offset = ClampFavoritesPage(limit, offset)
 
 	favorites, err := s.userDataRepo.ListFavorites(ctx, userID, limit, offset, startChar)
 	if err != nil {
-		return nil, fmt.Errorf("listing favorites: %w", err)
+		return nil, 0, fmt.Errorf("listing favorites: %w", err)
 	}
-	return favorites, nil
+	total, err := s.userDataRepo.CountFavorites(ctx, userID, startChar)
+	if err != nil {
+		return nil, 0, fmt.Errorf("counting favorites: %w", err)
+	}
+	return favorites, total, nil
 }
 
 // GetFavoritesAlphabet returns alphabet counts for the user's favorites

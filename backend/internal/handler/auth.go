@@ -3,9 +3,12 @@ package handler
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/autherr"
 	"github.com/thawng/velox/internal/auth"
 	"github.com/thawng/velox/internal/model"
 	"github.com/thawng/velox/internal/service"
@@ -48,12 +51,12 @@ type userInfo struct {
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	var req loginReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErr(w, r, apperror.Validation("body", "invalid request body"))
 		return
 	}
 
-	if req.Username == "" || req.Password == "" {
-		respondError(w, http.StatusBadRequest, "username and password are required")
+	if field := firstEmptyField("username", req.Username, "password", req.Password); field != "" {
+		respondErr(w, r, apperror.Validation(field, "username and password are required"))
 		return
 	}
 
@@ -64,11 +67,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 
 	user, tokens, err := h.authSvc.Login(r.Context(), req.Username, req.Password, deviceName, ipAddress, userAgent)
 	if err != nil {
-		if errors.Is(err, service.ErrInvalidCredentials) {
-			respondError(w, http.StatusUnauthorized, "invalid credentials")
-			return
-		}
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("login: %w", err))
 		return
 	}
 
@@ -93,12 +92,12 @@ type refreshReq struct {
 func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 	var req refreshReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErr(w, r, apperror.Validation("body", "invalid request body"))
 		return
 	}
 
 	if req.RefreshToken == "" {
-		respondError(w, http.StatusBadRequest, "refresh_token is required")
+		respondErr(w, r, apperror.Validation("refresh_token", "refresh_token is required"))
 		return
 	}
 
@@ -108,11 +107,7 @@ func (h *AuthHandler) Refresh(w http.ResponseWriter, r *http.Request) {
 
 	tokens, err := h.authSvc.Refresh(r.Context(), req.RefreshToken, deviceName, ipAddress, userAgent)
 	if err != nil {
-		if errors.Is(err, service.ErrInvalidToken) {
-			respondError(w, http.StatusUnauthorized, "invalid or expired refresh token")
-			return
-		}
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("refresh session: %w", err))
 		return
 	}
 
@@ -132,32 +127,23 @@ type changePasswordReq struct {
 func (h *AuthHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
 	var req changePasswordReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErr(w, r, apperror.Validation("body", "invalid request body"))
 		return
 	}
 
-	if req.OldPassword == "" || req.NewPassword == "" {
-		respondError(w, http.StatusBadRequest, "old_password and new_password are required")
+	if field := firstEmptyField("old_password", req.OldPassword, "new_password", req.NewPassword); field != "" {
+		respondErr(w, r, apperror.Validation(field, "old_password and new_password are required"))
 		return
 	}
 
 	if err := h.authSvc.ChangePassword(r.Context(), userID, req.OldPassword, req.NewPassword); err != nil {
-		switch {
-		case errors.Is(err, service.ErrInvalidCredentials):
-			respondError(w, http.StatusForbidden, "current password is incorrect")
-		case errors.Is(err, service.ErrInvalidPassword):
-			respondError(w, http.StatusBadRequest, "new password must be at least 8 characters")
-		case errors.Is(err, service.ErrNotFound):
-			respondError(w, http.StatusNotFound, "user not found")
-		default:
-			respondError(w, http.StatusInternalServerError, err.Error())
-		}
+		respondErr(w, r, fmt.Errorf("change password of user %d: %w", userID, userError(err)))
 		return
 	}
 
@@ -168,17 +154,13 @@ func (h *AuthHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
 	userID, isAdmin, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
 	user, err := h.authSvc.GetUser(r.Context(), userID)
 	if err != nil {
-		if errors.Is(err, service.ErrNotFound) {
-			respondError(w, http.StatusNotFound, "user not found")
-			return
-		}
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("get user %d: %w", userID, userError(err)))
 		return
 	}
 
@@ -201,19 +183,32 @@ func newUserInfo(user *model.User) userInfo {
 	}
 }
 
+// firstEmptyField returns the name of the first empty value among name/value
+// pairs, or "" when all are set:
+//
+//	firstEmptyField("username", req.Username, "password", req.Password)
+func firstEmptyField(nameValues ...string) string {
+	for i := 0; i+1 < len(nameValues); i += 2 {
+		if nameValues[i+1] == "" {
+			return nameValues[i]
+		}
+	}
+	return ""
+}
+
 // Logout invalidates the refresh token
 func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		RefreshToken string `json:"refresh_token"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErr(w, r, apperror.Validation("body", "invalid request body"))
 		return
 	}
 
 	if req.RefreshToken != "" {
 		if err := h.authSvc.Logout(r.Context(), req.RefreshToken); err != nil {
-			respondError(w, http.StatusInternalServerError, err.Error())
+			respondErr(w, r, fmt.Errorf("logout: %w", err))
 			return
 		}
 
@@ -223,25 +218,21 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusBadRequest, "refresh_token is required when no access token is provided")
+		respondErr(w, r, apperror.Validation("refresh_token", "refresh_token is required when no access token is provided"))
 		return
 	}
 
 	sessionID := auth.SessionIDFromContext(r.Context())
 	if sessionID == 0 {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
 	if err := h.authSvc.RevokeSession(r.Context(), sessionID, userID); err != nil {
-		switch {
-		case errors.Is(err, service.ErrNotFound):
-			respondError(w, http.StatusNotFound, "session not found")
-		case errors.Is(err, service.ErrNotOwner):
-			respondError(w, http.StatusForbidden, "session does not belong to you")
-		default:
-			respondError(w, http.StatusInternalServerError, err.Error())
+		if errors.Is(err, service.ErrNotFound) {
+			err = autherr.SessionNotFound()
 		}
+		respondErr(w, r, fmt.Errorf("revoke session %d: %w", sessionID, err))
 		return
 	}
 
@@ -252,13 +243,13 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 func (h *AuthHandler) ListSessions(w http.ResponseWriter, r *http.Request) {
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
 	sessions, err := h.authSvc.ListSessions(r.Context(), userID)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("list sessions of user %d: %w", userID, err))
 		return
 	}
 
@@ -269,25 +260,21 @@ func (h *AuthHandler) ListSessions(w http.ResponseWriter, r *http.Request) {
 func (h *AuthHandler) RevokeSession(w http.ResponseWriter, r *http.Request) {
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
 	sessionID, err := parseID(r, "id")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid session id")
+		respondErr(w, r, apperror.Validation("id", "invalid session id"))
 		return
 	}
 
 	if err := h.authSvc.RevokeSession(r.Context(), sessionID, userID); err != nil {
-		switch {
-		case errors.Is(err, service.ErrNotFound):
-			respondError(w, http.StatusNotFound, "session not found")
-		case errors.Is(err, service.ErrNotOwner):
-			respondError(w, http.StatusForbidden, "session does not belong to you")
-		default:
-			respondError(w, http.StatusInternalServerError, err.Error())
+		if errors.Is(err, service.ErrNotFound) {
+			err = autherr.SessionNotFound()
 		}
+		respondErr(w, r, fmt.Errorf("revoke session %d: %w", sessionID, err))
 		return
 	}
 

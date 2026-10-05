@@ -10,20 +10,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/thawng/velox/internal/apperror/autherr"
+	"github.com/thawng/velox/internal/apperror/setuperr"
+	"github.com/thawng/velox/internal/apperror/usererr"
 	"github.com/thawng/velox/internal/auth"
 	"github.com/thawng/velox/internal/model"
 	"github.com/thawng/velox/internal/repository"
-)
-
-var (
-	ErrInvalidCredentials = errors.New("invalid credentials")
-	ErrUserExists         = errors.New("username already exists")
-	ErrInvalidUsername    = errors.New("username must be 3-32 alphanumeric characters")
-	ErrInvalidPassword    = errors.New("password must be at least 8 characters")
-	ErrLastAdmin          = errors.New("cannot remove the last admin")
-	ErrInvalidToken       = errors.New("invalid or expired token")
-	ErrDeleteSelf         = errors.New("cannot delete your own account")
-	ErrNotOwner           = errors.New("resource does not belong to user")
 )
 
 // AuthService handles authentication and user management
@@ -75,7 +67,7 @@ func (s *AuthService) CreateFirstAdmin(ctx context.Context, username, password, 
 		return nil, err
 	}
 	if configured {
-		return nil, errors.New("setup already completed")
+		return nil, setuperr.AlreadyDone()
 	}
 
 	return s.CreateUser(ctx, username, password, displayName, true)
@@ -88,16 +80,16 @@ func (s *AuthService) CreateUser(ctx context.Context, username, password, displa
 
 	// Validate AFTER normalize
 	if !isValidUsername(username) {
-		return nil, ErrInvalidUsername
+		return nil, usererr.InvalidUsername()
 	}
 	if len(password) < 8 {
-		return nil, ErrInvalidPassword
+		return nil, usererr.PasswordTooShort()
 	}
 
 	// Check if username exists
 	_, err := s.userRepo.GetByUsername(ctx, username)
 	if err == nil {
-		return nil, ErrUserExists
+		return nil, usererr.UsernameTaken()
 	}
 	if !errors.Is(err, repository.ErrNotFound) {
 		return nil, fmt.Errorf("checking username: %w", err)
@@ -136,13 +128,13 @@ func (s *AuthService) Login(ctx context.Context, username, password, deviceName,
 	user, err := s.userRepo.GetByUsername(ctx, username)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			return nil, nil, ErrInvalidCredentials
+			return nil, nil, autherr.InvalidCredentials()
 		}
 		return nil, nil, fmt.Errorf("fetching user: %w", err)
 	}
 
 	if !auth.CheckPassword(user.PasswordHash, password) {
-		return nil, nil, ErrInvalidCredentials
+		return nil, nil, autherr.InvalidCredentials()
 	}
 
 	// Generate tokens
@@ -163,7 +155,7 @@ func (s *AuthService) Refresh(ctx context.Context, refreshToken, deviceName, ipA
 	rt, err := s.refreshTokenRepo.ConsumeByTokenHash(ctx, tokenHash)
 	if err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
-			return nil, ErrInvalidToken
+			return nil, autherr.SessionExpired()
 		}
 		return nil, fmt.Errorf("consuming refresh token: %w", err)
 	}
@@ -173,7 +165,7 @@ func (s *AuthService) Refresh(ctx context.Context, refreshToken, deviceName, ipA
 
 	// Check if expired (token already consumed, just reject)
 	if time.Now().After(rt.ExpiresAt) {
-		return nil, ErrInvalidToken
+		return nil, autherr.SessionExpired()
 	}
 
 	// Get user
@@ -281,7 +273,7 @@ func (s *AuthService) RevokeSession(ctx context.Context, sessionID, userID int64
 	}
 
 	if session.UserID != userID {
-		return ErrNotOwner
+		return autherr.SessionNotOwned()
 	}
 
 	// Delete refresh token if exists
@@ -301,7 +293,7 @@ func (s *AuthService) RevokeSession(ctx context.Context, sessionID, userID int64
 // Password update and session invalidation are atomic — both succeed or neither does.
 func (s *AuthService) ChangePassword(ctx context.Context, userID int64, oldPass, newPass string) error {
 	if len(newPass) < 8 {
-		return ErrInvalidPassword
+		return usererr.PasswordTooShort()
 	}
 
 	user, err := s.userRepo.GetByID(ctx, userID)
@@ -313,7 +305,7 @@ func (s *AuthService) ChangePassword(ctx context.Context, userID int64, oldPass,
 	}
 
 	if !auth.CheckPassword(user.PasswordHash, oldPass) {
-		return ErrInvalidCredentials
+		return autherr.WrongPassword()
 	}
 
 	newHash, err := auth.HashPassword(newPass)
@@ -380,7 +372,7 @@ func (s *AuthService) UpdateUser(ctx context.Context, user *model.User) error {
 			return fmt.Errorf("counting admins: %w", err)
 		}
 		if adminCount <= 1 {
-			return ErrLastAdmin
+			return usererr.LastAdmin()
 		}
 	}
 
@@ -394,7 +386,7 @@ func (s *AuthService) UpdateUser(ctx context.Context, user *model.User) error {
 func (s *AuthService) DeleteUser(ctx context.Context, id int64, deletedBy int64) error {
 	// Cannot delete self
 	if id == deletedBy {
-		return ErrDeleteSelf
+		return usererr.DeleteSelf()
 	}
 
 	// Check if user exists and get admin status
@@ -413,7 +405,7 @@ func (s *AuthService) DeleteUser(ctx context.Context, id int64, deletedBy int64)
 			return fmt.Errorf("counting admins: %w", err)
 		}
 		if adminCount <= 1 {
-			return ErrLastAdmin
+			return usererr.LastAdmin()
 		}
 	}
 

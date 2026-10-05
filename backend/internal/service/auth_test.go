@@ -7,6 +7,9 @@ import (
 	"testing"
 
 	_ "github.com/mattn/go-sqlite3"
+	"github.com/thawng/velox/internal/apperror/autherr"
+	"github.com/thawng/velox/internal/apperror/setuperr"
+	"github.com/thawng/velox/internal/apperror/usererr"
 	"github.com/thawng/velox/internal/auth"
 	"github.com/thawng/velox/internal/repository"
 )
@@ -123,8 +126,8 @@ func TestAuthService_CreateFirstAdmin_AlreadyConfigured(t *testing.T) {
 
 	// Try to create again
 	_, err = svc.CreateFirstAdmin(ctx, "admin2", "password123", "Admin 2")
-	if err == nil {
-		t.Error("CreateFirstAdmin() should fail when already configured")
+	if !errors.Is(err, setuperr.AlreadyDone()) {
+		t.Errorf("CreateFirstAdmin() error = %v, want %v", err, setuperr.AlreadyDone())
 	}
 }
 
@@ -148,21 +151,21 @@ func TestAuthService_CreateUser_Validation(t *testing.T) {
 			username:    "ab",
 			password:    "password123",
 			displayName: "Test",
-			wantErr:     ErrInvalidUsername,
+			wantErr:     usererr.InvalidUsername(),
 		},
 		{
 			name:        "short password",
 			username:    "testuser",
 			password:    "1234567",
 			displayName: "Test",
-			wantErr:     ErrInvalidPassword,
+			wantErr:     usererr.PasswordTooShort(),
 		},
 		{
 			name:        "invalid username chars",
 			username:    "test@user",
 			password:    "password123",
 			displayName: "Test",
-			wantErr:     ErrInvalidUsername,
+			wantErr:     usererr.InvalidUsername(),
 		},
 	}
 
@@ -186,8 +189,8 @@ func TestAuthService_CreateUser_DuplicateUsername(t *testing.T) {
 
 	// Try to create user with same username
 	_, err := svc.CreateUser(ctx, "admin", "password456", "Another Admin", false)
-	if !errors.Is(err, ErrUserExists) {
-		t.Errorf("CreateUser() error = %v, want ErrUserExists", err)
+	if !errors.Is(err, usererr.UsernameTaken()) {
+		t.Errorf("CreateUser() error = %v, want %v", err, usererr.UsernameTaken())
 	}
 }
 
@@ -219,13 +222,13 @@ func TestAuthService_Login(t *testing.T) {
 			name:     "wrong password",
 			username: "testuser",
 			password: "wrongpassword",
-			wantErr:  ErrInvalidCredentials,
+			wantErr:  autherr.InvalidCredentials(),
 		},
 		{
 			name:     "non-existent user",
 			username: "nobody",
 			password: "password123",
-			wantErr:  ErrInvalidCredentials,
+			wantErr:  autherr.InvalidCredentials(),
 		},
 	}
 
@@ -274,8 +277,8 @@ func TestAuthService_Refresh(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if _, err := svc.Refresh(ctx, tt.token, "", "", ""); !errors.Is(err, ErrInvalidToken) {
-				t.Errorf("Refresh() error = %v, want %v", err, ErrInvalidToken)
+			if _, err := svc.Refresh(ctx, tt.token, "", "", ""); !errors.Is(err, autherr.SessionExpired()) {
+				t.Errorf("Refresh() error = %v, want %v", err, autherr.SessionExpired())
 			}
 		})
 	}
@@ -301,7 +304,7 @@ func TestAuthService_ChangePassword(t *testing.T) {
 
 	// Try login with old password
 	_, _, err = svc.Login(ctx, "testuser", "oldpassword123", "", "", "")
-	if !errors.Is(err, ErrInvalidCredentials) {
+	if !errors.Is(err, autherr.InvalidCredentials()) {
 		t.Error("Should not be able to login with old password")
 	}
 
@@ -324,8 +327,8 @@ func TestAuthService_ChangePassword_WrongOldPassword(t *testing.T) {
 	}
 
 	err = svc.ChangePassword(ctx, user.ID, "wrongpassword", "newpassword456")
-	if !errors.Is(err, ErrInvalidCredentials) {
-		t.Errorf("ChangePassword() error = %v, want ErrInvalidCredentials", err)
+	if !errors.Is(err, autherr.WrongPassword()) {
+		t.Errorf("ChangePassword() error = %v, want %v", err, autherr.WrongPassword())
 	}
 }
 
@@ -361,8 +364,8 @@ func TestAuthService_DeleteUser_CannotDeleteSelf(t *testing.T) {
 	admin, _ := svc.CreateFirstAdmin(ctx, "admin", "password123", "Admin")
 
 	err := svc.DeleteUser(ctx, admin.ID, admin.ID)
-	if err == nil {
-		t.Error("Should not be able to delete self")
+	if !errors.Is(err, usererr.DeleteSelf()) {
+		t.Errorf("DeleteUser() error = %v, want %v", err, usererr.DeleteSelf())
 	}
 }
 
@@ -380,8 +383,8 @@ func TestAuthService_DeleteUser_LastAdmin(t *testing.T) {
 
 	// Try to delete admin (should fail - last admin)
 	err := svc.DeleteUser(ctx, admin.ID, nonAdmin.ID)
-	if !errors.Is(err, ErrLastAdmin) {
-		t.Errorf("DeleteUser() error = %v, want ErrLastAdmin", err)
+	if !errors.Is(err, usererr.LastAdmin()) {
+		t.Errorf("DeleteUser() error = %v, want %v", err, usererr.LastAdmin())
 	}
 }
 
@@ -397,8 +400,8 @@ func TestAuthService_UpdateUser_LastAdmin(t *testing.T) {
 	// Try to demote admin (should fail - last admin)
 	admin.IsAdmin = false
 	err := svc.UpdateUser(ctx, admin)
-	if !errors.Is(err, ErrLastAdmin) {
-		t.Errorf("UpdateUser() error = %v, want ErrLastAdmin", err)
+	if !errors.Is(err, usererr.LastAdmin()) {
+		t.Errorf("UpdateUser() error = %v, want %v", err, usererr.LastAdmin())
 	}
 }
 

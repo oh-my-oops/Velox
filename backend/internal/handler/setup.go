@@ -2,9 +2,11 @@ package handler
 
 import (
 	"encoding/json"
-	"errors"
+	"fmt"
 	"net/http"
 
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/setuperr"
 	"github.com/thawng/velox/internal/service"
 )
 
@@ -20,7 +22,7 @@ func NewSetupHandler(setupSvc *service.SetupService) *SetupHandler {
 func (h *SetupHandler) Status(w http.ResponseWriter, r *http.Request) {
 	configured, err := h.setupSvc.Status(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("check setup status: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, map[string]bool{"configured": configured})
@@ -37,37 +39,28 @@ func (h *SetupHandler) Setup(w http.ResponseWriter, r *http.Request) {
 	// Check if already configured
 	configured, err := h.setupSvc.Status(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("check setup status: %w", err))
 		return
 	}
 	if configured {
-		respondError(w, http.StatusForbidden, "setup already completed")
+		respondErr(w, r, setuperr.AlreadyDone())
 		return
 	}
 
 	var req setupReq
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErr(w, r, apperror.Validation("body", "invalid request body"))
 		return
 	}
 
-	if req.Username == "" || req.Password == "" || req.DisplayName == "" {
-		respondError(w, http.StatusBadRequest, "username, password and display_name are required")
+	if field := firstEmptyField("username", req.Username, "password", req.Password, "display_name", req.DisplayName); field != "" {
+		respondErr(w, r, apperror.Validation(field, "username, password and display_name are required"))
 		return
 	}
 
 	user, err := h.setupSvc.CreateFirstAdmin(r.Context(), req.Username, req.Password, req.DisplayName)
 	if err != nil {
-		switch {
-		case errors.Is(err, service.ErrInvalidUsername):
-			respondError(w, http.StatusBadRequest, "username must be 3-32 alphanumeric characters")
-		case errors.Is(err, service.ErrInvalidPassword):
-			respondError(w, http.StatusBadRequest, "password must be at least 8 characters")
-		case errors.Is(err, service.ErrUserExists):
-			respondError(w, http.StatusConflict, "username already exists")
-		default:
-			respondError(w, http.StatusInternalServerError, err.Error())
-		}
+		respondErr(w, r, fmt.Errorf("create first admin: %w", err))
 		return
 	}
 
@@ -81,7 +74,7 @@ func (h *SetupHandler) Setup(w http.ResponseWriter, r *http.Request) {
 func (h *SetupHandler) WizardStatus(w http.ResponseWriter, r *http.Request) {
 	completed, err := h.setupSvc.WizardCompleted(r.Context())
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to load wizard status")
+		respondErr(w, r, fmt.Errorf("load wizard status: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, map[string]bool{"completed": completed})
@@ -91,7 +84,7 @@ func (h *SetupHandler) WizardStatus(w http.ResponseWriter, r *http.Request) {
 // POST /api/setup/wizard/complete
 func (h *SetupHandler) CompleteWizard(w http.ResponseWriter, r *http.Request) {
 	if err := h.setupSvc.CompleteWizard(r.Context()); err != nil {
-		respondError(w, http.StatusInternalServerError, "failed to save wizard status")
+		respondErr(w, r, fmt.Errorf("save wizard status: %w", err))
 		return
 	}
 	respondJSON(w, http.StatusOK, map[string]bool{"completed": true})

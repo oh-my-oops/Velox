@@ -28,3 +28,13 @@ func Forbidden() apperror.AppError {
 func WrongPassword() apperror.AppError {
 	return apperror.Forbidden("AUTH:10005", "Current password is incorrect")
 }
+
+// SessionNotFound — 10006 404: no session with that ID.
+func SessionNotFound() apperror.AppError {
+	return apperror.NotFound("AUTH:10006", "Session not found")
+}
+
+// SessionNotOwned — 10007 403: the session to revoke is another user's.
+func SessionNotOwned() apperror.AppError {
+	return apperror.Forbidden("AUTH:10007", "Session does not belong to you")
+}

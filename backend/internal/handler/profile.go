@@ -3,8 +3,11 @@ package handler
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 
+	"github.com/thawng/velox/internal/apperror"
+	"github.com/thawng/velox/internal/apperror/autherr"
 	"github.com/thawng/velox/internal/auth"
 	"github.com/thawng/velox/internal/service"
 )
@@ -26,13 +29,13 @@ func (h *ProfileHandler) SetMediaService(s *service.MediaService) {
 func (h *ProfileHandler) GetPreferences(w http.ResponseWriter, r *http.Request) {
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
 	prefs, err := h.profileSvc.GetPreferences(r.Context(), userID)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("get preferences of user %d: %w", userID, err))
 		return
 	}
 
@@ -43,7 +46,7 @@ func (h *ProfileHandler) GetPreferences(w http.ResponseWriter, r *http.Request) 
 func (h *ProfileHandler) UpdatePreferences(w http.ResponseWriter, r *http.Request) {
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
@@ -53,19 +56,19 @@ func (h *ProfileHandler) UpdatePreferences(w http.ResponseWriter, r *http.Reques
 	// leaves absent fields at their current values.
 	prefs, err := h.profileSvc.GetPreferences(r.Context(), userID)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("get preferences of user %d: %w", userID, err))
 		return
 	}
 
 	if err := json.NewDecoder(r.Body).Decode(prefs); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErr(w, r, apperror.Validation("body", "invalid request body"))
 		return
 	}
 
 	prefs.UserID = userID
 
 	if err := h.profileSvc.UpdatePreferences(r.Context(), prefs); err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("update preferences of user %d: %w", userID, err))
 		return
 	}
 
@@ -76,7 +79,7 @@ func (h *ProfileHandler) UpdatePreferences(w http.ResponseWriter, r *http.Reques
 func (h *ProfileHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
@@ -84,20 +87,13 @@ func (h *ProfileHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 		DisplayName string `json:"display_name"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErr(w, r, apperror.Validation("body", "invalid request body"))
 		return
 	}
 
 	user, err := h.profileSvc.UpdateProfile(r.Context(), userID, req.DisplayName)
 	if err != nil {
-		switch {
-		case errors.Is(err, service.ErrNotFound):
-			respondError(w, http.StatusNotFound, "user not found")
-		case errors.Is(err, service.ErrInvalidDisplayName):
-			respondError(w, http.StatusBadRequest, err.Error())
-		default:
-			respondError(w, http.StatusInternalServerError, err.Error())
-		}
+		respondErr(w, r, fmt.Errorf("update profile of user %d: %w", userID, userError(err)))
 		return
 	}
 	respondJSON(w, http.StatusOK, user)
@@ -107,17 +103,13 @@ func (h *ProfileHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 func (h *ProfileHandler) GetProfile(w http.ResponseWriter, r *http.Request) {
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
 	user, err := h.profileSvc.GetProfile(r.Context(), userID)
 	if err != nil {
-		if errors.Is(err, service.ErrNotFound) {
-			respondError(w, http.StatusNotFound, "user not found")
-			return
-		}
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("get profile of user %d: %w", userID, userError(err)))
 		return
 	}
 
@@ -128,7 +120,7 @@ func (h *ProfileHandler) GetProfile(w http.ResponseWriter, r *http.Request) {
 func (h *ProfileHandler) GetProgress(w http.ResponseWriter, r *http.Request) {
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
@@ -144,7 +136,7 @@ func (h *ProfileHandler) GetProgress(w http.ResponseWriter, r *http.Request) {
 			respondJSON(w, http.StatusOK, nil) // No progress yet
 			return
 		}
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("get progress of media %d: %w", mediaID, err))
 		return
 	}
 
@@ -155,13 +147,13 @@ func (h *ProfileHandler) GetProgress(w http.ResponseWriter, r *http.Request) {
 func (h *ProfileHandler) UpdateProgress(w http.ResponseWriter, r *http.Request) {
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
 	mediaID, err := parseID(r, "mediaId")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid media id")
+		respondErr(w, r, apperror.Validation("mediaId", "invalid media id"))
 		return
 	}
 
@@ -170,33 +162,33 @@ func (h *ProfileHandler) UpdateProgress(w http.ResponseWriter, r *http.Request) 
 		Completed bool    `json:"completed"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		respondError(w, http.StatusBadRequest, "invalid request body")
+		respondErr(w, r, apperror.Validation("body", "invalid request body"))
 		return
 	}
 
 	if err := h.profileSvc.UpdateProgress(r.Context(), userID, mediaID, req.Position, req.Completed); err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("update progress of media %d: %w", mediaID, err))
 		return
 	}
 
 	respondJSON(w, http.StatusOK, map[string]string{"message": "progress updated"})
 }
 
-// ListFavorites returns user's favorite items
+// ListFavorites returns one page of the user's favorite items
 func (h *ProfileHandler) ListFavorites(w http.ResponseWriter, r *http.Request) {
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
-	limit := parseIntQuery(r, "limit", 50)
-	offset := parseIntQuery(r, "offset", 0)
+	limit, offset := pageRequest(r, 50)
+	limit, offset = service.ClampFavoritesPage(limit, offset)
 	startChar := r.URL.Query().Get("start_char")
 
-	favorites, err := h.profileSvc.ListFavorites(r.Context(), userID, limit, offset, startChar)
+	favorites, total, err := h.profileSvc.ListFavorites(r.Context(), userID, limit, offset, startChar)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("list favorites of user %d: %w", userID, err))
 		return
 	}
 
@@ -204,20 +196,20 @@ func (h *ProfileHandler) ListFavorites(w http.ResponseWriter, r *http.Request) {
 		_ = h.mediaSvc.AttachImageResourcesForUserData(r.Context(), favorites)
 	}
 
-	respondJSON(w, http.StatusOK, favorites)
+	respondPage(w, favorites, limit, offset, total)
 }
 
 // GetFavoritesAlphabet returns alphabet counts for favorites
 func (h *ProfileHandler) GetFavoritesAlphabet(w http.ResponseWriter, r *http.Request) {
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
 	counts, err := h.profileSvc.GetFavoritesAlphabet(r.Context(), userID)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("get favorites alphabet of user %d: %w", userID, err))
 		return
 	}
 
@@ -228,19 +220,19 @@ func (h *ProfileHandler) GetFavoritesAlphabet(w http.ResponseWriter, r *http.Req
 func (h *ProfileHandler) ToggleFavorite(w http.ResponseWriter, r *http.Request) {
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
 	mediaID, err := parseID(r, "mediaId")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid media id")
+		respondErr(w, r, apperror.Validation("mediaId", "invalid media id"))
 		return
 	}
 
 	isFavorite, err := h.profileSvc.ToggleFavorite(r.Context(), userID, mediaID)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("toggle favorite of media %d: %w", mediaID, err))
 		return
 	}
 
@@ -251,7 +243,7 @@ func (h *ProfileHandler) ToggleFavorite(w http.ResponseWriter, r *http.Request) 
 func (h *ProfileHandler) ListRecentlyWatched(w http.ResponseWriter, r *http.Request) {
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
@@ -259,7 +251,7 @@ func (h *ProfileHandler) ListRecentlyWatched(w http.ResponseWriter, r *http.Requ
 
 	items, err := h.profileSvc.ListRecentlyWatched(r.Context(), userID, limit)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("list recently watched of user %d: %w", userID, err))
 		return
 	}
 
@@ -274,7 +266,7 @@ func (h *ProfileHandler) ListRecentlyWatched(w http.ResponseWriter, r *http.Requ
 func (h *ProfileHandler) ContinueWatching(w http.ResponseWriter, r *http.Request) {
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
@@ -282,7 +274,7 @@ func (h *ProfileHandler) ContinueWatching(w http.ResponseWriter, r *http.Request
 
 	items, err := h.profileSvc.ContinueWatching(r.Context(), userID, limit)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("list continue watching of user %d: %w", userID, err))
 		return
 	}
 
@@ -297,7 +289,7 @@ func (h *ProfileHandler) ContinueWatching(w http.ResponseWriter, r *http.Request
 func (h *ProfileHandler) NextUp(w http.ResponseWriter, r *http.Request) {
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
@@ -305,7 +297,7 @@ func (h *ProfileHandler) NextUp(w http.ResponseWriter, r *http.Request) {
 
 	items, err := h.profileSvc.NextUp(r.Context(), userID, limit)
 	if err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("list next up of user %d: %w", userID, err))
 		return
 	}
 
@@ -320,18 +312,18 @@ func (h *ProfileHandler) NextUp(w http.ResponseWriter, r *http.Request) {
 func (h *ProfileHandler) DismissProgress(w http.ResponseWriter, r *http.Request) {
 	userID, _, ok := auth.UserFromContext(r.Context())
 	if !ok {
-		respondError(w, http.StatusUnauthorized, "unauthorized")
+		respondErr(w, r, autherr.Unauthorized())
 		return
 	}
 
 	mediaID, err := parseID(r, "mediaId")
 	if err != nil {
-		respondError(w, http.StatusBadRequest, "invalid media id")
+		respondErr(w, r, apperror.Validation("mediaId", "invalid media id"))
 		return
 	}
 
 	if err := h.profileSvc.DismissProgress(r.Context(), userID, mediaID); err != nil {
-		respondError(w, http.StatusInternalServerError, err.Error())
+		respondErr(w, r, fmt.Errorf("dismiss progress of media %d: %w", mediaID, err))
 		return
 	}
 

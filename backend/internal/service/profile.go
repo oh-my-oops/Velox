@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 
+	"github.com/thawng/velox/internal/apperror/profileerr"
 	"github.com/thawng/velox/internal/model"
 	"github.com/thawng/velox/internal/repository"
 )
@@ -45,7 +46,7 @@ func (s *ProfileService) GetProfile(ctx context.Context, userID int64) (*model.U
 // UpdateProfile updates the user's profile.
 func (s *ProfileService) UpdateProfile(ctx context.Context, userID int64, displayName string) (*model.User, error) {
 	if displayName == "" {
-		return nil, ErrInvalidDisplayName
+		return nil, profileerr.DisplayNameRequired()
 	}
 
 	user, err := s.authSvc.GetUser(ctx, userID)
@@ -76,13 +77,14 @@ func (s *ProfileService) UpdateProgress(
 	return s.userDataSvc.UpdateProgress(ctx, userID, mediaID, position, completed)
 }
 
-// ListFavorites returns user's favorite items.
+// ListFavorites returns one page of the user's favorite items and how many
+// there are in all.
 func (s *ProfileService) ListFavorites(
 	ctx context.Context,
 	userID int64,
 	limit, offset int,
 	startChar string,
-) ([]*model.UserData, error) {
+) ([]*model.UserData, int, error) {
 	return s.userDataSvc.ListFavorites(ctx, userID, limit, offset, startChar)
 }
 
