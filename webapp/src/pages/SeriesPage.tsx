@@ -4,6 +4,7 @@ import { useIntersectionObserver } from '@/hooks/useIntersectionObserver'
 import { useEffect } from 'react'
 import { MediaCard } from '@/components/MediaCard'
 import { FilterBar } from '@/components/FilterBar'
+import { MoviesTvSwitch } from '@/components/MoviesTvSwitch'
 import { AlphaIndex, useAlphaScroll } from '@/components/AlphaIndex'
 import { useSeriesAlphabet } from '@/hooks/stores/useMedia'
 import { LuTv } from 'react-icons/lu'
@@ -70,7 +71,8 @@ export default function SeriesPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-white">Series</h1>
+          <h1 className="sr-only text-3xl font-bold text-white lg:not-sr-only">Series</h1>
+          <MoviesTvSwitch current="series" />
           <p className="text-gray-400">
             {series?.length || 0} {series?.length === 1 ? 'series' : 'series'}
           </p>

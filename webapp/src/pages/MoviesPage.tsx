@@ -4,6 +4,7 @@ import { useIntersectionObserver } from '@/hooks/useIntersectionObserver'
 import { useEffect } from 'react'
 import { MediaCard } from '@/components/MediaCard'
 import { FilterBar } from '@/components/FilterBar'
+import { MoviesTvSwitch } from '@/components/MoviesTvSwitch'
 import { AlphaIndex, useAlphaScroll } from '@/components/AlphaIndex'
 import { useMediaAlphabet } from '@/hooks/stores/useMedia'
 import { LuFilm } from 'react-icons/lu'
@@ -64,7 +65,8 @@ export default function MoviesPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-white">Movies</h1>
+          <h1 className="sr-only text-3xl font-bold text-white lg:not-sr-only">Movies</h1>
+          <MoviesTvSwitch current="movies" />
           <p className="text-gray-400">
             {movies?.length || 0} {movies?.length === 1 ? 'movie' : 'movies'}
           </p>

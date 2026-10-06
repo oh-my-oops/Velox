@@ -1,13 +1,14 @@
+import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { LuHouse, LuFilm, LuTv, LuFolderOpen, LuMonitorPlay, LuMusic } from 'react-icons/lu'
+import { LuHouse, LuFilm, LuFolderOpen, LuMonitorPlay, LuMusic } from 'react-icons/lu'
 import { useAuthStore } from '@/stores/auth'
 import { useTranslation } from '@/hooks/useTranslation'
 import { useHasMusicLibrary } from '@/hooks/stores/useMusic'
 
 const mobileItems = [
   { labelKey: 'nav.home', path: '/', icon: LuHouse },
-  { labelKey: 'nav.movies', path: '/movies', icon: LuFilm },
-  { labelKey: 'nav.series', path: '/series', icon: LuTv },
+  // Movies and Series share one tab; their pages switch between the two.
+  { labelKey: 'nav.moviesTv', path: '/movies', icon: LuFilm },
   { labelKey: 'nav.music', path: '/music', icon: LuMusic },
   { labelKey: 'nav.liveTv', path: '/livetv', icon: LuMonitorPlay, isLive: true },
   { labelKey: 'nav.browse', path: '/browse', icon: LuFolderOpen },
@@ -20,23 +21,33 @@ export function MobileTabBar() {
   const hasMusic = useHasMusicLibrary()
   const items = mobileItems.filter((item) => item.path !== '/music' || hasMusic)
 
+  // The Movies & TV tab reopens whichever of the two was open last.
+  const [videoPath, setVideoPath] = useState('/movies')
+  if (
+    (location.pathname === '/movies' || location.pathname === '/series') &&
+    location.pathname !== videoPath
+  ) {
+    setVideoPath(location.pathname)
+  }
+
   if (!isAuthenticated) return null
 
   return (
     <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-white/5 bg-black/95 px-2 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-2 backdrop-blur-md lg:hidden">
       <div
-        className={`mx-auto grid max-w-md gap-1 md:max-w-3xl ${items.length > 5 ? 'grid-cols-6' : 'grid-cols-5'}`}
+        className={`mx-auto grid max-w-md gap-1 md:max-w-3xl ${items.length > 4 ? 'grid-cols-5' : 'grid-cols-4'}`}
       >
         {items.map((item) => {
-          const isActive = location.pathname === item.path
+          const path = item.path === '/movies' ? videoPath : item.path
+          const isActive = location.pathname === path
           const Icon = item.icon
 
           return (
             <Link
               key={item.path}
-              to={item.path}
+              to={path}
               aria-current={isActive ? 'page' : undefined}
-              className={`relative flex flex-col items-center gap-1 rounded-sm px-2 py-2 text-[11px] font-medium transition-colors ${
+              className={`relative flex flex-col items-center gap-1 rounded-sm px-2 py-2 text-[11px] font-medium transition-colors max-[360px]:text-[10px] ${
                 isActive ? 'text-white' : 'text-fog-500'
               }`}
             >
@@ -48,7 +59,8 @@ export function MobileTabBar() {
                   </span>
                 )}
               </div>
-              <span>{t(item.labelKey)}</span>
+              {/* One line: a taller bar would cover the music mini player above it. */}
+              <span className="whitespace-nowrap">{t(item.labelKey)}</span>
             </Link>
           )
         })}
