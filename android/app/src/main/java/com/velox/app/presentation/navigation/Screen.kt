@@ -36,7 +36,12 @@ sealed class Screen(val route: String) {
         fun createRoute(playlistId: Long) = "music/playlists/$playlistId"
     }
     data object MusicPlayer : Screen("music/player")
-    data object MusicAddToPlaylist : Screen("music/add-to-playlist/{trackIds}") {
-        fun createRoute(trackIds: List<Long>) = "music/add-to-playlist/${trackIds.joinToString(",")}"
+    data object MusicDownloads : Screen("music/downloads?offline={offline}") {
+        // offline: the app started without the server, and opened here.
+        fun createRoute(offline: Boolean = false) = "music/downloads?offline=$offline"
+    }
+    // Without tracks it names a new, empty playlist.
+    data object MusicAddToPlaylist : Screen("music/add-to-playlist?trackIds={trackIds}") {
+        fun createRoute(trackIds: List<Long>) = "music/add-to-playlist?trackIds=${trackIds.joinToString(",")}"
     }
 }

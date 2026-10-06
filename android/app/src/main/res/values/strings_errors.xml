@@ -70,6 +70,9 @@
     <string name="error_music_10009">Some of the tracks could not be found</string>
     <string name="error_music_10010">The playlist has changed. Reload it and try again.</string>
     <string name="error_music_10011">Unsupported audio format</string>
+    <string name="error_music_10012">Lyrics could not be loaded. Try again later.</string>
+    <string name="error_music_10013">Headphone EQ profiles could not be loaded. Try again later.</string>
+    <string name="error_music_10014">Headphone not found</string>
     <string name="error_notification_10001">Notification not found</string>
     <string name="error_not_found_00001">Not found</string>
     <string name="error_profile_10001">Display name is required</string>

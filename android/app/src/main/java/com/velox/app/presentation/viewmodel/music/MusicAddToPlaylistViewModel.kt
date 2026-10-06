@@ -25,10 +25,13 @@ data class AddToPlaylistUiState(
 sealed interface AddToPlaylistResult {
     data class Added(val playlistName: String) : AddToPlaylistResult
 
+    data class Created(val playlistName: String) : AddToPlaylistResult
+
     data object Failed : AddToPlaylistResult
 }
 
-// Adds tracks to an existing playlist or a new one.
+// Adds tracks to an existing playlist or a new one; without tracks it only
+// creates an empty playlist.
 @HiltViewModel
 class MusicAddToPlaylistViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
@@ -38,6 +41,8 @@ class MusicAddToPlaylistViewModel @Inject constructor(
         .split(',')
         .mapNotNull { it.toLongOrNull() }
 
+    val createOnly: Boolean = trackIds.isEmpty()
+
     private val _state = MutableStateFlow(AddToPlaylistUiState())
     val state: StateFlow<AddToPlaylistUiState> = _state.asStateFlow()
 
@@ -45,6 +50,10 @@ class MusicAddToPlaylistViewModel @Inject constructor(
     val results: Flow<AddToPlaylistResult> = _results.receiveAsFlow()
 
     init {
+        if (!createOnly) loadPlaylists()
+    }
+
+    private fun loadPlaylists() {
         viewModelScope.launch {
             // Without the list a new playlist can still be made.
             val playlists = (repository.getPlaylists() as? DataResult.Success)?.data.orEmpty()
@@ -52,18 +61,22 @@ class MusicAddToPlaylistViewModel @Inject constructor(
         }
     }
 
-    fun create(name: String) = submit(name.trim()) { repository.createPlaylist(name.trim(), trackIds) }
+    fun create(name: String) = submit(name.trim(), created = createOnly) { repository.createPlaylist(name.trim(), trackIds) }
 
     fun add(playlist: MusicPlaylist) = submit(playlist.name) { repository.addToPlaylist(playlist.id, trackIds) }
 
-    private fun submit(playlistName: String, action: suspend () -> DataResult<*>) {
+    private fun submit(playlistName: String, created: Boolean = false, action: suspend () -> DataResult<*>) {
         if (_state.value.busy) return
         _state.update { it.copy(busy = true) }
         viewModelScope.launch {
             val result = action()
             _state.update { it.copy(busy = false) }
             _results.send(
-                if (result is DataResult.Success) AddToPlaylistResult.Added(playlistName) else AddToPlaylistResult.Failed,
+                when {
+                    result !is DataResult.Success -> AddToPlaylistResult.Failed
+                    created -> AddToPlaylistResult.Created(playlistName)
+                    else -> AddToPlaylistResult.Added(playlistName)
+                },
             )
         }
     }

@@ -14,6 +14,7 @@ import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
 import com.velox.app.data.api.AuthManager
 import com.velox.app.data.api.ServerPrefsManager
+import com.velox.app.domain.model.music.MusicReplayGain
 import com.velox.app.domain.model.music.MusicTrack
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.MainScope
@@ -40,6 +41,14 @@ data class MusicQueueItem(
     val album: String,
     val artworkUrl: String?,
     val durationMs: Long,
+    val codec: String = "",
+    val sampleRate: Int = 0,
+    val bitDepth: Int = 0,
+    val bitrate: Long = 0,
+    val channels: Int = 0,
+    val converted: Boolean = false, // streams the server's FLAC copy
+    val replayGain: MusicReplayGain? = null,
+    val blurhash: String? = null, // the cover's
 )
 
 data class MusicPlayerState(
@@ -71,6 +80,7 @@ class MusicController @Inject constructor(
     @ApplicationContext private val context: Context,
     private val serverPrefsManager: ServerPrefsManager,
     authManager: AuthManager,
+    sleepTimer: MusicSleepTimer,
 ) {
     private val _state = MutableStateFlow(MusicPlayerState())
     val state: StateFlow<MusicPlayerState> = _state.asStateFlow()
@@ -85,7 +95,10 @@ class MusicController @Inject constructor(
         scope.launch {
             var wasLoggedIn = false
             authManager.isLoggedIn.distinctUntilChanged().collect { loggedIn ->
-                if (wasLoggedIn && !loggedIn) controller?.run { stop(); clearMediaItems() }
+                if (wasLoggedIn && !loggedIn) {
+                    controller?.run { stop(); clearMediaItems() }
+                    sleepTimer.cancel()
+                }
                 wasLoggedIn = loggedIn
             }
         }
@@ -246,6 +259,14 @@ class MusicController @Inject constructor(
             album = mediaMetadata.albumTitle?.toString().orEmpty(),
             artworkUrl = mediaMetadata.artworkUri?.toString(),
             durationMs = mediaMetadata.durationMs ?: 0,
+            codec = extras?.getString(EXTRA_CODEC).orEmpty(),
+            sampleRate = extras?.getInt(EXTRA_SAMPLE_RATE) ?: 0,
+            bitDepth = extras?.getInt(EXTRA_BIT_DEPTH) ?: 0,
+            bitrate = extras?.getLong(EXTRA_BITRATE) ?: 0,
+            channels = extras?.getInt(EXTRA_CHANNELS) ?: 0,
+            converted = extras?.getBoolean(EXTRA_CONVERTED) ?: false,
+            replayGain = extras?.replayGain(),
+            blurhash = extras?.getString(EXTRA_BLURHASH),
         )
     }
 }

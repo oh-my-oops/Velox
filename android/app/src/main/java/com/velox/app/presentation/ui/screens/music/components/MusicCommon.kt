@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -22,14 +21,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,14 +38,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withLink
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -62,24 +51,23 @@ import com.velox.app.presentation.ui.components.ActionMenuItem
 import com.velox.app.presentation.ui.components.LucideIcons
 import com.velox.app.presentation.ui.components.ResponsiveImage
 import com.velox.app.presentation.ui.components.player.formatTime
-import com.velox.app.ui.theme.NetflixBlack
+import com.velox.app.ui.theme.MusicDimens
 import com.velox.app.ui.theme.NetflixDark
 import com.velox.app.ui.theme.NetflixGray
 import com.velox.app.ui.theme.NetflixLightGray
 import com.velox.app.ui.theme.NetflixRed
 import com.velox.app.ui.theme.NetflixWhite
+import com.velox.app.ui.theme.TextSecondary
 import kotlinx.coroutines.flow.Flow
-
-private val CoverShape = RoundedCornerShape(6.dp)
 
 // Square album art, or a round artist photo, with an icon standing in when
 // there is no image.
 @Composable
-fun MusicCover(image: ImageResource?, modifier: Modifier = Modifier, round: Boolean = false) {
+fun MusicCover(image: ImageResource?, modifier: Modifier = Modifier, round: Boolean = false, radius: Dp = MusicDimens.CoverRadius) {
     Box(
         modifier = modifier
             .aspectRatio(1f)
-            .clip(if (round) CircleShape else CoverShape)
+            .clip(if (round) CircleShape else RoundedCornerShape(radius))
             .background(NetflixGray),
         contentAlignment = Alignment.Center,
     ) {
@@ -93,16 +81,17 @@ fun MusicCover(image: ImageResource?, modifier: Modifier = Modifier, round: Bool
 
 // A playlist's first album covers as a 2×2 mosaic.
 @Composable
-fun PlaylistCover(covers: List<ImageResource>, modifier: Modifier = Modifier) {
+fun PlaylistCover(covers: List<ImageResource>, modifier: Modifier = Modifier, radius: Dp = MusicDimens.CoverRadius) {
+    val shape = RoundedCornerShape(radius)
     when {
         covers.isEmpty() -> Box(
-            modifier = modifier.aspectRatio(1f).clip(CoverShape).background(NetflixGray),
+            modifier = modifier.aspectRatio(1f).clip(shape).background(NetflixGray),
             contentAlignment = Alignment.Center,
         ) {
             CoverPlaceholder(LucideIcons.QueueMusic)
         }
-        covers.size < 4 -> MusicCover(covers.first(), modifier)
-        else -> Column(modifier = modifier.aspectRatio(1f).clip(CoverShape).background(NetflixGray)) {
+        covers.size < 4 -> MusicCover(covers.first(), modifier, radius = radius)
+        else -> Column(modifier = modifier.aspectRatio(1f).clip(shape).background(NetflixGray)) {
             covers.take(4).chunked(2).forEach { row ->
                 Row(modifier = Modifier.weight(1f)) {
                     row.forEach { cover ->
@@ -120,9 +109,9 @@ fun PlaylistCover(covers: List<ImageResource>, modifier: Modifier = Modifier) {
 
 // Cover art by URL, for queue entries (which carry no image metadata).
 @Composable
-fun MusicArtwork(url: String?, modifier: Modifier = Modifier) {
+fun MusicArtwork(url: String?, modifier: Modifier = Modifier, radius: Dp = MusicDimens.CoverRadius) {
     Box(
-        modifier = modifier.aspectRatio(1f).clip(CoverShape).background(NetflixGray),
+        modifier = modifier.aspectRatio(1f).clip(RoundedCornerShape(radius)).background(NetflixGray),
         contentAlignment = Alignment.Center,
     ) {
         if (url == null) {
@@ -178,90 +167,6 @@ fun MusicMessage(
     }
 }
 
-// The album, artist and playlist screens: a back button over the content.
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun MusicDetailScaffold(onBack: () -> Unit, content: @Composable () -> Unit) {
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {},
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(LucideIcons.ArrowBack, contentDescription = stringResource(R.string.music_back), tint = NetflixWhite)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = NetflixBlack),
-            )
-        },
-        containerColor = NetflixBlack,
-    ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) { content() }
-    }
-}
-
-// The top of the album, artist and playlist screens.
-@Composable
-fun MusicDetailHeader(
-    art: @Composable () -> Unit,
-    eyebrow: String,
-    title: String,
-    meta: @Composable () -> Unit,
-    actions: @Composable RowScope.() -> Unit,
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(modifier = Modifier.width(200.dp)) { art() }
-        Spacer(modifier = Modifier.height(20.dp))
-        Text(
-            text = eyebrow.uppercase(),
-            color = NetflixLightGray,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 2.sp,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = title,
-            color = NetflixWhite,
-            fontSize = 26.sp,
-            lineHeight = 32.sp,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        meta()
-        Spacer(modifier = Modifier.height(16.dp))
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            content = actions,
-        )
-    }
-}
-
-// "Artist · 2001 · 12 songs": the lead in bold, a link when it has a click.
-@Composable
-fun MusicMeta(lead: String?, onLeadClick: (() -> Unit)?, rest: List<String>) {
-    val text = buildAnnotatedString {
-        if (!lead.isNullOrEmpty()) {
-            val style = SpanStyle(color = NetflixWhite, fontWeight = FontWeight.SemiBold)
-            if (onLeadClick != null) {
-                withLink(LinkAnnotation.Clickable("lead", TextLinkStyles(style)) { onLeadClick() }) { append(lead) }
-            } else {
-                withStyle(style) { append(lead) }
-            }
-        }
-        rest.forEach { part ->
-            if (length > 0) append(" · ")
-            append(part)
-        }
-    }
-    Text(text = text, color = NetflixLightGray, fontSize = 14.sp, textAlign = TextAlign.Center)
-}
-
 @Composable
 fun MusicPlayButtons(onPlay: () -> Unit, onShuffle: () -> Unit, enabled: Boolean = true) {
     Button(
@@ -289,16 +194,23 @@ fun MusicPlayButtons(onPlay: () -> Unit, onShuffle: () -> Unit, enabled: Boolean
 
 // A "⋮" button opening a menu.
 @Composable
-fun MusicMoreButton(items: List<ActionMenuItem>, modifier: Modifier = Modifier) {
+fun MusicMoreButton(
+    items: List<ActionMenuItem>,
+    modifier: Modifier = Modifier,
+    size: Dp = 40.dp,
+    iconSize: Dp = 20.dp,
+    tint: Color = TextSecondary,
+) {
     var expanded by remember { mutableStateOf(false) }
     Box(modifier = modifier) {
-        IconButton(onClick = { expanded = true }) {
-            Icon(
-                LucideIcons.MoreVert,
-                contentDescription = stringResource(R.string.music_action_more),
-                tint = NetflixLightGray,
-            )
-        }
+        MusicIconButton(
+            icon = LucideIcons.MoreVert,
+            contentDescription = stringResource(R.string.music_action_more),
+            onClick = { expanded = true },
+            size = size,
+            iconSize = iconSize,
+            tint = tint,
+        )
         ActionMenu(expanded = expanded, onDismiss = { expanded = false }, items = items)
     }
 }
@@ -324,5 +236,9 @@ fun sortLabel(sort: String): Int = when (sort) {
     "album" -> R.string.music_sort_album
     "year" -> R.string.music_sort_year
     "added" -> R.string.music_sort_added
+    "recent" -> R.string.music_sort_recent
+    "most_played" -> R.string.music_sort_most_played
+    "name" -> R.string.music_sort_name
+    "updated" -> R.string.music_sort_updated
     else -> R.string.music_sort_title
 }

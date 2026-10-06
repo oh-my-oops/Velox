@@ -2,6 +2,7 @@ package com.velox.app.playback.music
 
 import android.media.MediaCodecList
 import android.net.Uri
+import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.core.os.bundleOf
 import androidx.media3.common.MediaItem
@@ -9,6 +10,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import com.velox.app.domain.model.ImageResource
+import com.velox.app.domain.model.music.MusicReplayGain
 import com.velox.app.domain.model.music.MusicTrack
 
 // Media ids. Tracks queued from the app are "track:{id}". Browse items for
@@ -41,6 +43,27 @@ internal object MusicMediaId {
 internal const val EXTRA_TRACK_ID = "velox.track_id"
 internal const val EXTRA_ALBUM_ID = "velox.album_id"
 internal const val EXTRA_ARTIST_ID = "velox.artist_id"
+internal const val EXTRA_CODEC = "velox.codec"
+internal const val EXTRA_SAMPLE_RATE = "velox.sample_rate"
+internal const val EXTRA_BIT_DEPTH = "velox.bit_depth"
+internal const val EXTRA_BITRATE = "velox.bitrate"
+internal const val EXTRA_CHANNELS = "velox.channels"
+
+// The cover's blurhash, which the player screens take their colour from.
+internal const val EXTRA_BLURHASH = "velox.blurhash"
+
+// Set when the item streams the server's FLAC copy instead of the original.
+internal const val EXTRA_CONVERTED = "velox.converted"
+
+// Track gain, track peak, album gain, album peak; absent without data.
+internal const val EXTRA_REPLAY_GAIN = "velox.replay_gain"
+
+internal fun Bundle.replayGain(): MusicReplayGain? =
+    getFloatArray(EXTRA_REPLAY_GAIN)?.takeIf { it.size == 4 }?.let { MusicReplayGain(it[0], it[1], it[2], it[3]) }
+
+internal fun MediaItem.trackId(): Long = mediaMetadata.extras?.getLong(EXTRA_TRACK_ID) ?: 0L
+
+internal fun MediaItem.albumId(): Long = mediaMetadata.extras?.getLong(EXTRA_ALBUM_ID) ?: 0L
 
 internal object MusicStream {
     // Containers ExoPlayer's default extractors read, as ffprobe names them.
@@ -116,6 +139,16 @@ internal fun MusicTrack.toMediaItem(mediaId: String, uri: Uri): MediaItem =
                         EXTRA_TRACK_ID to id,
                         EXTRA_ALBUM_ID to albumId,
                         EXTRA_ARTIST_ID to (artistId ?: 0L),
+                        EXTRA_CODEC to codec,
+                        EXTRA_SAMPLE_RATE to sampleRate,
+                        EXTRA_BIT_DEPTH to bitDepth,
+                        EXTRA_BITRATE to bitrate,
+                        EXTRA_CHANNELS to channels,
+                        EXTRA_BLURHASH to cover?.blurhash,
+                        EXTRA_CONVERTED to (uri.getQueryParameter("format") == MusicStream.FLAC),
+                        EXTRA_REPLAY_GAIN to replayGain?.let {
+                            floatArrayOf(it.trackGain, it.trackPeak, it.albumGain, it.albumPeak)
+                        },
                     ),
                 )
                 .build(),

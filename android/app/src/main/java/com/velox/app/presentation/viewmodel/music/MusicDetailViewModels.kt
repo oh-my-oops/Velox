@@ -7,6 +7,7 @@ import com.velox.app.domain.model.music.MusicAlbumDetail
 import com.velox.app.domain.model.music.MusicArtistDetail
 import com.velox.app.domain.repository.music.MusicRepository
 import com.velox.app.playback.music.MusicController
+import com.velox.app.playback.music.MusicDownloads
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,11 +20,16 @@ class MusicAlbumViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: MusicRepository,
     controller: MusicController,
-) : MusicPlaybackViewModel(controller) {
+    downloads: MusicDownloads,
+) : MusicPlaybackViewModel(controller, downloads) {
     private val albumId: Long = checkNotNull(savedStateHandle["albumId"])
 
     private val _state = MutableStateFlow<MusicDetailState<MusicAlbumDetail>>(MusicDetailState.Loading)
     val state: StateFlow<MusicDetailState<MusicAlbumDetail>> = _state.asStateFlow()
+
+    // The album's artist, for the photo in the header and "More from".
+    private val _artist = MutableStateFlow<MusicArtistDetail?>(null)
+    val artist: StateFlow<MusicArtistDetail?> = _artist.asStateFlow()
 
     init {
         load()
@@ -31,7 +37,12 @@ class MusicAlbumViewModel @Inject constructor(
 
     fun load() {
         _state.value = MusicDetailState.Loading
-        viewModelScope.launch { _state.value = repository.getAlbum(albumId).toDetailState() }
+        viewModelScope.launch {
+            val result = repository.getAlbum(albumId)
+            _state.value = result.toDetailState()
+            val artistId = result.getOrNull()?.album?.artistId ?: return@launch
+            _artist.value = repository.getArtist(artistId).getOrNull()
+        }
     }
 }
 
@@ -40,7 +51,8 @@ class MusicArtistViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: MusicRepository,
     controller: MusicController,
-) : MusicPlaybackViewModel(controller) {
+    downloads: MusicDownloads,
+) : MusicPlaybackViewModel(controller, downloads) {
     private val artistId: Long = checkNotNull(savedStateHandle["artistId"])
 
     private val _state = MutableStateFlow<MusicDetailState<MusicArtistDetail>>(MusicDetailState.Loading)

@@ -51,6 +51,16 @@ internal class MusicPlayer(private val exo: ExoPlayer) : ForwardingPlayer(exo) {
         setOrder(order.take(at) + added + order.drop(at))
     }
 
+    // Plays other's queue from index, in its order and modes: a crossfade
+    // moves the queue to this player.
+    fun takeQueue(other: MusicPlayer, index: Int) {
+        exo.setMediaItems(List(other.mediaItemCount) { other.getMediaItemAt(it) }, index, 0)
+        exo.repeatMode = other.repeatMode
+        exo.shuffleModeEnabled = other.shuffleModeEnabled
+        if (other.shuffleModeEnabled) setOrder(other.playOrder())
+        exo.pauseAtEndOfMediaItems = false
+    }
+
     // Swaps the item at index (the FLAC fallback) without reshuffling the queue.
     fun replaceKeepingOrder(index: Int, mediaItem: MediaItem) {
         val order = if (exo.shuffleModeEnabled) playOrder() else null

@@ -31,7 +31,8 @@ import kotlinx.coroutines.launch
 fun SplashScreen(
     viewModel: SplashViewModel = hiltViewModel(),
     onNavigateToHome: () -> Unit,
-    onNavigateToLogin: () -> Unit
+    onNavigateToLogin: () -> Unit,
+    onNavigateToDownloads: () -> Unit
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -62,6 +63,7 @@ fun SplashScreen(
             when (state) {
                 is SplashState.GoToHome -> onNavigateToHome()
                 is SplashState.GoToLogin -> onNavigateToLogin()
+                is SplashState.GoToDownloads -> onNavigateToDownloads()
                 is SplashState.Loading -> { /* Do nothing */ }
             }
         }

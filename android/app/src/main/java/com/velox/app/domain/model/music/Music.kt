@@ -21,6 +21,7 @@ data class MusicAlbum(
     val trackCount: Int,
     val durationSeconds: Double,
     val cover: ImageResource?,
+    val quality: MusicQuality? = null, // the best of its tracks
 )
 
 data class MusicTrack(
@@ -38,8 +39,17 @@ data class MusicTrack(
     val codec: String,
     val sampleRate: Int,
     val bitDepth: Int,
+    val bitrate: Long,
+    val channels: Int,
     val cover: ImageResource?,
+    val replayGain: MusicReplayGain?,
+    val playCount: Int, // listening history lists only
+    val createdAtMs: Long = 0, // when it joined the library; 0 when unknown
 )
+
+// Narrows album and song lists: lossless codecs, or Hi-Res (lossless above
+// CD quality).
+enum class MusicQuality { Lossless, HiRes }
 
 data class MusicAlbumDetail(
     val album: MusicAlbum,

@@ -13,6 +13,7 @@
     <string name="music_tab_artists">Nghệ sĩ</string>
     <string name="music_tab_songs">Bài hát</string>
     <string name="music_tab_playlists">Playlist</string>
+    <string name="music_tab_history">Lịch sử</string>
     <string name="music_search">Tìm nhạc…</string>
     <string name="music_clear_search">Xoá tìm kiếm</string>
 
@@ -22,10 +23,20 @@
     <string name="music_sort_album">Album</string>
     <string name="music_sort_year">Năm</string>
     <string name="music_sort_added">Mới thêm</string>
+    <string name="music_sort_recent">Nghe gần đây</string>
+    <string name="music_sort_most_played">Nghe nhiều nhất</string>
+    <string name="music_quality_all">Mọi định dạng</string>
+    <string name="music_quality_lossless">Lossless</string>
+    <string name="music_quality_hires">Hi-Res</string>
 
     <string name="music_empty_library">Chưa có nhạc. Quản trị viên có thể thêm thư viện Nhạc trong Cài đặt → Thư viện.</string>
     <string name="music_empty_search">Không tìm thấy kết quả.</string>
-    <string name="music_empty_playlists">Chưa có playlist. Mở menu của một bài hát để thêm vào playlist mới.</string>
+    <string name="music_history_empty">Bài bạn đã nghe sẽ hiện ở đây.</string>
+    <string name="music_history_clear">Xoá lịch sử</string>
+    <string name="music_history_clear_confirm">Xoá lịch sử nghe của bạn? Không thể hoàn tác.</string>
+    <plurals name="music_history_plays">
+        <item quantity="other">%d lượt</item>
+    </plurals>
 
     <plurals name="music_count_songs">
         <item quantity="other">%d bài hát</item>
@@ -83,5 +94,120 @@
     <string name="music_player_remove">Xoá</string>
     <string name="music_player_failed">Không phát được bài này</string>
 
+    <string name="music_signal_title">Đường tín hiệu</string>
+    <string name="music_signal_source">Nguồn</string>
+    <string name="music_signal_stream">Luồng phát</string>
+    <string name="music_signal_processing">Xử lý</string>
+    <string name="music_signal_output">Đầu ra</string>
+    <string name="music_signal_original">File gốc</string>
+    <string name="music_signal_converted">Server đổi sang FLAC</string>
+    <string name="music_signal_none">Không</string>
+    <string name="music_signal_stereo">Stereo</string>
+    <string name="music_signal_mono">Mono</string>
+    <string name="music_signal_channels">%d kênh</string>
+    <string name="music_output_speaker">Loa của máy</string>
+    <string name="music_output_wired">Tai nghe có dây</string>
+    <string name="music_output_usb">USB: %s</string>
+    <string name="music_output_bluetooth">Bluetooth: %s</string>
+
+    <string name="music_sleep_timer">Hẹn giờ tắt</string>
+    <string name="music_sleep_minutes">%d phút</string>
+    <string name="music_sleep_end_of_track">Hết bài này</string>
+    <string name="music_sleep_off">Tắt hẹn giờ</string>
+
     <string name="music_notification_channel">Phát nhạc</string>
+
+    <string name="music_player_sound">Âm thanh</string>
+    <string name="music_audio_replay_gain">ReplayGain</string>
+    <string name="music_audio_replay_gain_hint">Phát mọi bài to đều nhau, dựa vào tag trong file hoặc độ to server tự đo.</string>
+    <string name="music_audio_rg_off">Tắt</string>
+    <string name="music_audio_rg_track">Theo bài</string>
+    <string name="music_audio_rg_album">Theo album</string>
+    <string name="music_audio_rg_auto">Tự động</string>
+    <string name="music_audio_rg_auto_hint">Theo album khi phát cả album theo thứ tự, theo bài khi trộn bài.</string>
+    <string name="music_audio_preamp">Preamp</string>
+    <string name="music_audio_prevent_clipping">Chống vỡ tiếng</string>
+    <string name="music_audio_rg_current">Bài này: %1$s (%2$s)</string>
+    <string name="music_audio_rg_no_data">Bài này chưa có dữ liệu ReplayGain: phát nguyên âm lượng.</string>
+    <string name="music_signal_replay_gain">ReplayGain %1$s (%2$s)</string>
+    <string name="music_crossfade_title">Crossfade</string>
+    <string name="music_crossfade_hint">Khi một bài tự hết, bài sau to dần lên trong lúc bài trước nhỏ dần. Bấm chuyển bài thì đổi ngay; các bài liền nhau của cùng album vẫn phát liền mạch.</string>
+    <string name="music_crossfade_length">Độ dài</string>
+    <string name="music_crossfade_off">Tắt</string>
+    <string name="music_crossfade_seconds">%d giây</string>
+
+    <string name="music_lab_for">Cho %s · mỗi thiết bị nghe lưu cài đặt riêng</string>
+    <string name="music_eq_title">Bộ cân bằng (EQ)</string>
+    <string name="music_eq_hint">Chỉnh màu âm: tự kéo 10 băng tần, hoặc dùng bộ chỉnh đã đo sẵn cho tai nghe của bạn (AutoEq).</string>
+    <string name="music_eq_bands">10 băng</string>
+    <string name="music_eq_headphone">Theo tai nghe</string>
+    <string name="music_eq_reset">Đặt lại</string>
+    <string name="music_eq_band">%d Hz</string>
+    <string name="music_eq_preamp">Preamp %s</string>
+    <string name="music_eq_search">Tìm tai nghe, ví dụ HD 650</string>
+    <string name="music_eq_searching">Đang tìm…</string>
+    <string name="music_eq_no_results">Không tìm thấy tai nghe nào.</string>
+    <string name="music_eq_choose">Tìm mẫu tai nghe của bạn để nạp EQ.</string>
+    <string name="music_eq_change">Đổi</string>
+    <string name="music_eq_cancel">Huỷ</string>
+    <string name="music_eq_measured_by">Đo bởi %s</string>
+    <string name="music_eq_curve">Đường EQ</string>
+    <string name="music_crossfeed_title">Crossfeed</string>
+    <string name="music_crossfeed_hint">Cho tai nghe: mỗi tai nghe thêm một chút tiếng bên kia, như khi nghe loa. Nhạc tách hẳn một bên đỡ mệt tai.</string>
+    <string name="music_crossfeed_off">Tắt</string>
+    <string name="music_crossfeed_light">Nhẹ</string>
+    <string name="music_crossfeed_medium">Vừa</string>
+    <string name="music_crossfeed_strong">Mạnh</string>
+    <string name="music_channels_title">Kênh âm thanh</string>
+    <string name="music_channels_balance">Cân bằng</string>
+    <string name="music_channels_center">Giữa</string>
+    <string name="music_channels_left">Trái %d%%</string>
+    <string name="music_channels_right">Phải %d%%</string>
+    <string name="music_channels_left_short">T</string>
+    <string name="music_channels_right_short">P</string>
+    <string name="music_channels_mono">Mono</string>
+    <string name="music_channels_mono_hint">Hai bên đều phát đủ cả bài, ví dụ khi chỉ đeo một bên tai nghe.</string>
+    <string name="music_signal_eq">EQ (%s)</string>
+    <string name="music_signal_crossfeed">Crossfeed (%s)</string>
+    <string name="music_signal_balance">Cân bằng (%s)</string>
+    <string name="music_download_channel">Tải nhạc</string>
+    <string name="music_downloads_title">Đã tải</string>
+    <string name="music_downloads_empty">Bài đã tải phát được cả khi không có mạng. Tải album hoặc playlist từ trang của nó.</string>
+    <string name="music_downloads_offline">Không kết nối được máy chủ. Nhạc đã tải vẫn phát được.</string>
+    <string name="music_downloads_summary">%1$s · %2$s</string>
+    <plurals name="music_downloads_progress">
+        <item quantity="other">Đang tải %d bài</item>
+    </plurals>
+    <plurals name="music_downloads_failed">
+        <item quantity="other">%d bài tải lỗi</item>
+    </plurals>
+    <string name="music_downloads_stop">Dừng</string>
+    <string name="music_action_download">Tải về</string>
+    <string name="music_action_remove_download">Xoá bản tải</string>
+    <string name="music_download_remove_confirm">Xoá các bài đã tải của “%s” khỏi máy?</string>
+    <string name="music_download_stop_confirm">Dừng tải và xoá các bài chưa tải xong?</string>
+    <string name="music_download_done">Đã tải</string>
+    <string name="music_download_failed">Tải lỗi</string>
+    <string name="music_signal_downloaded">Bản đã tải</string>
+
+    <string name="music_tab_all">Tất cả</string>
+    <string name="music_see_all">Xem tất cả</string>
+    <string name="music_home_recently_added">Mới thêm vào thư viện</string>
+    <string name="music_home_your_artists">Nghệ sĩ của bạn</string>
+    <string name="music_home_your_playlists">Playlist của bạn</string>
+    <string name="music_playlist_create">Tạo playlist</string>
+    <string name="music_playlist_created">Đã tạo %s</string>
+    <string name="music_sort_name">Tên</string>
+    <string name="music_sort_updated">Gần đây</string>
+    <string name="music_change_view">Đổi kiểu xem</string>
+    <string name="music_col_title">Tiêu đề</string>
+    <string name="music_col_added">Ngày thêm</string>
+    <string name="music_col_duration">Thời lượng</string>
+    <string name="music_album_minutes">%d phút</string>
+    <string name="music_album_songs_length">%1$s, %2$s</string>
+    <string name="music_album_released">Phát hành năm %d</string>
+    <string name="music_album_length">%1$d phút %2$d giây</string>
+    <string name="music_album_length_hours">%1$d giờ %2$d phút</string>
+    <string name="music_album_more_from">Thêm từ %s</string>
+    <string name="music_player_from_album">Đang phát từ album</string>
 </resources>

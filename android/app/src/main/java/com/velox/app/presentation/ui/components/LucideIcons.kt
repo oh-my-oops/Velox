@@ -25,6 +25,7 @@ import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -70,6 +72,7 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Upload
@@ -115,6 +118,7 @@ object LucideIcons {
     val Notifications get() = Icons.Rounded.Notifications
     val Person get() = Icons.Rounded.Person
     val Schedule get() = Icons.Rounded.Schedule
+    val History get() = Icons.Rounded.History
     val Add get() = Icons.Rounded.Add
     val ArrowDropDown get() = Icons.Rounded.ArrowDropDown
     val Devices get() = Icons.Rounded.Devices
@@ -147,6 +151,7 @@ object LucideIcons {
     val ChevronLeft get() = Icons.AutoMirrored.Rounded.KeyboardArrowLeft
     val Translate get() = Icons.Rounded.Translate
     val Download get() = Icons.Rounded.Download
+    val DownloadDone get() = Icons.Rounded.DownloadDone
     val Error get() = Icons.Rounded.Warning
     val Fullscreen get() = Icons.Rounded.Fullscreen
     val FullscreenExit get() = Icons.Rounded.FullscreenExit
@@ -168,4 +173,5 @@ object LucideIcons {
     val NowPlaying get() = Icons.Rounded.GraphicEq
     val DragHandle get() = Icons.Rounded.DragHandle
     val ChevronDown get() = Icons.Rounded.KeyboardArrowDown
+    val Sort get() = Icons.Rounded.SwapVert
 }

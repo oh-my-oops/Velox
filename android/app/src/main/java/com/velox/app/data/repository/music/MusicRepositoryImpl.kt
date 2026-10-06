@@ -10,6 +10,8 @@ import com.velox.app.data.repository.safeApiCall
 import com.velox.app.data.repository.safeMessageCall
 import com.velox.app.data.repository.safeRawApiCall
 import com.velox.app.domain.model.DataResult
+import com.velox.app.domain.model.music.Headphone
+import com.velox.app.domain.model.music.HeadphoneProfile
 import com.velox.app.domain.model.music.MusicAlbum
 import com.velox.app.domain.model.music.MusicAlbumDetail
 import com.velox.app.domain.model.music.MusicArtist
@@ -17,6 +19,7 @@ import com.velox.app.domain.model.music.MusicArtistDetail
 import com.velox.app.domain.model.music.MusicLyrics
 import com.velox.app.domain.model.music.MusicPlaylist
 import com.velox.app.domain.model.music.MusicPlaylistDetail
+import com.velox.app.domain.model.music.MusicQuality
 import com.velox.app.domain.model.music.MusicTrack
 import com.velox.app.domain.repository.music.MusicRepository
 import javax.inject.Inject
@@ -33,8 +36,16 @@ class MusicRepositoryImpl @Inject constructor(
     override suspend fun hasMusicLibrary(): DataResult<Boolean> =
         safeApiCall({ api.getLibraries() }) { libraries -> libraries.any { it.type == "music" } }
 
-    override suspend fun getAlbums(search: String?, sort: String?, limit: Int, offset: Int): DataResult<List<MusicAlbum>> =
-        safeApiCall({ api.getMusicAlbums(search.orNullIfBlank(), sort, limit, offset) }) { list -> list.map { it.toDomain() } }
+    override suspend fun getAlbums(
+        search: String?,
+        sort: String?,
+        limit: Int,
+        offset: Int,
+        quality: MusicQuality?,
+    ): DataResult<List<MusicAlbum>> =
+        safeApiCall({ api.getMusicAlbums(search.orNullIfBlank(), sort, limit, offset, quality?.apiValue()) }) { list ->
+            list.map { it.toDomain() }
+        }
 
     override suspend fun getAlbum(albumId: Long): DataResult<MusicAlbumDetail> =
         safeApiCall({ api.getMusicAlbum(albumId) }) { it.toDomain() }
@@ -51,13 +62,25 @@ class MusicRepositoryImpl @Inject constructor(
         artistId: Long?,
         limit: Int,
         offset: Int,
+        quality: MusicQuality?,
     ): DataResult<List<MusicTrack>> =
-        safeApiCall({ api.getMusicTracks(search.orNullIfBlank(), sort, artistId, limit, offset) }) { list ->
+        safeApiCall({ api.getMusicTracks(search.orNullIfBlank(), sort, artistId, limit, offset, quality?.apiValue()) }) { list ->
             list.map { it.toDomain() }
         }
 
     override suspend fun getLyrics(trackId: Long): DataResult<MusicLyrics?> =
         safeRawApiCall({ api.getMusicLyrics(trackId) }) { it.data?.toDomain() }
+
+    override suspend fun recordPlay(trackId: Long): DataResult<Unit> =
+        safeMessageCall { api.recordMusicPlay(trackId) }
+
+    override suspend fun clearPlays(): DataResult<Unit> = safeMessageCall { api.clearMusicPlays() }
+
+    override suspend fun searchHeadphones(search: String): DataResult<List<Headphone>> =
+        safeApiCall({ api.searchHeadphones(search) }) { list -> list.map { it.toDomain() } }
+
+    override suspend fun getHeadphoneProfile(path: String): DataResult<HeadphoneProfile> =
+        safeApiCall({ api.getHeadphoneProfile(path) }) { it.toDomain() }
 
     override suspend fun getPlaylists(): DataResult<List<MusicPlaylist>> =
         safeApiCall({ api.getMusicPlaylists() }) { list -> list.map { it.toDomain() } }
@@ -84,4 +107,9 @@ class MusicRepositoryImpl @Inject constructor(
         safeMessageCall { api.removeMusicPlaylistItem(playlistId, itemId) }
 
     private fun String?.orNullIfBlank(): String? = this?.trim()?.takeIf { it.isNotEmpty() }
+
+    private fun MusicQuality.apiValue(): String = when (this) {
+        MusicQuality.Lossless -> "lossless"
+        MusicQuality.HiRes -> "hires"
+    }
 }

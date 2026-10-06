@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.velox.app.data.api.AuthManager
 import com.velox.app.data.api.VeloxApi
+import com.velox.app.playback.music.MusicDownloads
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,12 +18,16 @@ sealed class SplashState {
     data object Loading : SplashState()
     data object GoToHome : SplashState()
     data object GoToLogin : SplashState()
+
+    // The server can't be reached, but there is downloaded music to play.
+    data object GoToDownloads : SplashState()
 }
 
 @HiltViewModel
 class SplashViewModel @Inject constructor(
     private val authManager: AuthManager,
-    private val api: VeloxApi
+    private val api: VeloxApi,
+    private val downloads: MusicDownloads
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<SplashState>(SplashState.Loading)
@@ -54,7 +59,7 @@ class SplashViewModel @Inject constructor(
                 }
             } catch (e: Exception) {
                 // Network error or other failure
-                _state.value = SplashState.GoToLogin
+                _state.value = if (downloads.hasDownloads()) SplashState.GoToDownloads else SplashState.GoToLogin
             }
         }
     }

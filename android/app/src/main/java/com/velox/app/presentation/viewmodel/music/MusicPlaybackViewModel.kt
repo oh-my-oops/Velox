@@ -2,21 +2,36 @@ package com.velox.app.presentation.viewmodel.music
 
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.velox.app.R
 import com.velox.app.domain.model.DataError
 import com.velox.app.domain.model.DataResult
+import com.velox.app.domain.model.music.MusicDownload
 import com.velox.app.domain.model.music.MusicTrack
 import com.velox.app.playback.music.MusicController
+import com.velox.app.playback.music.MusicDownloads
 import com.velox.app.playback.music.MusicPlayerState
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
-// The queueing actions every music screen offers on its rows, cards and
-// headers, plus one-shot messages (shown as toasts).
-abstract class MusicPlaybackViewModel(protected val controller: MusicController) : ViewModel() {
+// The queueing and download actions every music screen offers on its rows,
+// cards and headers, plus one-shot messages (shown as toasts).
+abstract class MusicPlaybackViewModel(
+    protected val controller: MusicController,
+    protected val downloads: MusicDownloads,
+) : ViewModel() {
     val player: StateFlow<MusicPlayerState> = controller.state
+
+    // The user's downloads, by track id.
+    val downloaded: StateFlow<Map<Long, MusicDownload>> = downloads.downloads
+        .map { list -> list.associateBy { it.track.id } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     private val _messages = Channel<Int>(Channel.BUFFERED)
     val messages: Flow<Int> = _messages.receiveAsFlow()
@@ -31,7 +46,20 @@ abstract class MusicPlaybackViewModel(protected val controller: MusicController)
 
     fun playNext(tracks: List<MusicTrack>) = controller.playNext(tracks)
 
+    // The play button of the page whose music is playing pauses it.
+    fun togglePlay() = controller.togglePlay()
+
+    fun toggleShuffle() = controller.toggleShuffle()
+
     fun addToQueue(tracks: List<MusicTrack>) = controller.addToQueue(tracks)
+
+    fun download(tracks: List<MusicTrack>) {
+        viewModelScope.launch { downloads.download(tracks) }
+    }
+
+    fun removeDownloads(trackIds: Collection<Long>) {
+        viewModelScope.launch { downloads.remove(trackIds) }
+    }
 
     protected fun message(@StringRes text: Int = R.string.music_action_failed) {
         _messages.trySend(text)

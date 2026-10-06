@@ -39,6 +39,7 @@ import com.velox.app.presentation.ui.screens.splash.SplashScreen
 import com.velox.app.presentation.ui.screens.music.MusicAddToPlaylistDialog
 import com.velox.app.presentation.ui.screens.music.MusicAlbumScreen
 import com.velox.app.presentation.ui.screens.music.MusicArtistScreen
+import com.velox.app.presentation.ui.screens.music.MusicDownloadsScreen
 import com.velox.app.presentation.ui.screens.music.MusicPlaylistScreen
 import com.velox.app.presentation.ui.screens.music.MusicScreen
 import com.velox.app.presentation.ui.screens.music.NowPlayingScreen
@@ -98,12 +99,14 @@ fun VeloxNavHost(
             val showTabs = currentRoute in mainTabs
             Column {
                 if (musicState.current != null && currentRoute != null && currentRoute !in noMiniPlayerRoutes) {
-                    val progress by music.progress.collectAsStateWithLifecycle()
+                    val progress = music.progress.collectAsStateWithLifecycle()
                     MusicMiniPlayer(
                         state = musicState,
-                        progress = if (progress.durationMs > 0) progress.positionMs.toFloat() / progress.durationMs else 0f,
+                        // Read while drawing, so the bar alone redraws.
+                        progress = { progress.value.let { if (it.durationMs > 0) it.positionMs.toFloat() / it.durationMs else 0f } },
                         onOpen = { navController.navigate(Screen.MusicPlayer.route) },
                         onTogglePlay = music::togglePlay,
+                        onPrevious = music::previous,
                         onNext = music::next,
                         // Without the tab bar under it, it sits above the system bar.
                         modifier = if (showTabs) Modifier else Modifier.navigationBarsPadding(),
@@ -138,6 +141,8 @@ fun VeloxNavHost(
             composable(Screen.Splash.route) {
                 SplashScreen(
                     onNavigateToHome = {
+                        // The app may have started offline, before the Music tab could be checked.
+                        if (!hasMusicLibrary) music.checkLibraries()
                         navController.navigate(Screen.Home.route) {
                             popUpTo(Screen.Splash.route) { inclusive = true }
                             launchSingleTop = true
@@ -145,6 +150,12 @@ fun VeloxNavHost(
                     },
                     onNavigateToLogin = {
                         navController.navigate(Screen.Login.route) {
+                            popUpTo(Screen.Splash.route) { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    },
+                    onNavigateToDownloads = {
+                        navController.navigate(Screen.MusicDownloads.createRoute(offline = true)) {
                             popUpTo(Screen.Splash.route) { inclusive = true }
                             launchSingleTop = true
                         }
@@ -304,6 +315,7 @@ fun VeloxNavHost(
                     onSettingsClick = {
                         navController.navigate(Screen.Settings.route)
                     },
+                    onDownloadsClick = { navController.navigate(Screen.MusicDownloads.createRoute()) },
                 )
             }
 
@@ -404,6 +416,7 @@ fun VeloxNavHost(
             ) {
                 MusicAlbumScreen(
                     onBack = { navController.popBackStack() },
+                    onAlbumClick = { navController.navigate(Screen.MusicAlbum.createRoute(it)) },
                     onArtistClick = { navController.navigate(Screen.MusicArtist.createRoute(it)) },
                     onAddToPlaylist = { navController.navigate(Screen.MusicAddToPlaylist.createRoute(it)) },
                 )
@@ -432,12 +445,37 @@ fun VeloxNavHost(
             }
 
             composable(
+                route = Screen.MusicDownloads.route,
+                arguments = listOf(
+                    navArgument("offline") {
+                        type = NavType.BoolType
+                        defaultValue = false
+                    },
+                ),
+            ) { backStackEntry ->
+                MusicDownloadsScreen(
+                    offline = backStackEntry.arguments?.getBoolean("offline") ?: false,
+                    onBack = { navController.popBackStack() },
+                    // The splash screen checks the server again.
+                    onReconnect = {
+                        navController.navigate(Screen.Splash.route) {
+                            popUpTo(Screen.MusicDownloads.route) { inclusive = true }
+                        }
+                    },
+                    onAlbumClick = { navController.navigate(Screen.MusicAlbum.createRoute(it)) },
+                    onArtistClick = { navController.navigate(Screen.MusicArtist.createRoute(it)) },
+                    onAddToPlaylist = { navController.navigate(Screen.MusicAddToPlaylist.createRoute(it)) },
+                )
+            }
+
+            composable(
                 route = Screen.MusicPlayer.route,
                 enterTransition = { slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Up) },
                 popExitTransition = { slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Down) },
             ) {
                 NowPlayingScreen(
                     onClose = { navController.popBackStack() },
+                    onAddToPlaylist = { navController.navigate(Screen.MusicAddToPlaylist.createRoute(listOf(it))) },
                     // The player gives way to the page it links to.
                     onAlbumClick = {
                         navController.popBackStack()
@@ -452,7 +490,12 @@ fun VeloxNavHost(
 
             dialog(
                 route = Screen.MusicAddToPlaylist.route,
-                arguments = listOf(navArgument("trackIds") { type = NavType.StringType }),
+                arguments = listOf(
+                    navArgument("trackIds") {
+                        type = NavType.StringType
+                        defaultValue = ""
+                    },
+                ),
             ) {
                 MusicAddToPlaylistDialog(onDismiss = { navController.popBackStack() })
             }

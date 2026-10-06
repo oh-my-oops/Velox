@@ -70,6 +70,9 @@
     <string name="error_music_10009">Không tìm thấy một số bài hát</string>
     <string name="error_music_10010">Playlist đã thay đổi. Hãy tải lại rồi thử lại.</string>
     <string name="error_music_10011">Định dạng âm thanh không được hỗ trợ</string>
+    <string name="error_music_10012">Không tải được lời bài hát. Hãy thử lại sau.</string>
+    <string name="error_music_10013">Không tải được danh sách EQ tai nghe. Hãy thử lại sau.</string>
+    <string name="error_music_10014">Không tìm thấy tai nghe này</string>
     <string name="error_notification_10001">Không tìm thấy thông báo</string>
     <string name="error_not_found_00001">Không tìm thấy</string>
     <string name="error_profile_10001">Vui lòng nhập tên hiển thị</string>

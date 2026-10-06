@@ -49,8 +49,9 @@ import com.velox.app.ui.theme.NetflixLightGray
 import com.velox.app.ui.theme.NetflixRed
 import com.velox.app.ui.theme.NetflixWhite
 
-// Adds tracks to an existing playlist or a new one. Shown as a dialog
-// destination, so it can be opened from any music screen.
+// Adds tracks to an existing playlist or a new one, or (without tracks) names
+// a new, empty playlist. Shown as a dialog destination, so it can be opened
+// from any music screen.
 @Composable
 fun MusicAddToPlaylistDialog(onDismiss: () -> Unit, viewModel: MusicAddToPlaylistViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -66,6 +67,11 @@ fun MusicAddToPlaylistDialog(onDismiss: () -> Unit, viewModel: MusicAddToPlaylis
                     Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
                     onDismiss()
                 }
+                is AddToPlaylistResult.Created -> {
+                    val text = resources.getString(R.string.music_playlist_created, result.playlistName)
+                    Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+                    onDismiss()
+                }
                 AddToPlaylistResult.Failed ->
                     Toast.makeText(context, R.string.music_action_failed, Toast.LENGTH_SHORT).show()
             }
@@ -74,8 +80,9 @@ fun MusicAddToPlaylistDialog(onDismiss: () -> Unit, viewModel: MusicAddToPlaylis
 
     Surface(shape = RoundedCornerShape(12.dp), color = NetflixDark) {
         Column(modifier = Modifier.padding(20.dp)) {
+            val title = if (viewModel.createOnly) R.string.music_action_new_playlist else R.string.music_action_add_to_playlist
             Text(
-                text = stringResource(R.string.music_action_add_to_playlist),
+                text = stringResource(title),
                 color = NetflixWhite,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
@@ -98,14 +105,16 @@ fun MusicAddToPlaylistDialog(onDismiss: () -> Unit, viewModel: MusicAddToPlaylis
                     Text(stringResource(R.string.music_action_create))
                 }
             }
-            Spacer(modifier = Modifier.height(12.dp))
             val playlists = state.playlists
-            if (playlists == null) {
-                MusicLoading(Modifier.height(96.dp))
-            } else {
-                LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
-                    items(playlists, key = { it.id }) { playlist ->
-                        PlaylistOption(playlist, enabled = !state.busy, onClick = { viewModel.add(playlist) })
+            if (!viewModel.createOnly) {
+                Spacer(modifier = Modifier.height(12.dp))
+                if (playlists == null) {
+                    MusicLoading(Modifier.height(96.dp))
+                } else {
+                    LazyColumn(modifier = Modifier.heightIn(max = 320.dp)) {
+                        items(playlists, key = { it.id }) { playlist ->
+                            PlaylistOption(playlist, enabled = !state.busy, onClick = { viewModel.add(playlist) })
+                        }
                     }
                 }
             }

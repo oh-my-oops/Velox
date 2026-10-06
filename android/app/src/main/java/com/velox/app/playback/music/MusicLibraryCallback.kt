@@ -33,6 +33,7 @@ import kotlinx.coroutines.launch
 internal class MusicLibraryCallback(
     private val context: Context,
     private val repository: MusicRepository,
+    private val downloads: MusicDownloads,
     private val serverUrl: () -> String,
     private val scope: CoroutineScope,
 ) : MediaLibrarySession.Callback {
@@ -92,7 +93,7 @@ internal class MusicLibraryCallback(
         controller: MediaSession.ControllerInfo,
         mediaItems: List<MediaItem>,
     ): ListenableFuture<List<MediaItem>> = scope.future {
-        mediaItems.flatMap { item -> playable(item)?.let(::listOf) ?: expand(item.mediaId).orThrow().first }
+        mediaItems.flatMap { item -> playable(item)?.let(::listOf) ?: expand(item.mediaId).orThrow().first }.withCacheKeys()
     }
 
     override fun onSetMediaItems(
@@ -107,10 +108,17 @@ internal class MusicLibraryCallback(
             // An Android Auto pick stands for its album or playlist, played
             // from that track.
             val (items, start) = expand(single.mediaId).orThrow()
-            MediaItemsWithStartPosition(items, start, C.TIME_UNSET)
+            MediaItemsWithStartPosition(items.withCacheKeys(), start, C.TIME_UNSET)
         } else {
-            MediaItemsWithStartPosition(mediaItems.mapNotNull(::playable), startIndex, startPositionMs)
+            MediaItemsWithStartPosition(mediaItems.mapNotNull(::playable).withCacheKeys(), startIndex, startPositionMs)
         }
+    }
+
+    // A downloaded song plays from the device: the player's cache keeps its
+    // file under the download's id.
+    private suspend fun List<MediaItem>.withCacheKeys(): List<MediaItem> {
+        val owner = downloads.owner() ?: return this
+        return map { it.buildUpon().setCustomCacheKey(downloadId(owner, it.trackId())).build() }
     }
 
     // The item with its stream URI, or null when it only has a media id.

@@ -1,11 +1,10 @@
 package com.velox.app.presentation.ui.screens.music
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
@@ -22,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -31,34 +31,51 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.velox.app.R
-import com.velox.app.domain.model.music.MusicPlaylistDetail
+import com.velox.app.domain.model.music.DownloadStatus
+import com.velox.app.domain.model.music.MusicDownload
+import com.velox.app.domain.model.music.MusicPlaylist
+import com.velox.app.domain.model.music.MusicPlaylistItem
+import com.velox.app.domain.model.music.downloadStatus
 import com.velox.app.playback.music.MusicPlayerState
 import com.velox.app.presentation.ui.components.ActionMenuItem
 import com.velox.app.presentation.ui.components.LucideIcons
-import com.velox.app.presentation.ui.screens.music.components.MusicDetailHeader
-import com.velox.app.presentation.ui.screens.music.components.MusicDetailScaffold
-import com.velox.app.presentation.ui.screens.music.components.MusicLoading
+import com.velox.app.presentation.ui.screens.music.components.BarPlayButton
+import com.velox.app.presentation.ui.screens.music.components.ConfirmDialog
+import com.velox.app.presentation.ui.screens.music.components.DetailActions
+import com.velox.app.presentation.ui.screens.music.components.DetailHero
+import com.velox.app.presentation.ui.screens.music.components.DownloadButton
+import com.velox.app.presentation.ui.screens.music.components.HeroFact
+import com.velox.app.presentation.ui.screens.music.components.MusicDetailPage
 import com.velox.app.presentation.ui.screens.music.components.MusicMessage
 import com.velox.app.presentation.ui.screens.music.components.MusicMessages
-import com.velox.app.presentation.ui.screens.music.components.MusicMeta
 import com.velox.app.presentation.ui.screens.music.components.MusicMoreButton
-import com.velox.app.presentation.ui.screens.music.components.MusicPlayButtons
 import com.velox.app.presentation.ui.screens.music.components.PlaylistCover
+import com.velox.app.presentation.ui.screens.music.components.SongColumns
+import com.velox.app.presentation.ui.screens.music.components.SongTableHeader
+import com.velox.app.presentation.ui.screens.music.components.SongTableRow
 import com.velox.app.presentation.ui.screens.music.components.TrackMenuActions
-import com.velox.app.presentation.ui.screens.music.components.TrackRow
-import com.velox.app.presentation.ui.screens.music.components.formatSeconds
+import com.velox.app.presentation.ui.screens.music.components.coverColor
+import com.velox.app.presentation.ui.screens.music.components.detailStatus
+import com.velox.app.presentation.ui.screens.music.components.markFor
 import com.velox.app.presentation.ui.screens.music.components.menuItem
+import com.velox.app.presentation.ui.screens.music.components.musicGutter
+import com.velox.app.presentation.ui.screens.music.components.rowGutter
 import com.velox.app.presentation.viewmodel.music.MusicDetailState
 import com.velox.app.presentation.viewmodel.music.MusicPlaylistViewModel
-import com.velox.app.ui.theme.NetflixBlack
+import com.velox.app.ui.theme.MusicNewCard
 import com.velox.app.ui.theme.NetflixDark
 import com.velox.app.ui.theme.NetflixGray
 import com.velox.app.ui.theme.NetflixLightGray
 import com.velox.app.ui.theme.NetflixRed
 import com.velox.app.ui.theme.NetflixWhite
+import com.velox.app.ui.theme.TextSecondary
+import kotlin.math.roundToInt
 import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.ReorderableLazyListState
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
+// A playlist, laid out like an album; its songs can be dragged into a new
+// order or removed.
 @Composable
 fun MusicPlaylistScreen(
     onBack: () -> Unit,
@@ -69,6 +86,7 @@ fun MusicPlaylistScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val player by viewModel.player.collectAsStateWithLifecycle()
+    val downloaded by viewModel.downloaded.collectAsStateWithLifecycle()
     MusicMessages(viewModel.messages)
     // Also the first load; later ones pick up tracks added elsewhere.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
@@ -81,120 +99,108 @@ fun MusicPlaylistScreen(
             addToPlaylist = { onAddToPlaylist(listOf(it.id)) },
             openAlbum = onAlbumClick,
             openArtist = onArtistClick,
+            download = { viewModel.download(listOf(it)) },
+            removeDownload = { viewModel.removeDownloads(listOf(it.id)) },
         )
     }
+    val detail = (state as? MusicDetailState.Ready)?.data
+    val items = detail?.items.orEmpty()
+    val tracks = remember(items) { items.map { it.track } }
+    val color by animateColorAsState(coverColor(detail?.playlist?.covers?.firstOrNull()?.blurhash), tween(600), label = "cover")
+    // This playlist is playing when the queue holds exactly its songs.
+    val current = tracks.isNotEmpty() && player.queue.map { it.trackId } == tracks.map { it.id }
+    val play = {
+        when {
+            current -> viewModel.togglePlay()
+            player.shuffle -> viewModel.shuffle(tracks)
+            else -> viewModel.play(tracks)
+        }
+    }
+    val listState = rememberLazyListState()
+    val reorderState = rememberReorderableLazyListState(listState) { from, to ->
+        // Only the songs (keyed by item id) take part in a drag.
+        val fromId = from.key as? Long ?: return@rememberReorderableLazyListState
+        val toId = to.key as? Long ?: return@rememberReorderableLazyListState
+        viewModel.move(fromId, toId)
+    }
 
-    MusicDetailScaffold(onBack = onBack) {
-        when (val s = state) {
-            MusicDetailState.Loading -> MusicLoading()
-            MusicDetailState.NotFound -> MusicMessage(LucideIcons.QueueMusic, stringResource(R.string.music_not_found))
-            MusicDetailState.Failed ->
-                MusicMessage(LucideIcons.QueueMusic, stringResource(R.string.music_load_failed), onRetry = viewModel::refresh)
-            is MusicDetailState.Ready -> PlaylistContent(
-                detail = s.data,
+    MusicDetailPage(
+        title = detail?.playlist?.name.orEmpty(),
+        color = color,
+        onBack = onBack,
+        listState = listState,
+        barAction = { BarPlayButton(playing = current && player.isPlaying, onClick = play) },
+    ) {
+        detailStatus(state, LucideIcons.QueueMusic, viewModel::refresh)
+        if (detail != null) {
+            val playlist = detail.playlist
+            item(key = "hero") { PlaylistHero(playlist) }
+            item(key = "actions") {
+                DetailActions(
+                    playing = current && player.isPlaying,
+                    shuffle = player.shuffle,
+                    onPlay = play,
+                    onShuffle = viewModel::toggleShuffle,
+                    enabled = tracks.isNotEmpty(),
+                ) {
+                    PlaylistButtons(
+                        playlist = playlist,
+                        status = remember(tracks, downloaded) { downloadStatus(tracks.map { it.id }, downloaded) },
+                        onDownload = { viewModel.download(tracks) },
+                        onRemoveDownload = { viewModel.removeDownloads(tracks.map { it.id }) },
+                        onRename = viewModel::rename,
+                        onDelete = viewModel::delete,
+                    )
+                }
+            }
+            playlistTracks(
+                items = items,
                 player = player,
                 actions = actions,
-                onPlay = { index -> viewModel.play(s.data.items.map { it.track }, index) },
-                onShuffle = { viewModel.shuffle(s.data.items.map { it.track }) },
-                onRename = viewModel::rename,
-                onDelete = viewModel::delete,
+                downloaded = downloaded,
+                reorderState = reorderState,
+                onPlay = { index -> viewModel.play(tracks, index) },
                 onRemove = viewModel::remove,
-                onMove = viewModel::move,
-                onMoveDone = viewModel::saveOrder,
+                onDragStopped = viewModel::saveOrder,
             )
         }
     }
 }
 
 @Composable
-private fun PlaylistContent(
-    detail: MusicPlaylistDetail,
-    player: MusicPlayerState,
-    actions: TrackMenuActions,
-    onPlay: (Int) -> Unit,
-    onShuffle: () -> Unit,
+private fun PlaylistHero(playlist: MusicPlaylist) {
+    DetailHero(
+        kind = stringResource(R.string.music_label_playlist),
+        title = playlist.name,
+        art = { PlaylistCover(playlist.covers, it) },
+    ) {
+        val songs = pluralStringResource(R.plurals.music_count_songs, playlist.trackCount, playlist.trackCount)
+        val minutes = stringResource(R.string.music_album_minutes, (playlist.durationSeconds / 60).roundToInt())
+        HeroFact(stringResource(R.string.music_album_songs_length, songs, minutes), dot = false)
+    }
+}
+
+// Download, then rename and delete in a menu, each asking first.
+@Composable
+private fun PlaylistButtons(
+    playlist: MusicPlaylist,
+    status: DownloadStatus,
+    onDownload: () -> Unit,
+    onRemoveDownload: () -> Unit,
     onRename: (String) -> Unit,
     onDelete: () -> Unit,
-    onRemove: (Long) -> Unit,
-    onMove: (Long, Long) -> Unit,
-    onMoveDone: () -> Unit,
 ) {
-    val playlist = detail.playlist
-    val items = detail.items
-    val currentId = player.current?.trackId
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
-
-    val listState = rememberLazyListState()
-    val reorderState = rememberReorderableLazyListState(listState) { from, to ->
-        // Only the songs (keyed by item id) take part in a drag.
-        val fromId = from.key as? Long ?: return@rememberReorderableLazyListState
-        val toId = to.key as? Long ?: return@rememberReorderableLazyListState
-        onMove(fromId, toId)
-    }
-    val removeLabel = stringResource(R.string.music_action_remove_from_playlist)
-
-    LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-        item(key = "header") {
-            MusicDetailHeader(
-                art = { PlaylistCover(playlist.covers, Modifier.fillMaxWidth()) },
-                eyebrow = stringResource(R.string.music_label_playlist),
-                title = playlist.name,
-                meta = {
-                    MusicMeta(
-                        lead = null,
-                        onLeadClick = null,
-                        rest = listOf(
-                            pluralStringResource(R.plurals.music_count_songs, playlist.trackCount, playlist.trackCount),
-                            formatSeconds(playlist.durationSeconds),
-                        ),
-                    )
-                },
-            ) {
-                MusicPlayButtons(onPlay = { onPlay(0) }, onShuffle = onShuffle, enabled = items.isNotEmpty())
-                MusicMoreButton(
-                    items = listOf(
-                        menuItem(stringResource(R.string.music_action_rename), LucideIcons.Edit) { renaming = playlist.name },
-                        menuItem(stringResource(R.string.music_action_delete), LucideIcons.Delete, danger = true) {
-                            confirmDelete = true
-                        },
-                    ),
-                )
-            }
-        }
-        if (items.isEmpty()) {
-            item(key = "empty") { MusicMessage(LucideIcons.QueueMusic, stringResource(R.string.music_playlist_empty)) }
-        } else {
-            item(key = "hint") {
-                Text(
-                    text = stringResource(R.string.music_playlist_reorder_hint),
-                    color = NetflixLightGray,
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
-            itemsIndexed(items, key = { _, item -> item.itemId }) { index, item ->
-                ReorderableItem(reorderState, key = item.itemId) { isDragging ->
-                    val elevation by animateDpAsState(if (isDragging) 8.dp else 0.dp, label = "drag")
-                    Surface(color = if (isDragging) NetflixGray else NetflixBlack, shadowElevation = elevation) {
-                        TrackRow(
-                            track = item.track,
-                            isCurrent = item.track.id == currentId,
-                            isPlaying = player.isPlaying,
-                            actions = actions,
-                            onClick = { onPlay(index) },
-                            modifier = Modifier.longPressDraggableHandle(onDragStopped = onMoveDone),
-                            extraMenu = listOf(
-                                ActionMenuItem.Separator,
-                                menuItem(removeLabel, LucideIcons.Delete, danger = true) { onRemove(item.itemId) },
-                            ),
-                        )
-                    }
-                }
-            }
-        }
-    }
-
+    DownloadButton(status = status, name = playlist.name, onDownload = onDownload, onRemove = onRemoveDownload)
+    MusicMoreButton(
+        items = listOf(
+            menuItem(stringResource(R.string.music_action_rename), LucideIcons.Edit) { renaming = playlist.name },
+            menuItem(stringResource(R.string.music_action_delete), LucideIcons.Delete, danger = true) { confirmDelete = true },
+        ),
+        size = 44.dp,
+        iconSize = 24.dp,
+    )
     renaming?.let { name ->
         RenameDialog(
             name = name,
@@ -207,25 +213,64 @@ private fun PlaylistContent(
         )
     }
     if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            text = { Text(stringResource(R.string.music_playlist_delete_confirm, playlist.name), color = NetflixWhite) },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        confirmDelete = false
-                        onDelete()
-                    },
-                ) {
-                    Text(stringResource(R.string.music_action_delete), color = NetflixRed)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) {
-                    Text(stringResource(R.string.music_action_cancel), color = NetflixWhite)
-                }
-            },
-            containerColor = NetflixDark,
+        ConfirmDialog(
+            text = stringResource(R.string.music_playlist_delete_confirm, playlist.name),
+            confirmLabel = stringResource(R.string.music_action_delete),
+            onConfirm = onDelete,
+            onDismiss = { confirmDelete = false },
+        )
+    }
+}
+
+// The songs, which a long press drags into a new order; or a line saying
+// there are none yet.
+private fun LazyListScope.playlistTracks(
+    items: List<MusicPlaylistItem>,
+    player: MusicPlayerState,
+    actions: TrackMenuActions,
+    downloaded: Map<Long, MusicDownload>,
+    reorderState: ReorderableLazyListState,
+    onPlay: (Int) -> Unit,
+    onRemove: (Long) -> Unit,
+    onDragStopped: () -> Unit,
+) {
+    if (items.isEmpty()) {
+        item(key = "empty") { MusicMessage(LucideIcons.QueueMusic, stringResource(R.string.music_playlist_empty)) }
+        return
+    }
+    item(key = "head") { SongTableHeader(SongColumns.Songs) }
+    itemsIndexed(items, key = { _, item -> item.itemId }) { index, item ->
+        ReorderableItem(reorderState, key = item.itemId) { isDragging ->
+            val elevation by animateDpAsState(if (isDragging) 8.dp else 0.dp, label = "drag")
+            Surface(
+                color = if (isDragging) MusicNewCard else Color.Transparent,
+                shadowElevation = elevation,
+                modifier = Modifier.padding(horizontal = rowGutter()),
+            ) {
+                SongTableRow(
+                    track = item.track,
+                    number = index + 1,
+                    mark = player.markFor(item.track.id),
+                    actions = actions,
+                    onClick = { onPlay(index) },
+                    modifier = Modifier.longPressDraggableHandle(onDragStopped = onDragStopped),
+                    download = downloaded[item.track.id],
+                    extraMenu = listOf(
+                        ActionMenuItem.Separator,
+                        menuItem(stringResource(R.string.music_action_remove_from_playlist), LucideIcons.Delete, danger = true) {
+                            onRemove(item.itemId)
+                        },
+                    ),
+                )
+            }
+        }
+    }
+    item(key = "hint") {
+        Text(
+            text = stringResource(R.string.music_playlist_reorder_hint),
+            color = TextSecondary,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(horizontal = musicGutter(), vertical = 16.dp),
         )
     }
 }

@@ -6,6 +6,7 @@ import com.velox.app.domain.model.DataResult
 import com.velox.app.domain.model.music.MusicPlaylistDetail
 import com.velox.app.domain.repository.music.MusicRepository
 import com.velox.app.playback.music.MusicController
+import com.velox.app.playback.music.MusicDownloads
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -25,7 +26,8 @@ class MusicPlaylistViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: MusicRepository,
     controller: MusicController,
-) : MusicPlaybackViewModel(controller) {
+    downloads: MusicDownloads,
+) : MusicPlaybackViewModel(controller, downloads) {
     private val playlistId: Long = checkNotNull(savedStateHandle["playlistId"])
 
     private val _state = MutableStateFlow<MusicDetailState<MusicPlaylistDetail>>(MusicDetailState.Loading)

@@ -5,6 +5,8 @@ import com.velox.app.data.dto.livetv.LiveGroupDto
 import com.velox.app.data.dto.livetv.LiveProgramDto
 import com.velox.app.data.dto.livetv.ToggleHiddenResponse
 import com.velox.app.data.dto.music.CreateMusicPlaylistRequest
+import com.velox.app.data.dto.music.HeadphoneDto
+import com.velox.app.data.dto.music.HeadphoneProfileDto
 import com.velox.app.data.dto.music.MusicAlbumDetailDto
 import com.velox.app.data.dto.music.MusicAlbumDto
 import com.velox.app.data.dto.music.MusicArtistDetailDto
@@ -594,6 +596,7 @@ interface VeloxApi {
         @Query("sort") sort: String? = null,
         @Query("limit") limit: Int,
         @Query("offset") offset: Int,
+        @Query("quality") quality: String? = null,
     ): Response<DataWrapper<List<MusicAlbumDto>>>
 
     @GET("music/albums/{id}")
@@ -617,10 +620,23 @@ interface VeloxApi {
         @Query("artist_id") artistId: Long? = null,
         @Query("limit") limit: Int,
         @Query("offset") offset: Int,
+        @Query("quality") quality: String? = null,
     ): Response<DataWrapper<List<MusicTrackDto>>>
 
     @GET("music/tracks/{id}/lyrics")
     suspend fun getMusicLyrics(@Path("id") trackId: Long): Response<MusicLyricsResponse>
+
+    @POST("music/tracks/{id}/plays")
+    suspend fun recordMusicPlay(@Path("id") trackId: Long): Response<MessageResponse>
+
+    @DELETE("music/plays")
+    suspend fun clearMusicPlays(): Response<MessageResponse>
+
+    @GET("music/autoeq")
+    suspend fun searchHeadphones(@Query("search") search: String): Response<DataWrapper<List<HeadphoneDto>>>
+
+    @GET("music/autoeq/profile")
+    suspend fun getHeadphoneProfile(@Query("path") path: String): Response<DataWrapper<HeadphoneProfileDto>>
 
     @GET("music/playlists")
     suspend fun getMusicPlaylists(): Response<DataWrapper<List<MusicPlaylistDto>>>

@@ -13,6 +13,7 @@
     <string name="music_tab_artists">Artists</string>
     <string name="music_tab_songs">Songs</string>
     <string name="music_tab_playlists">Playlists</string>
+    <string name="music_tab_history">History</string>
     <string name="music_search">Search music…</string>
     <string name="music_clear_search">Clear search</string>
 
@@ -22,10 +23,21 @@
     <string name="music_sort_album">Album</string>
     <string name="music_sort_year">Year</string>
     <string name="music_sort_added">Recently added</string>
+    <string name="music_sort_recent">Recently played</string>
+    <string name="music_sort_most_played">Most played</string>
+    <string name="music_quality_all">All formats</string>
+    <string name="music_quality_lossless">Lossless</string>
+    <string name="music_quality_hires">Hi-Res</string>
 
     <string name="music_empty_library">No music yet. An admin can add a Music library in Settings → Libraries.</string>
     <string name="music_empty_search">Nothing matches your search.</string>
-    <string name="music_empty_playlists">No playlists yet. Add songs to a new playlist from any song\'s menu.</string>
+    <string name="music_history_empty">Songs you listen to show up here.</string>
+    <string name="music_history_clear">Clear history</string>
+    <string name="music_history_clear_confirm">Clear your listening history? This can\'t be undone.</string>
+    <plurals name="music_history_plays">
+        <item quantity="one">%d play</item>
+        <item quantity="other">%d plays</item>
+    </plurals>
 
     <plurals name="music_count_songs">
         <item quantity="one">%d song</item>
@@ -85,5 +97,122 @@
     <string name="music_player_remove">Remove</string>
     <string name="music_player_failed">Can\'t play this song</string>
 
+    <string name="music_signal_title">Signal path</string>
+    <string name="music_signal_source">Source</string>
+    <string name="music_signal_stream">Stream</string>
+    <string name="music_signal_processing">Processing</string>
+    <string name="music_signal_output">Output</string>
+    <string name="music_signal_original">Original file</string>
+    <string name="music_signal_converted">Converted to FLAC by the server</string>
+    <string name="music_signal_none">None</string>
+    <string name="music_signal_stereo">Stereo</string>
+    <string name="music_signal_mono">Mono</string>
+    <string name="music_signal_channels">%d channels</string>
+    <string name="music_output_speaker">Built-in speaker</string>
+    <string name="music_output_wired">Wired headphones</string>
+    <string name="music_output_usb">USB: %s</string>
+    <string name="music_output_bluetooth">Bluetooth: %s</string>
+
+    <string name="music_sleep_timer">Sleep timer</string>
+    <string name="music_sleep_minutes">%d min</string>
+    <string name="music_sleep_end_of_track">End of this song</string>
+    <string name="music_sleep_off">Turn off timer</string>
+
     <string name="music_notification_channel">Music playback</string>
+
+    <string name="music_player_sound">Sound</string>
+    <string name="music_audio_replay_gain">ReplayGain</string>
+    <string name="music_audio_replay_gain_hint">Plays every song at the same loudness, from the gain tags in the file or the server\'s own measurement.</string>
+    <string name="music_audio_rg_off">Off</string>
+    <string name="music_audio_rg_track">Track</string>
+    <string name="music_audio_rg_album">Album</string>
+    <string name="music_audio_rg_auto">Auto</string>
+    <string name="music_audio_rg_auto_hint">Album gain while an album plays in order, track gain when songs are mixed.</string>
+    <string name="music_audio_preamp">Preamp</string>
+    <string name="music_audio_prevent_clipping">Prevent clipping</string>
+    <string name="music_audio_rg_current">This song: %1$s (%2$s)</string>
+    <string name="music_audio_rg_no_data">No ReplayGain data for this song yet: it plays unchanged.</string>
+    <string name="music_signal_replay_gain">ReplayGain %1$s (%2$s)</string>
+    <string name="music_crossfade_title">Crossfade</string>
+    <string name="music_crossfade_hint">When a song ends by itself, the next one fades in as it fades out. Skipping changes songs at once, and songs of the same album follow one another as they are.</string>
+    <string name="music_crossfade_length">Length</string>
+    <string name="music_crossfade_off">Off</string>
+    <string name="music_crossfade_seconds">%d s</string>
+
+    <string name="music_lab_for">For %s · each output keeps its own settings</string>
+    <string name="music_eq_title">Equalizer</string>
+    <string name="music_eq_hint">Shapes the sound: by hand with 10 bands, or with the correction measured for your headphones (AutoEq).</string>
+    <string name="music_eq_bands">10 bands</string>
+    <string name="music_eq_headphone">Headphones</string>
+    <string name="music_eq_reset">Reset</string>
+    <string name="music_eq_band">%d Hz</string>
+    <string name="music_eq_preamp">Preamp %s</string>
+    <string name="music_eq_search">Search headphones, e.g. HD 650</string>
+    <string name="music_eq_searching">Searching…</string>
+    <string name="music_eq_no_results">No headphones found.</string>
+    <string name="music_eq_choose">Find your headphone model to load its EQ.</string>
+    <string name="music_eq_change">Change</string>
+    <string name="music_eq_cancel">Cancel</string>
+    <string name="music_eq_measured_by">Measured by %s</string>
+    <string name="music_eq_curve">Equalizer curve</string>
+    <string name="music_crossfeed_title">Crossfeed</string>
+    <string name="music_crossfeed_hint">For headphones: each ear also hears a little of the other side, as from speakers. Music panned hard to one side tires less.</string>
+    <string name="music_crossfeed_off">Off</string>
+    <string name="music_crossfeed_light">Light</string>
+    <string name="music_crossfeed_medium">Medium</string>
+    <string name="music_crossfeed_strong">Strong</string>
+    <string name="music_channels_title">Channels</string>
+    <string name="music_channels_balance">Balance</string>
+    <string name="music_channels_center">Center</string>
+    <string name="music_channels_left">Left %d%%</string>
+    <string name="music_channels_right">Right %d%%</string>
+    <string name="music_channels_left_short">L</string>
+    <string name="music_channels_right_short">R</string>
+    <string name="music_channels_mono">Mono</string>
+    <string name="music_channels_mono_hint">Both sides play the whole song, e.g. with a single earbud.</string>
+    <string name="music_signal_eq">EQ (%s)</string>
+    <string name="music_signal_crossfeed">Crossfeed (%s)</string>
+    <string name="music_signal_balance">Balance (%s)</string>
+    <string name="music_download_channel">Music downloads</string>
+    <string name="music_downloads_title">Downloaded</string>
+    <string name="music_downloads_empty">Songs you download play here, even without a connection. Download an album or playlist from its page.</string>
+    <string name="music_downloads_offline">Can\'t reach the server. Downloaded music still plays.</string>
+    <string name="music_downloads_summary">%1$s · %2$s</string>
+    <plurals name="music_downloads_progress">
+        <item quantity="one">Downloading %d song</item>
+        <item quantity="other">Downloading %d songs</item>
+    </plurals>
+    <plurals name="music_downloads_failed">
+        <item quantity="one">%d song couldn\'t download</item>
+        <item quantity="other">%d songs couldn\'t download</item>
+    </plurals>
+    <string name="music_downloads_stop">Stop</string>
+    <string name="music_action_download">Download</string>
+    <string name="music_action_remove_download">Remove download</string>
+    <string name="music_download_remove_confirm">Remove the downloaded songs of “%s” from this device?</string>
+    <string name="music_download_stop_confirm">Stop downloading and remove the songs not downloaded yet?</string>
+    <string name="music_download_done">Downloaded</string>
+    <string name="music_download_failed">Download failed</string>
+    <string name="music_signal_downloaded">Downloaded copy</string>
+
+    <string name="music_tab_all">All</string>
+    <string name="music_see_all">See all</string>
+    <string name="music_home_recently_added">Recently added</string>
+    <string name="music_home_your_artists">Your artists</string>
+    <string name="music_home_your_playlists">Your playlists</string>
+    <string name="music_playlist_create">Create playlist</string>
+    <string name="music_playlist_created">Created %s</string>
+    <string name="music_sort_name">Name</string>
+    <string name="music_sort_updated">Recent</string>
+    <string name="music_change_view">Change view</string>
+    <string name="music_col_title">Title</string>
+    <string name="music_col_added">Date added</string>
+    <string name="music_col_duration">Duration</string>
+    <string name="music_album_minutes">%d min</string>
+    <string name="music_album_songs_length">%1$s, %2$s</string>
+    <string name="music_album_released">Released in %d</string>
+    <string name="music_album_length">%1$d min %2$d s</string>
+    <string name="music_album_length_hours">%1$d h %2$d min</string>
+    <string name="music_album_more_from">More from %s</string>
+    <string name="music_player_from_album">Playing from album</string>
 </resources>
