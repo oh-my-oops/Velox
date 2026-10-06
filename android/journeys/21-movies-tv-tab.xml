@@ -1,0 +1,14 @@
+<journey name="Movies and Series share one tab">
+<description>
+Movies and Series are one bottom tab, "Movies & TV", with a switch at the top of the screen.
+Needs a signed-in user and the test Music library, so the bar has its six tabs.
+</description>
+<actions>
+<action>Verify the bottom navigation bar shows, in order, the tabs "Home", "Movies & TV", "Music", "Live TV", "Browse" and "Favorites", with no separate "Movies" or "Series" tab, and that every label is shown in full</action>
+<action>Tap the "Movies & TV" tab. Verify the top bar has a "Movies" and a "Series" button, "Movies" is selected, and the search field reads "Search movies..."</action>
+<action>Tap "Series". Verify "Series" is now selected, the search field reads "Search series..." and "Movies & TV" is still the selected tab</action>
+<action>Tap the "Home" tab, then the "Movies & TV" tab. Verify "Series" is still selected</action>
+<action>Tap the "Home" tab, then the red "Movies" button under the welcome text. Verify the "Movies & TV" tab opens with "Movies" selected</action>
+<action>Tap the "Home" tab, then the "Series" button next to the "Movies" button. Verify the "Movies & TV" tab opens with "Series" selected</action>
+</actions>
+</journey>

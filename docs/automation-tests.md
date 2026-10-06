@@ -8,8 +8,8 @@ When you add a scenario, add a row here.
 | Changed | Run |
 |---------|-----|
 | `backend/` | Backend checks, plus the W, J and D scenarios of the feature you touched |
-| `webapp/`, `packages/shared/` | Web checks and W1–W21, then a desktop build, the click check and D1–D13 (the desktop app embeds the webapp) |
-| `android/` | Android checks and J01–J20 |
+| `webapp/`, `packages/shared/` | Web checks and W1–W22, then a desktop build, the click check and D1–D13 (the desktop app embeds the webapp) |
+| `android/` | Android checks and J01–J21 |
 | `desktop/` | Desktop build, `cargo test` in `desktop/src-tauri`, the click check and D1–D13 |
 
 Before reporting, list which scenarios passed, failed or were skipped, and why.
@@ -86,6 +86,7 @@ The MCP only writes inside the repo, so save screenshots under `.playwright-mcp/
 | W19 | Audio Lab | Needs internet; run it before W12. Sound → Equalizer: switch it on and drag a band: Processing shows "EQ (10 bands)". Headphones → search "HD 650" → "Sennheiser HD 650 oratory1990": "Preamp −6.1 dB", "Measured by oratory1990", Processing "EQ (Sennheiser HD 650)". Crossfeed "Medium", Balance to the right and Mono add "Crossfeed (Medium), Mono, Balance (Right 30%)". Reload: all of it is still set. Then reset the bands, switch the EQ off, Crossfeed "Off", Balance center, Mono off: Processing "None". |
 | W20 | Crossfade | Sound → Crossfade 6 s. Songs → play AAC Song and seek to 2:50: at about 2:54 a second `<audio>` starts (Evening Walk fading in while AAC Song fades out) and the player bar moves on to Evening Walk; 6 s later only Evening Walk plays. Album Velox Test Album → Morning Light, seek to the end: Evening Walk starts only when it ends (songs of one album follow one another as they are). Set Crossfade back to Off. |
 | W21 | Music workspace | At 1440×900: Your library (left) lists playlists, then albums, then artists. The "Albums" chip keeps only albums, × clears it. Play Velox Test Album: its library row turns red with a speaker icon; the right panel shows Morning Light, its lyrics, About the artist and Next in queue: Evening Walk. The player bar's Queue button turns that panel into the queue. The All tab has Recently added, Your artists and Your playlists, and Most played once there are plays (`POST /api/music/tracks/{id}/plays` adds one). The album's table has a Plays column; Songs has Album and Date added. At 1100×800 the library shrinks to covers; at 390×844 there are no side panels and the mini player floats above the tab bar. |
+| W22 | Movies & TV tab | At 390×844 the tab bar reads Home, Movies & TV, Music, Live TV, Browse. Movies & TV opens `/movies`, whose header shows the pills "Movies" (white) and "Series" instead of the title. Series → `/series`, and the tab stays lit. Home → Movies & TV opens `/series` again. At 1440×900 the nav bar still has Movies and Series, and the page shows its "Movies" title, no pills. With `localStorage['velox-language'] = 'vi'` (reload) at 390×844, the tab reads "Phim" and the pills "Phim lẻ" and "Phim bộ". Set the language back to English. |
 
 ## Android
 
@@ -108,7 +109,7 @@ The MCP only writes inside the repo, so save screenshots under `.playwright-mcp/
 | J06 | Add a music library (the type list is right) | `NEW_MUSIC_DIR` |
 | J07 | A song added to the new library shows up without a scan | Right after J06 |
 | J08 | Save preferences | "English" subtitles not ticked yet |
-| J09 | Vietnamese reaches the music screens, the dialog and the toast | J05 |
+| J09 | Vietnamese reaches the Movies & TV switch, the music screens, the dialog and the toast | J05 |
 | J10 | A wrong current password shows "Mật khẩu hiện tại không đúng" (AUTH:10005) | J01 |
 | J11 | A failed online lyrics lookup shows "Lyrics could not be loaded" and Retry, not "No lyrics" (MUSIC:10012) | LRCLIB down and AAC Song's lookup forgotten (J18 plays it, see W12), run last |
 | J12 | "Forgot password?" shows the reset-password command; an admin sets a new password for "phoneuser" under Users → Edit, and it signs in | J01 |
@@ -120,6 +121,7 @@ The MCP only writes inside the repo, so save screenshots under `.playwright-mcp/
 | J18 | Crossfade 6 s: seeking AAC Song near its end, the mini player moves on to the next song about 6 s early | J01 |
 | J19 | Download Velox Test Album; with the network off (adb), the app starts offline and plays it; then delete the download | J01 |
 | J20 | Downloads belong to the user who made them: "phoneuser" doesn't see the admin's | J12 |
+| J21 | Movies and Series share the "Movies & TV" tab: its switch keeps the last choice, and Home's Movies and Series buttons open the right one | J01 |
 
 ## Desktop (Linux)
 
