@@ -171,3 +171,190 @@ body {
 .poster-tint-6 {
   background-color: #1f2a1a;
 }
+
+/* ── Music ─────────────────────────────────────────────────────────────
+   The colour of the cover art tints the music pages (--page-c) and the
+   player (--np-c). Registered, so a new colour fades in. */
+@property --page-c {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #535353;
+}
+
+@property --np-c {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #535353;
+}
+
+.music-main {
+  transition: --page-c 0.6s ease;
+}
+
+.music-np {
+  transition: --np-c 0.6s ease;
+}
+
+/* The full-screen player slides up */
+@keyframes music-np-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+.music-page-tint {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--page-c) 38%, #121212) 0%,
+    #121212 100%
+  );
+}
+
+.music-head-scrolled {
+  background: color-mix(in srgb, var(--page-c) 28%, #101010);
+}
+
+.music-hero {
+  background:
+    linear-gradient(transparent 0, rgb(0 0 0 / 0.45) 100%),
+    color-mix(in srgb, var(--page-c) 55%, #121212);
+}
+
+.music-hero-body {
+  background:
+    linear-gradient(rgb(0 0 0 / 0.6) 0, #121212 232px),
+    color-mix(in srgb, var(--page-c) 55%, #121212);
+}
+
+.music-np-bg {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--np-c) 55%, #000) 0%,
+    color-mix(in srgb, color-mix(in srgb, var(--np-c) 55%, #000) 45%, #0b0b0b) 62%,
+    #0b0b0b 100%
+  );
+}
+
+.music-lyrics-card {
+  background: color-mix(in srgb, var(--np-c) 82%, #000);
+}
+
+.music-mini {
+  background: color-mix(in srgb, var(--np-c) 46%, #1b1b1b);
+}
+
+/* Spotify-style bars next to what is playing */
+.eq-bars {
+  display: inline-flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 2px;
+  width: 14px;
+  height: 14px;
+}
+
+.eq-bars i {
+  flex: 1;
+  height: 100%;
+  border-radius: 1px;
+  background: #e50a1e;
+  transform-origin: bottom;
+  animation: eqbar 0.9s ease-in-out infinite alternate;
+}
+
+.eq-bars i:nth-child(2) {
+  animation-delay: -0.45s;
+}
+
+.eq-bars i:nth-child(3) {
+  animation-delay: -0.2s;
+}
+
+.eq-bars.paused i {
+  animation-play-state: paused;
+}
+
+@keyframes eqbar {
+  from {
+    transform: scaleY(0.2);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+/* Music sliders: a thin bar filled up to --fill, which turns red and shows
+   its thumb under the pointer. .thumb keeps the thumb (and white fill). */
+.music-range {
+  --fill: 0%;
+  --range-fill: #fff;
+  appearance: none;
+  height: 12px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.music-range:disabled {
+  cursor: default;
+}
+
+.music-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--range-fill) var(--fill),
+    rgb(255 255 255 / 0.3) var(--fill)
+  );
+}
+
+.music-range::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--range-fill) var(--fill),
+    rgb(255 255 255 / 0.3) var(--fill)
+  );
+}
+
+.music-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.5);
+  opacity: 0;
+}
+
+.music-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.5);
+  opacity: 0;
+}
+
+.music-range:not(:disabled):hover {
+  --range-fill: #e50a1e;
+}
+
+.music-range:not(:disabled):hover::-webkit-slider-thumb,
+.music-range:focus-visible::-webkit-slider-thumb,
+.music-range.thumb::-webkit-slider-thumb {
+  opacity: 1;
+}
+
+.music-range:not(:disabled):hover::-moz-range-thumb,
+.music-range:focus-visible::-moz-range-thumb,
+.music-range.thumb::-moz-range-thumb {
+  opacity: 1;
+}
+
+.music-range.thumb:hover {
+  --range-fill: #fff;
+}

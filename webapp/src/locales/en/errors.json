@@ -101,7 +101,10 @@
     "10008": "Choose at least one track",
     "10009": "Some of the tracks could not be found",
     "10010": "The playlist has changed. Reload it and try again.",
-    "10011": "Unsupported audio format"
+    "10011": "Unsupported audio format",
+    "10012": "Lyrics could not be loaded. Try again later.",
+    "10013": "Headphone EQ profiles could not be loaded. Try again later.",
+    "10014": "Headphone not found"
   },
   "NOTIFICATION": {
     "10001": "Notification not found"

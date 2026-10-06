@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate, useParams } from 'react-router'
-import { LuListMusic, LuPencil, LuTrash2 } from 'react-icons/lu'
+import { LuListMusic, LuPencil, LuShuffle, LuTrash2 } from 'react-icons/lu'
 import { ActionMenu } from '@/components/ActionMenu'
 import { PlaylistCover } from '@/components/music/MusicCards'
 import { TrackList } from '@/components/music/TrackList'
+import { playerButton } from '@/components/music/ui'
 import { useToast } from '@/components/Toast'
 import { Modal, inputClass } from '@/pages/settings/components/shared'
 import {
@@ -14,9 +16,9 @@ import {
   useReorderMusicPlaylist,
 } from '@/hooks/stores/useMusic'
 import { useTranslation } from '@/hooks/useTranslation'
-import { formatTime } from '@/lib/music/format'
+import { coverColor } from '@/lib/music/color'
 import { useMusicStore } from '@/stores/music'
-import { DetailHeader, EmptyState, PlayButtons, Spinner } from './components/shared'
+import { DetailPage, EmptyState, Spinner } from './components/shared'
 import { errorText } from '@/lib/errors'
 
 export default function MusicPlaylistPage() {
@@ -39,7 +41,13 @@ export default function MusicPlaylistPage() {
   }, [playlist])
 
   if (isLoading) return <Spinner />
-  if (!playlist) return <EmptyState icon={<LuListMusic size={40} />} text={t('notFound')} />
+  if (!playlist) {
+    return (
+      <div className="px-6 pt-6">
+        <EmptyState icon={<LuListMusic size={40} />} text={t('notFound')} />
+      </div>
+    )
+  }
 
   const tracks = pendingOrder
     ? pendingOrder.flatMap((itemId) => playlist.tracks.find((tr) => tr.item_id === itemId) ?? [])
@@ -79,44 +87,62 @@ export default function MusicPlaylistPage() {
   }
 
   return (
-    <div className="space-y-8">
-      <DetailHeader
-        art={<PlaylistCover playlist={playlist} />}
-        eyebrow={t('labels.playlist')}
-        title={playlist.name}
-        meta={`${t('count.songs', { count: playlist.track_count })} · ${formatTime(playlist.duration)}`}
-      >
-        <PlayButtons
-          onPlay={() => playTracks(tracks)}
-          onShuffle={() =>
-            playTracks(tracks, Math.floor(Math.random() * tracks.length), { shuffle: true })
-          }
-          disabled={tracks.length === 0}
-          playLabel={t('actions.play')}
-          shuffleLabel={t('actions.shuffle')}
+    <DetailPage
+      kind={t('labels.playlist')}
+      title={playlist.name}
+      art={
+        <PlaylistCover
+          playlist={playlist}
+          sizes="232px"
+          className="w-full shadow-[0_4px_60px_rgb(0_0_0/0.5)]"
         />
-        <ActionMenu
-          items={[
-            {
-              label: t('actions.rename'),
-              icon: <LuPencil size={16} />,
-              onClick: () => setRenaming(playlist.name),
-            },
-            {
-              label: t('actions.delete'),
-              icon: <LuTrash2 size={16} />,
-              onClick: deletePlaylist,
-              danger: true,
-            },
-          ]}
-        />
-      </DetailHeader>
-
+      }
+      meta={[
+        t('album.length', {
+          songs: t('count.songs', { count: playlist.track_count }),
+          minutes: Math.round(playlist.duration / 60),
+        }),
+      ]}
+      color={coverColor(playlist.covers[0])}
+      playing={false}
+      onPlay={tracks.length > 0 ? () => playTracks(tracks) : undefined}
+      actions={
+        <>
+          <button
+            onClick={() =>
+              playTracks(tracks, Math.floor(Math.random() * tracks.length), { shuffle: true })
+            }
+            disabled={tracks.length === 0}
+            aria-label={t('actions.shuffle')}
+            title={t('actions.shuffle')}
+            className={playerButton(false, 'h-9 w-9')}
+          >
+            <LuShuffle size={28} />
+          </button>
+          <ActionMenu
+            size={24}
+            items={[
+              {
+                label: t('actions.rename'),
+                icon: <LuPencil size={16} />,
+                onClick: () => setRenaming(playlist.name),
+              },
+              {
+                label: t('actions.delete'),
+                icon: <LuTrash2 size={16} />,
+                onClick: deletePlaylist,
+                danger: true,
+              },
+            ]}
+          />
+        </>
+      }
+    >
       {tracks.length === 0 ? (
         <EmptyState icon={<LuListMusic size={40} />} text={t('playlist.empty')} />
       ) : (
-        <div className="space-y-2">
-          <p className="hidden px-3 text-xs text-fog-500 lg:block">{t('playlist.dragHint')}</p>
+        <>
+          <p className="mb-2 hidden px-3 text-xs text-fog-500 lg:block">{t('playlist.dragHint')}</p>
           <TrackList
             tracks={tracks}
             onPlay={(i) => playTracks(tracks, i)}
@@ -135,29 +161,34 @@ export default function MusicPlaylistPage() {
               },
             ]}
           />
-        </div>
+        </>
       )}
 
-      {renaming !== null && (
-        <Modal title={t('actions.rename')} onClose={() => setRenaming(null)}>
-          <form onSubmit={saveName} className="flex gap-2">
-            <input
-              value={renaming}
-              onChange={(e) => setRenaming(e.target.value)}
-              maxLength={200}
-              className={inputClass}
-              autoFocus
-            />
-            <button
-              type="submit"
-              disabled={!renaming.trim() || rename.isPending}
-              className="shrink-0 rounded bg-crimson-500 px-4 text-sm font-semibold text-white hover:bg-crimson-600 disabled:opacity-40"
-            >
-              {t('actions.save')}
-            </button>
-          </form>
-        </Modal>
-      )}
-    </div>
+      {/* Portal: the modal must cover the whole window, not the page panel. */}
+      {renaming !== null &&
+        createPortal(
+          <div className="relative z-[70]">
+            <Modal title={t('actions.rename')} onClose={() => setRenaming(null)}>
+              <form onSubmit={saveName} className="flex gap-2">
+                <input
+                  value={renaming}
+                  onChange={(e) => setRenaming(e.target.value)}
+                  maxLength={200}
+                  className={inputClass}
+                  autoFocus
+                />
+                <button
+                  type="submit"
+                  disabled={!renaming.trim() || rename.isPending}
+                  className="shrink-0 rounded bg-crimson-500 px-4 text-sm font-semibold text-white hover:bg-crimson-600 disabled:opacity-40"
+                >
+                  {t('actions.save')}
+                </button>
+              </form>
+            </Modal>
+          </div>,
+          document.body,
+        )}
+    </DetailPage>
   )
 }

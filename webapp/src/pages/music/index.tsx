@@ -1,21 +1,27 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { LuSearch, LuX } from 'react-icons/lu'
+import { Chip } from '@/components/music/ui'
+import { useScrolledPast } from '@/hooks/useMusicPage'
 import { useTranslation } from '@/hooks/useTranslation'
 import { AlbumsTab } from './components/AlbumsTab'
+import { AllView } from './components/AllView'
 import { ArtistsTab } from './components/ArtistsTab'
+import { HistoryTab } from './components/HistoryTab'
 import { PlaylistsTab } from './components/PlaylistsTab'
 import { SongsTab } from './components/SongsTab'
+import { pageHead } from './components/shared'
 
-const TABS = ['albums', 'artists', 'songs', 'playlists'] as const
+const TABS = ['all', 'albums', 'artists', 'songs', 'playlists', 'history'] as const
 type Tab = (typeof TABS)[number]
 
 export default function MusicPage() {
   const { t } = useTranslation('music')
   const [params, setParams] = useSearchParams()
-  const tab: Tab = TABS.find((x) => x === params.get('tab')) ?? 'albums'
+  const tab: Tab = TABS.find((x) => x === params.get('tab')) ?? 'all'
   const search = params.get('q') ?? ''
   const [query, setQuery] = useState(search)
+  const scrolled = useScrolledPast(8)
 
   // Typing updates the URL (and the lists) once it pauses.
   useEffect(() => {
@@ -35,57 +41,66 @@ export default function MusicPage() {
 
   const selectTab = (next: Tab) =>
     setParams((p) => {
-      p.set('tab', next)
+      if (next === 'all') p.delete('tab')
+      else p.set('tab', next)
       return p
     })
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-3xl font-bold text-white">{t('title')}</h1>
-        {tab !== 'playlists' && (
-          <div className="relative w-full sm:w-72">
-            <LuSearch
-              size={16}
-              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-fog-500"
-            />
+    <>
+      <header className={`${pageHead} ${scrolled ? 'music-head-scrolled' : ''}`}>
+        <h1 className="sr-only">{t('title')}</h1>
+        <div
+          role="tablist"
+          className="flex min-w-0 gap-2 overflow-x-auto [scrollbar-width:none] @max-[600px]/main:[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]"
+        >
+          {TABS.map((x) => (
+            <Chip
+              key={x}
+              role="tab"
+              aria-selected={tab === x}
+              selected={tab === x}
+              onClick={() => selectTab(x)}
+            >
+              {t(`tabs.${x}`)}
+            </Chip>
+          ))}
+        </div>
+        {tab !== 'playlists' && tab !== 'history' && (
+          // On a narrow page the box folds into an icon until it is used.
+          <label className="ml-auto flex h-10 w-[260px] shrink-0 cursor-text items-center gap-2 rounded-full bg-ink-200 px-3.5 text-fog-500 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.1)] transition-[width] duration-200 focus-within:text-white focus-within:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.3)] @max-[840px]/main:w-10 @max-[840px]/main:cursor-pointer @max-[840px]/main:px-[11px] @max-[840px]/main:focus-within:w-[220px] @max-[840px]/main:focus-within:px-3.5 @max-[840px]/main:has-[input:not(:placeholder-shown)]:w-[220px] @max-[840px]/main:has-[input:not(:placeholder-shown)]:px-3.5">
+            <LuSearch size={18} className="shrink-0" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t('search')}
-              className="w-full rounded-full bg-ink-200 py-2 pl-9 pr-9 text-sm text-white outline-none ring-1 ring-white/10 transition-all placeholder:text-fog-500 focus:ring-white/30"
+              aria-label={t('search')}
+              className="w-0 min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-fog-500"
             />
             {query && (
               <button
                 onClick={() => setQuery('')}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-fog-500 hover:text-white"
-                aria-label="Clear"
+                className="shrink-0 text-fog-500 hover:text-white"
+                aria-label={t('clearSearch')}
               >
                 <LuX size={16} />
               </button>
             )}
-          </div>
+          </label>
         )}
-      </div>
+      </header>
 
-      <div className="flex gap-2 overflow-x-auto">
-        {TABS.map((x) => (
-          <button
-            key={x}
-            onClick={() => selectTab(x)}
-            className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
-              tab === x ? 'bg-white text-black' : 'bg-ink-200 text-fog-700 hover:bg-ink-300'
-            }`}
-          >
-            {t(`tabs.${x}`)}
-          </button>
-        ))}
-      </div>
-
-      {tab === 'albums' && <AlbumsTab search={search} />}
-      {tab === 'artists' && <ArtistsTab search={search} />}
-      {tab === 'songs' && <SongsTab search={search} />}
-      {tab === 'playlists' && <PlaylistsTab />}
-    </div>
+      {tab === 'all' ? (
+        <AllView search={search} />
+      ) : (
+        <section className="mt-1 px-6 @max-[600px]/main:px-4">
+          {tab === 'albums' && <AlbumsTab search={search} />}
+          {tab === 'artists' && <ArtistsTab search={search} />}
+          {tab === 'songs' && <SongsTab search={search} />}
+          {tab === 'playlists' && <PlaylistsTab />}
+          {tab === 'history' && <HistoryTab />}
+        </section>
+      )}
+    </>
   )
 }

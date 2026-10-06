@@ -101,7 +101,10 @@
     "10008": "Hãy chọn ít nhất một bài hát",
     "10009": "Không tìm thấy một số bài hát",
     "10010": "Playlist đã thay đổi. Hãy tải lại rồi thử lại.",
-    "10011": "Định dạng âm thanh không được hỗ trợ"
+    "10011": "Định dạng âm thanh không được hỗ trợ",
+    "10012": "Không tải được lời bài hát. Hãy thử lại sau.",
+    "10013": "Không tải được danh sách EQ tai nghe. Hãy thử lại sau.",
+    "10014": "Không tìm thấy tai nghe này"
   },
   "NOTIFICATION": {
     "10001": "Không tìm thấy thông báo"

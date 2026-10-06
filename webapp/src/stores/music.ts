@@ -2,12 +2,17 @@ import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
 import { resolveImageUrl } from '@velox/shared/lib/image'
 import * as audio from '@/lib/music/audio'
-import { clearStreamKey, streamUrl } from '@/lib/music/stream'
+import * as history from '@/lib/music/history'
+import { linear, replayGain, type AppliedGain } from '@/lib/music/replaygain'
+import { clearStreamKey, needsTranscode, streamUrl } from '@/lib/music/stream'
+import { audioEffects, useAudioSettings } from '@/stores/audioSettings'
 import { useAuthStore } from '@/stores/auth'
 import type { MusicTrack } from '@/types/music'
 
 export type RepeatMode = 'off' | 'all' | 'one'
-export type NowPlayingView = 'lyrics' | 'queue'
+export type NowPlayingView = 'lyrics' | 'queue' | 'audio'
+// The panel beside the music pages: what is playing, or the queue.
+export type SidePanel = 'now' | 'queue'
 
 // QueueEntry wraps a track with an id of its own: the same track can sit in
 // the queue twice.
@@ -26,7 +31,11 @@ interface MusicState {
   isPlaying: boolean
   buffering: boolean
   failed: boolean // the current track couldn't be played
+  converted: boolean // the current track streams as the server's FLAC copy
+  gain: AppliedGain | null // ReplayGain of the current track
+  stopAfterTrack: boolean // sleep timer: pause when the current track ends
   nowPlaying: NowPlayingView | null // full-screen player, null when closed
+  side: SidePanel | null // closed: null
 
   playTracks: (tracks: MusicTrack[], start?: number, opts?: { shuffle?: boolean }) => void
   playNext: (tracks: MusicTrack[]) => void
@@ -42,6 +51,8 @@ interface MusicState {
   setVolume: (volume: number) => void
   toggleMute: () => void
   setNowPlaying: (view: NowPlayingView | null) => void
+  setSide: (side: SidePanel | null) => void
+  setStopAfterTrack: (on: boolean) => void
   reset: () => void
 }
 
@@ -76,7 +87,12 @@ export const useMusicStore = create<MusicState>()(
       isPlaying: false,
       buffering: false,
       failed: false,
+      converted: false,
+      gain: null,
+      stopAfterTrack: false,
       nowPlaying: null,
+      // Below 1280px the page would be left too narrow beside it.
+      side: window.matchMedia('(min-width: 1280px)').matches ? 'now' : null,
 
       playTracks: (tracks, start = 0, opts = {}) => {
         if (tracks.length === 0) return
@@ -207,12 +223,23 @@ export const useMusicStore = create<MusicState>()(
 
       setNowPlaying: (nowPlaying) => set({ nowPlaying }),
 
+      setSide: (side) => set({ side }),
+
+      setStopAfterTrack: (stopAfterTrack) => set({ stopAfterTrack }),
+
       reset: () => {
         loadSeq++
         loadedQid = null
         audio.stop()
         clearStreamKey()
-        set({ queue: [], index: -1, unshuffled: null, isPlaying: false, nowPlaying: null })
+        set({
+          queue: [],
+          index: -1,
+          unshuffled: null,
+          isPlaying: false,
+          nowPlaying: null,
+          stopAfterTrack: false,
+        })
         useMusicProgress.setState({ time: 0, duration: 0 })
         if ('mediaSession' in navigator) navigator.mediaSession.metadata = null
       },
@@ -237,6 +264,7 @@ export const useMusicStore = create<MusicState>()(
         repeat: s.repeat,
         volume: s.volume,
         muted: s.muted,
+        side: s.side,
       }),
     },
   ),
@@ -246,8 +274,9 @@ let loadSeq = 0 // invalidates loads still waiting for a stream URL
 let loadedQid: number | null = null // queue entry the engine holds
 let flacRetry = false // the current track already fell back to a FLAC copy
 
-// loadCurrent sends the current queue entry to the audio engine.
-async function loadCurrent(autoplay = true, startAt = 0, forceFlac = false) {
+// loadCurrent sends the current queue entry to the audio engine. With
+// crossfade (seconds), the track playing fades out as it fades in.
+async function loadCurrent(autoplay = true, startAt = 0, forceFlac = false, crossfade = 0) {
   const { queue, index } = useMusicStore.getState()
   const entry = queue[index]
   const seq = ++loadSeq
@@ -266,30 +295,83 @@ async function loadCurrent(autoplay = true, startAt = 0, forceFlac = false) {
     return
   }
   if (seq !== loadSeq) return
+  if (loadedQid !== entry.qid) history.startListening(entry.track)
   loadedQid = entry.qid
+  const gain = gainAt(index)
+  useMusicStore.setState({ converted: forceFlac || needsTranscode(entry.track), gain })
   const { volume, muted } = useMusicStore.getState()
   audio.setVolume(volume, muted)
-  audio.load(url, startAt, autoplay)
+  audio.load(url, startAt, autoplay, linear(gain), crossfade)
   updateMediaSession(entry.track)
   preloadNext()
 }
 
+// gainAt is the ReplayGain of the queue entry at index.
+function gainAt(index: number): AppliedGain | null {
+  const { queue } = useMusicStore.getState()
+  return replayGain(queue[index].track, [queue[index - 1]?.track, queue[index + 1]?.track])
+}
+
+// upcomingIndex is the queue entry that plays when the current one ends,
+// or -1 when none does.
+function upcomingIndex(): number {
+  const { queue, index, repeat } = useMusicStore.getState()
+  if (repeat === 'one' || index < 0) return -1
+  if (index + 1 < queue.length) return index + 1
+  return repeat === 'all' ? 0 : -1
+}
+
 // preloadNext buffers the track that plays after the current one ends.
 async function preloadNext() {
-  const { queue, index, repeat } = useMusicStore.getState()
-  let upcoming: MusicTrack | null = null
-  if (repeat !== 'one' && index >= 0) {
-    if (index + 1 < queue.length) upcoming = queue[index + 1].track
-    else if (repeat === 'all') upcoming = queue[0].track
-  }
+  const { queue } = useMusicStore.getState()
+  const upcoming = upcomingIndex()
   const seq = loadSeq
-  const url = upcoming ? await streamUrl(upcoming).catch(() => null) : null
-  if (seq === loadSeq) audio.preload(url)
+  const url = upcoming >= 0 ? await streamUrl(queue[upcoming].track).catch(() => null) : null
+  if (seq === loadSeq) audio.preload(url, upcoming >= 0 ? linear(gainAt(upcoming)) : 1)
 }
+
+// crossfadeNearEnd moves on to the next track early, fading into it, when
+// the track playing is about to end by itself. Tracks of one album follow
+// one another as they are: a live or classical album runs on without a gap.
+function crossfadeNearEnd(time: number, duration: number) {
+  const seconds = useAudioSettings.getState().crossfade
+  const { queue, index, isPlaying, stopAfterTrack } = useMusicStore.getState()
+  // Not while the engine still waits for the current entry (just skipped to).
+  if (!seconds || !isPlaying || stopAfterTrack || loadedQid !== queue[index]?.qid) return
+  const upcoming = upcomingIndex()
+  const next = queue[upcoming]?.track
+  if (!next || next.album_id === queue[index].track.album_id) return
+  // A short track fades for half its length at most.
+  const length = Math.min(seconds, duration / 2, next.duration / 2)
+  if (length <= 0 || duration - time > length) return
+  useMusicStore.setState({ index: upcoming })
+  loadCurrent(true, 0, false, duration - time)
+}
+
+// Changed sound settings apply to the playing track right away.
+audio.setEffects(audioEffects(useAudioSettings.getState()))
+useAudioSettings.subscribe((s, prev) => {
+  audio.setEffects(audioEffects(s))
+  if (
+    s.replayGain === prev.replayGain &&
+    s.preamp === prev.preamp &&
+    s.preventClipping === prev.preventClipping
+  ) {
+    return
+  }
+  const { index } = useMusicStore.getState()
+  if (index < 0 || loadedQid === null) return
+  const gain = gainAt(index)
+  useMusicStore.setState({ gain })
+  audio.setGain(linear(gain))
+  preloadNext()
+})
 
 audio.setAudioEvents({
   onTime: (time, duration) => {
     useMusicProgress.setState({ time, duration })
+    if (useMusicStore.getState().isPlaying) history.heard(time)
+    crossfadeNearEnd(time, duration)
     if ('mediaSession' in navigator && duration > 0 && time <= duration) {
       navigator.mediaSession.setPositionState({ duration, position: time, playbackRate: 1 })
     }
@@ -302,8 +384,22 @@ audio.setAudioEvents({
   },
   onBuffering: (buffering) => useMusicStore.setState({ buffering }),
   onEnded: () => {
-    const { queue, index, repeat } = useMusicStore.getState()
+    const { queue, index, repeat, stopAfterTrack } = useMusicStore.getState()
+    // The queue already moved on (a skip or a crossfade) and its track loads.
+    if (loadedQid !== queue[index]?.qid) return
+    if (stopAfterTrack) {
+      // Sleep timer: stop here, ready to go on with what comes next.
+      useMusicStore.setState({ stopAfterTrack: false })
+      if (repeat !== 'one' && (index + 1 < queue.length || repeat === 'all')) {
+        useMusicStore.setState({ index: (index + 1) % queue.length })
+        loadCurrent(false)
+      } else {
+        audio.seek(0)
+      }
+      return
+    }
     if (repeat === 'one') {
+      history.startListening(queue[index].track)
       audio.seek(0)
       audio.play()
     } else if (index + 1 < queue.length || repeat === 'all') {

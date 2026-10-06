@@ -22,8 +22,42 @@ export interface MusicAlbum {
   genre: string
   track_count: number
   duration: number
+  quality: '' | MusicQuality // the best of its tracks
   cover: ImageResource | null
   created_at: string
+}
+
+// The volume change that plays a track as loud as any other, alone or as part
+// of its album. Gains in dB; peaks linear (1 = full scale, 0 = unknown).
+export type EqFilterType = 'peaking' | 'lowshelf' | 'highshelf'
+
+// One band of a parametric equalizer.
+export interface EqFilter {
+  type: EqFilterType
+  freq: number // Hz
+  gain: number // dB
+  q: number
+}
+
+// A headphone with an EQ profile (AutoEq).
+export interface Headphone {
+  name: string
+  source: string // who measured it
+  rig?: string // the measurement rig, for sources with several
+  path: string
+}
+
+export interface HeadphoneProfile {
+  name: string
+  preamp: number // dB; keeps the boosts from clipping
+  filters: EqFilter[]
+}
+
+export interface MusicReplayGain {
+  track_gain: number
+  track_peak: number
+  album_gain: number
+  album_peak: number
 }
 
 export interface MusicTrack {
@@ -48,6 +82,12 @@ export interface MusicTrack {
   channels: number
   file_size: number
   cover: ImageResource | null
+  replaygain: MusicReplayGain | null
+  created_at: string
+  // The signed-in user's plays: history lists (sort recent / most_played),
+  // album and playlist pages. Absent when 0.
+  play_count?: number
+  last_played_at?: string
 }
 
 export interface MusicAlbumDetail extends MusicAlbum {
@@ -83,11 +123,16 @@ export interface MusicLyrics {
   lines: { time: number; text: string }[]
 }
 
+// MusicQuality filters lists by audio quality: lossless codecs, or hires
+// (lossless above CD quality).
+export type MusicQuality = 'lossless' | 'hires'
+
 export interface MusicListParams {
   library_id?: number
   artist_id?: number
   album_id?: number
   search?: string
+  quality?: MusicQuality
   sort?: string
   limit?: number
   offset?: number

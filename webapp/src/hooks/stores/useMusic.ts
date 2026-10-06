@@ -2,6 +2,8 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { api, nextPageOffset, type Page } from '@velox/shared/api'
 import { useLibraries } from '@/hooks/stores/useMedia'
 import type {
+  Headphone,
+  HeadphoneProfile,
   MusicAlbum,
   MusicAlbumDetail,
   MusicArtist,
@@ -40,6 +42,10 @@ const musicApi = {
   lyrics: (id: number) => api.get<MusicLyrics | null>(`/music/tracks/${id}/lyrics`),
   playlists: () => api.get<MusicPlaylist[]>('/music/playlists'),
   playlist: (id: number) => api.get<MusicPlaylistDetail>(`/music/playlists/${id}`),
+  headphones: (search: string) =>
+    api.get<Headphone[]>(`/music/autoeq?search=${encodeURIComponent(search)}`),
+  headphoneProfile: (path: string) =>
+    api.get<HeadphoneProfile>(`/music/autoeq/profile?path=${encodeURIComponent(path)}`),
 }
 
 export const musicKeys = {
@@ -52,6 +58,8 @@ export const musicKeys = {
   lyrics: (id: number) => [...musicKeys.all, 'lyrics', id] as const,
   playlists: () => [...musicKeys.all, 'playlists'] as const,
   playlist: (id: number) => [...musicKeys.all, 'playlist', id] as const,
+  headphones: (search: string) => [...musicKeys.all, 'headphones', search] as const,
+  headphoneProfile: (path: string) => [...musicKeys.all, 'headphoneProfile', path] as const,
 }
 
 function nextOffset<T>(lastPage: Page<T>, allPages: Page<T>[]) {
@@ -86,6 +94,30 @@ export function useMusicTracks(params: MusicListParams = {}) {
     initialPageParam: 0,
     getNextPageParam: nextOffset,
     staleTime: 60 * 1000,
+  })
+}
+
+// useMusicHistory lists the tracks the user played, most recent or most
+// played first. It refetches on every visit: plays are added while listening.
+export function useMusicHistory(sort: 'recent' | 'most_played') {
+  return useInfiniteQuery({
+    queryKey: musicKeys.tracks({ sort }),
+    queryFn: ({ pageParam }) => musicApi.tracks({ sort, offset: pageParam, limit: PAGE_SIZE }),
+    initialPageParam: 0,
+    getNextPageParam: nextOffset,
+    staleTime: 0,
+  })
+}
+
+export function useClearMusicHistory() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => api.delete('/music/plays'),
+    onSuccess: () => {
+      for (const sort of ['recent', 'most_played']) {
+        queryClient.invalidateQueries({ queryKey: musicKeys.tracks({ sort }) })
+      }
+    },
   })
 }
 
@@ -133,6 +165,29 @@ export function useMusicLyrics(trackId: number | undefined) {
   })
 }
 
+// useHeadphones searches the headphones that have an EQ profile (AutoEq).
+export function useHeadphones(search: string) {
+  return useQuery({
+    queryKey: musicKeys.headphones(search),
+    queryFn: () => musicApi.headphones(search),
+    enabled: search.length > 0,
+    staleTime: 60 * 60 * 1000,
+    placeholderData: (previous) => previous,
+  })
+}
+
+// useFetchHeadphoneProfile loads the EQ profile of a headphone found by
+// useHeadphones.
+export function useFetchHeadphoneProfile() {
+  const queryClient = useQueryClient()
+  return (path: string) =>
+    queryClient.fetchQuery({
+      queryKey: musicKeys.headphoneProfile(path),
+      queryFn: () => musicApi.headphoneProfile(path),
+      staleTime: Infinity,
+    })
+}
+
 export function useMusicPlaylists() {
   return useQuery({
     queryKey: musicKeys.playlists(),
@@ -147,6 +202,17 @@ export function useMusicPlaylist(id: number) {
     queryFn: () => musicApi.playlist(id),
     enabled: id > 0,
   })
+}
+
+// useFetchMusicPlaylist loads a playlist outside render, e.g. to play it from
+// its card.
+export function useFetchMusicPlaylist() {
+  const queryClient = useQueryClient()
+  return (id: number) =>
+    queryClient.fetchQuery({
+      queryKey: musicKeys.playlist(id),
+      queryFn: () => musicApi.playlist(id),
+    })
 }
 
 // Every playlist write refreshes the list (counts, covers) and the playlist.

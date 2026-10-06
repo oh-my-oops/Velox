@@ -1,28 +1,34 @@
 import { useState } from 'react'
 import { LuMusic, LuShuffle } from 'react-icons/lu'
 import { TrackList } from '@/components/music/TrackList'
-import { Select } from '@/components/ui/Select'
+import { PlayFab, SortMenu, pillButton } from '@/components/music/ui'
 import { fetchMusicTracks, useMusicTracks } from '@/hooks/stores/useMusic'
 import { useTranslation } from '@/hooks/useTranslation'
 import { useMusicStore } from '@/stores/music'
-import { EmptyState, LoadMore, Spinner } from './shared'
+import type { MusicQuality } from '@/types/music'
+import { EmptyState, LoadMore, QualityFilter, Spinner } from './shared'
 
 // Shuffle-all takes a random sample: the queue stays a sane size.
 const SHUFFLE_ALL_SIZE = 500
+const SORTS = ['title', 'artist', 'album', 'added'] as const
 
 export function SongsTab({ search }: { search: string }) {
   const { t } = useTranslation('music')
-  const [sort, setSort] = useState('title')
+  const [sort, setSort] = useState<(typeof SORTS)[number]>('title')
+  const [quality, setQuality] = useState<MusicQuality>()
   const playTracks = useMusicStore((s) => s.playTracks)
   const { data, isLoading, hasNextPage, isFetchingNextPage, fetchNextPage } = useMusicTracks({
     search: search || undefined,
+    quality,
     sort,
   })
   const tracks = data?.pages.flatMap((p) => p.items) ?? []
+  const total = data?.pages[0]?.pagination?.total ?? tracks.length
 
   const shuffleAll = async () => {
     const sample = await fetchMusicTracks({
       search: search || undefined,
+      quality,
       sort: 'random',
       limit: SHUFFLE_ALL_SIZE,
     })
@@ -30,30 +36,35 @@ export function SongsTab({ search }: { search: string }) {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <button
-          onClick={shuffleAll}
-          disabled={tracks.length === 0}
-          className="flex items-center gap-2 rounded-full bg-crimson-500 px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-crimson-600 disabled:opacity-40"
-        >
+    <>
+      <div className="mb-4 flex flex-wrap items-center gap-2.5">
+        {tracks.length > 0 && (
+          <PlayFab
+            playing={false}
+            onClick={() => playTracks(tracks)}
+            label={t('actions.playAll')}
+            size="sm"
+          />
+        )}
+        <button onClick={shuffleAll} disabled={tracks.length === 0} className={pillButton}>
           <LuShuffle size={16} />
           {t('actions.shuffleAll')}
         </button>
-        <Select size="sm" value={sort} onChange={(e) => setSort(e.target.value)}>
-          {['title', 'artist', 'album', 'added'].map((s) => (
-            <option key={s} value={s}>
-              {t(`sort.${s}`)}
-            </option>
-          ))}
-        </Select>
+        <QualityFilter value={quality} onChange={setQuality} />
+        <span className="text-[13px] text-fog-600">{t('count.songs', { count: total })}</span>
+        <span className="flex-1" />
+        <SortMenu
+          value={sort}
+          options={SORTS.map((s) => ({ value: s, label: t(`sort.${s}`) }))}
+          onChange={setSort}
+        />
       </div>
       {isLoading ? (
         <Spinner />
       ) : tracks.length === 0 ? (
         <EmptyState
           icon={<LuMusic size={40} />}
-          text={search ? t('empty.search') : t('empty.library')}
+          text={search || quality ? t('empty.search') : t('empty.library')}
         />
       ) : (
         <>
@@ -66,6 +77,6 @@ export function SongsTab({ search }: { search: string }) {
           />
         </>
       )}
-    </div>
+    </>
   )
 }

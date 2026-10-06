@@ -1,22 +1,33 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router'
-import { LuChevronDown } from 'react-icons/lu'
-import { resolveImageUrl } from '@velox/shared/lib/image'
+import { LuChevronDown, LuCirclePlus } from 'react-icons/lu'
+import { ActionMenu } from '@/components/ActionMenu'
+import { AudioPanel } from './AudioPanel'
+import { FormatButton } from './FormatInfo'
 import { LyricsView } from './LyricsView'
 import { MusicCover } from './MusicCover'
-import { PlaybackButtons, ProgressBar, VolumeControl } from './PlayerControls'
+import { PlaybackButtons, SeekBar, Times, VolumeControl } from './PlayerControls'
 import { QueueView } from './QueueView'
+import { SleepTimerButton } from './SleepTimerButton'
+import { Chip } from './ui'
+import { coverColor } from '@/lib/music/color'
+import { useTrackMenu } from '@/hooks/useTrackMenu'
 import { useTranslation } from '@/hooks/useTranslation'
 import { useMusicStore, type NowPlayingView } from '@/stores/music'
 
-// NowPlaying is the full-screen player: big cover and controls, with the
-// lyrics or the queue beside them.
+const VIEWS: NowPlayingView[] = ['lyrics', 'queue', 'audio']
+const VIEW_LABELS = { lyrics: 'player.lyrics', queue: 'player.queue', audio: 'player.audio' }
+
+// NowPlaying is the full-screen player, in the colour of the cover: the
+// cover and the controls, with the lyrics, the queue or the sound settings
+// below them (beside them on wide screens).
 export function NowPlaying() {
   const { t } = useTranslation('music')
   const view = useMusicStore((s) => s.nowPlaying)
   const setView = useMusicStore((s) => s.setNowPlaying)
   const track = useMusicStore((s) => s.queue[s.index]?.track)
   const failed = useMusicStore((s) => s.failed)
+  const { menu, addToPlaylist, modal } = useTrackMenu()
   const open = view !== null && !!track
 
   useEffect(() => {
@@ -34,94 +45,124 @@ export function NowPlaying() {
 
   if (view === null || !track) return null
   const close = () => setView(null)
-  const cover = resolveImageUrl(track.cover?.url)
-  const tab = (v: NowPlayingView, label: string) => (
-    <button
-      onClick={() => setView(v)}
-      className={`rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
-        view === v ? 'bg-white text-black' : 'bg-white/10 text-fog-700 hover:bg-white/20'
-      }`}
-    >
-      {label}
-    </button>
-  )
 
   return (
-    <div className="fixed inset-0 z-[60] flex flex-col overflow-y-auto bg-ink-50 lg:overflow-hidden">
-      {cover && (
-        <div aria-hidden className="pointer-events-none fixed inset-0 overflow-hidden">
-          <img
-            src={cover}
-            alt=""
-            className="h-full w-full scale-125 object-cover opacity-30 blur-3xl"
-          />
-        </div>
-      )}
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={t('player.nowPlaying')}
+      style={{ '--np-c': coverColor(track.cover) } as React.CSSProperties}
+      className="music-np fixed inset-0 z-[60] flex animate-[music-np-in_0.38s_cubic-bezier(0.2,0.8,0.2,1)] flex-col overflow-hidden bg-[#121212]"
+    >
+      <div aria-hidden className="music-np-bg absolute inset-0" />
 
-      <div className="relative flex items-center justify-between px-4 pb-2 pt-[max(env(safe-area-inset-top),0.75rem)] lg:px-8">
+      <header className="relative flex shrink-0 items-center gap-2 px-4 pb-1.5 pt-[max(env(safe-area-inset-top),14px)] sm:px-6">
         <button
           onClick={close}
-          className="p-2 text-fog-700 hover:text-white"
           aria-label={t('player.close')}
+          title={t('player.close')}
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-white/80 transition-colors hover:bg-white/7 hover:text-white"
         >
           <LuChevronDown size={28} />
         </button>
-        <p className="text-xs font-semibold uppercase tracking-widest text-fog-600">
-          {t('player.nowPlaying')}
-        </p>
-        <span className="w-11" />
-      </div>
+        <div className="min-w-0 flex-1 text-center leading-tight">
+          <span className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-white/72">
+            {t('player.playingFromAlbum')}
+          </span>
+          <Link
+            to={`/music/albums/${track.album_id}`}
+            onClick={close}
+            className="block truncate text-sm font-bold text-white hover:underline"
+          >
+            {track.album_title}
+          </Link>
+        </div>
+        <div className="grid h-11 w-11 shrink-0 place-items-center text-white/80">
+          <ActionMenu items={menu(track)} />
+        </div>
+      </header>
 
-      <div className="relative mx-auto grid w-full max-w-6xl flex-1 gap-8 px-6 pb-10 lg:min-h-0 lg:grid-cols-2 lg:px-10">
-        <section className="flex flex-col items-center justify-center gap-5">
+      <div className="relative min-h-0 flex-1 overflow-y-auto px-6 pb-8 pt-2 min-[900px]:mx-auto min-[900px]:grid min-[900px]:w-full min-[900px]:max-w-[1320px] min-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] min-[900px]:gap-16 min-[900px]:overflow-hidden min-[900px]:px-12 min-[900px]:pb-9">
+        <div className="mx-auto w-full max-w-[520px] min-[900px]:flex min-[900px]:min-h-0 min-[900px]:max-w-[clamp(260px,calc(100dvh-430px),480px)] min-[900px]:flex-col min-[900px]:justify-center">
           <MusicCover
             image={track.cover}
             alt={track.album_title}
-            sizes="(max-width: 1024px) 80vw, 440px"
-            className="w-full max-w-[min(440px,78vw)] shadow-2xl shadow-black/60"
+            sizes="(max-width: 900px) 90vw, 480px"
+            className="w-full !rounded-lg shadow-[0_24px_64px_rgb(0_0_0/0.55)]"
           />
-          <div className="w-full max-w-[440px] text-center lg:text-left">
-            <p className="truncate text-2xl font-bold text-white">{track.title}</p>
-            <p className="truncate text-fog-600">
+          <div className="mt-6 flex items-center gap-4">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[26px] font-extrabold leading-[1.2] tracking-[-0.02em] text-white">
+                {track.title}
+              </p>
               {track.artist_id ? (
                 <Link
                   to={`/music/artists/${track.artist_id}`}
                   onClick={close}
-                  className="hover:text-white hover:underline"
+                  className="mt-0.5 block truncate text-base text-white/72 hover:text-white hover:underline"
                 >
                   {track.artist_name}
                 </Link>
               ) : (
-                track.artist_name
+                <p className="mt-0.5 truncate text-base text-white/72">{track.artist_name}</p>
               )}
-              {' · '}
-              <Link
-                to={`/music/albums/${track.album_id}`}
-                onClick={close}
-                className="hover:text-white hover:underline"
-              >
-                {track.album_title}
-              </Link>
-            </p>
+            </div>
+            <button
+              onClick={() => addToPlaylist([track.id])}
+              aria-label={t('actions.addToPlaylist')}
+              title={t('actions.addToPlaylist')}
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-white/80 transition-colors hover:bg-white/7 hover:text-white"
+            >
+              <LuCirclePlus size={26} />
+            </button>
           </div>
-          <ProgressBar className="w-full max-w-[440px]" />
+          <div className="@container my-1.5 flex items-center justify-between gap-2">
+            <FormatButton
+              track={track}
+              onClick={() => setView('audio')}
+              chevron
+              className="-ml-2.5 min-w-0 text-white/72"
+            />
+            <SleepTimerButton />
+          </div>
+          <SeekBar thumb className="mt-1.5 w-full" />
+          <Times />
           <PlaybackButtons large />
-          {failed && <p className="text-sm text-crimson-500">{t('player.failed')}</p>}
-          <div className="hidden lg:block">
-            <VolumeControl />
+          {failed && (
+            <p className="mt-2 text-center text-sm text-crimson-500">{t('player.failed')}</p>
+          )}
+          {/* Phones have their own volume keys. */}
+          <div className="mt-3.5 hidden justify-center min-[600px]:flex">
+            <VolumeControl className="w-[140px]" />
           </div>
-        </section>
+        </div>
 
-        <section className="flex h-[70vh] flex-col lg:h-auto lg:min-h-0">
-          <div className="mb-3 flex gap-2">
-            {tab('lyrics', t('player.lyrics'))}
-            {tab('queue', t('player.queue'))}
+        <div className="mx-auto mt-7 flex w-full max-w-[520px] flex-col min-[900px]:m-0 min-[900px]:min-h-0 min-[900px]:max-w-none">
+          <div role="tablist" className="mb-3 flex gap-2">
+            {VIEWS.map((v) => (
+              <Chip
+                key={v}
+                role="tab"
+                aria-selected={view === v}
+                selected={view === v}
+                onClick={() => setView(v)}
+              >
+                {t(VIEW_LABELS[v])}
+              </Chip>
+            ))}
           </div>
-          <div className="min-h-0 flex-1 rounded-xl bg-black/25 p-3">
-            {view === 'lyrics' ? <LyricsView trackId={track.id} /> : <QueueView />}
+          <div className="relative h-[560px] overflow-hidden rounded-xl bg-black/28 shadow-[0_16px_40px_rgb(0_0_0/0.35)] min-[900px]:h-auto min-[900px]:min-h-0 min-[900px]:flex-1">
+            {view === 'lyrics' && <LyricsView key={track.id} trackId={track.id} />}
+            {view === 'queue' && (
+              <div className="h-full overflow-y-auto py-4 pl-6 pr-4 [scrollbar-width:none]">
+                <QueueView />
+              </div>
+            )}
+            {view === 'audio' && <AudioPanel track={track} />}
           </div>
-        </section>
+        </div>
       </div>
+      {modal}
     </div>
   )
 }

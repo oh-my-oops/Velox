@@ -82,7 +82,16 @@ class App:
             time.sleep(0.5)
 
     def click(self, xpath, timeout=20):
-        self.s('POST', f'/element/{self.find(xpath, timeout)}/click', {})
+        el = self.find(xpath, timeout)
+        # Wait until it stops moving: the full-screen player slides up.
+        rect = self.s('GET', f'/element/{el}/rect')
+        while True:
+            time.sleep(0.1)
+            now = self.s('GET', f'/element/{el}/rect')
+            if now == rect:
+                break
+            rect = now
+        self.s('POST', f'/element/{el}/click', {})
 
     def type(self, xpath, text):
         el = self.find(xpath)
@@ -134,7 +143,13 @@ def row(title):
 
 def playing(app, title, seconds):
     """Checks that exactly one <audio> plays `title` and moves on in real time."""
+    # In a fresh container the first play waits a second or two while
+    # GStreamer scans its plugins.
+    end = time.time() + 10
     first = app.js(AUDIO_STATE)
+    while not first and time.time() < end:
+        time.sleep(0.2)
+        first = app.js(AUDIO_STATE)
     time.sleep(seconds)
     now = app.js(AUDIO_STATE)
     if len(now) != 1 or now[0]['err']:

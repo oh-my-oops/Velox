@@ -10,7 +10,9 @@
     "albums": "Albums",
     "artists": "Artists",
     "songs": "Songs",
-    "playlists": "Playlists"
+    "playlists": "Playlists",
+    "history": "History",
+    "all": "All"
   },
   "search": "Search music...",
   "sort": {
@@ -21,16 +23,24 @@
     "added": "Recently added",
     "name": "Name"
   },
+  "quality": {
+    "lossless": "Lossless",
+    "hires": "Hi-Res",
+    "any": "Any format"
+  },
   "empty": {
     "library": "No music yet. An admin can add a Music library in Settings → Libraries.",
-    "search": "Nothing matches your search.",
-    "playlists": "No playlists yet. Add songs to a new playlist from any song's menu."
+    "search": "Nothing matches your search."
   },
   "count": {
     "songs_one": "{{count}} song",
     "songs_other": "{{count}} songs",
     "albums_one": "{{count}} album",
-    "albums_other": "{{count}} albums"
+    "albums_other": "{{count}} albums",
+    "artists_one": "{{count}} artist",
+    "artists_other": "{{count}} artists",
+    "playlists_one": "{{count}} playlist",
+    "playlists_other": "{{count}} playlists"
   },
   "actions": {
     "play": "Play",
@@ -46,23 +56,31 @@
     "delete": "Delete",
     "newPlaylist": "New playlist",
     "create": "Create",
-    "save": "Save"
+    "save": "Save",
+    "back": "Back",
+    "playAll": "Play all"
   },
   "album": {
-    "disc": "Disc {{n}}"
+    "disc": "Disc {{n}}",
+    "length": "{{songs}}, {{minutes}} min",
+    "duration": "{{minutes}} min {{seconds}} sec",
+    "released": "Released {{year}}",
+    "moreBy": "More by {{name}}"
   },
   "artist": {
     "albums": "Albums",
     "appearsOn": "Appears on",
     "readMore": "Read more",
-    "showLess": "Show less"
+    "showLess": "Show less",
+    "about": "About"
   },
   "playlist": {
     "namePlaceholder": "Playlist name",
     "deleteConfirm": "Delete the playlist \"{{name}}\"?",
     "added": "Added to {{name}}",
     "empty": "This playlist is empty. Add songs from any song's menu.",
-    "dragHint": "Drag songs to reorder"
+    "dragHint": "Drag songs to reorder",
+    "create": "Create a playlist"
   },
   "player": {
     "nowPlaying": "Now playing",
@@ -84,6 +102,130 @@
     "open": "Open player",
     "close": "Close",
     "remove": "Remove",
-    "failed": "Can't play this song"
+    "failed": "Can't play this song",
+    "retry": "Retry",
+    "audio": "Sound",
+    "bar": "Player",
+    "playingFromAlbum": "Playing from album"
+  },
+  "signal": {
+    "title": "Signal path",
+    "source": "Source",
+    "stream": "Stream",
+    "processing": "Processing",
+    "output": "Output",
+    "original": "Original file",
+    "converted": "Converted to FLAC by the server",
+    "none": "None",
+    "browser": "Browser audio output",
+    "system": "System audio output",
+    "stereo": "Stereo",
+    "mono": "Mono",
+    "channels": "{{count}} channels",
+    "replayGain": "ReplayGain {{gain}} ({{source}})",
+    "eq": "EQ ({{name}})",
+    "crossfeed": "Crossfeed ({{level}})",
+    "balance": "Balance ({{value}})"
+  },
+  "sleep": {
+    "title": "Sleep timer",
+    "minutes_one": "{{count}} minute",
+    "minutes_other": "{{count}} minutes",
+    "endOfTrack": "End of this song",
+    "off": "Turn off timer"
+  },
+  "history": {
+    "recent": "Recently played",
+    "mostPlayed": "Most played",
+    "clear": "Clear history",
+    "clearConfirm": "Clear your listening history? This can't be undone.",
+    "plays_one": "{{count}} play",
+    "plays_other": "{{count}} plays",
+    "empty": "Songs you listen to show up here."
+  },
+  "audio": {
+    "replayGain": {
+      "title": "ReplayGain",
+      "hint": "Plays every song at the same loudness, from the gain tags in the file or the server's own measurement.",
+      "off": "Off",
+      "track": "Track",
+      "album": "Album",
+      "auto": "Auto",
+      "autoHint": "Album gain while an album plays in order, track gain when songs are mixed.",
+      "preamp": "Preamp",
+      "preventClipping": "Prevent clipping",
+      "current": "This song: {{gain}} ({{source}})",
+      "noData": "No ReplayGain data for this song yet: it plays unchanged."
+    },
+    "crossfade": {
+      "title": "Crossfade",
+      "hint": "When a song ends by itself, the next one fades in as it fades out. Skipping changes songs at once, and songs of the same album follow one another as they are.",
+      "length": "Length",
+      "off": "Off",
+      "seconds": "{{count}} s"
+    },
+    "eq": {
+      "title": "Equalizer",
+      "hint": "Shapes the sound: by hand with 10 bands, or with the correction measured for your headphones (AutoEq).",
+      "bands": "10 bands",
+      "headphone": "Headphones",
+      "reset": "Reset",
+      "band": "{{freq}} Hz",
+      "preamp": "Preamp {{gain}}",
+      "search": "Search headphones, e.g. HD 650",
+      "searching": "Searching…",
+      "noResults": "No headphones found.",
+      "choose": "Find your headphone model to load its EQ.",
+      "change": "Change",
+      "cancel": "Cancel",
+      "measuredBy": "Measured by {{source}}",
+      "curve": "Equalizer curve"
+    },
+    "crossfeed": {
+      "title": "Crossfeed",
+      "hint": "For headphones: each ear also hears a little of the other side, as from speakers. Music panned hard to one side tires less.",
+      "off": "Off",
+      "light": "Light",
+      "medium": "Medium",
+      "strong": "Strong"
+    },
+    "channels": {
+      "title": "Channels",
+      "balance": "Balance",
+      "center": "Center",
+      "left": "Left {{pct}}%",
+      "right": "Right {{pct}}%",
+      "mono": "Mono",
+      "monoHint": "Both sides play the whole song, e.g. with a single earbud."
+    }
+  },
+  "clearSearch": "Clear search",
+  "home": {
+    "seeAll": "Show all",
+    "newest": "Recently added",
+    "artists": "Your artists",
+    "playlists": "Your playlists"
+  },
+  "library": {
+    "title": "Your library",
+    "clearFilter": "Clear filter",
+    "search": "Search your library",
+    "sortBy": "Sort by",
+    "recent": "Recents",
+    "toggleView": "Change view"
+  },
+  "table": {
+    "title": "Title",
+    "plays": "Plays",
+    "added": "Date added",
+    "duration": "Duration"
+  },
+  "side": {
+    "toggle": "Now playing view",
+    "queue": "Queue",
+    "expand": "Expand",
+    "aboutArtist": "About the artist",
+    "nextUp": "Next in queue",
+    "openQueue": "Open queue"
   }
 }

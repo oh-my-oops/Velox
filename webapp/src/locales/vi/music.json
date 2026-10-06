@@ -10,7 +10,9 @@
     "albums": "Album",
     "artists": "Nghệ sĩ",
     "songs": "Bài hát",
-    "playlists": "Playlist"
+    "playlists": "Playlist",
+    "history": "Lịch sử",
+    "all": "Tất cả"
   },
   "search": "Tìm nhạc...",
   "sort": {
@@ -21,14 +23,20 @@
     "added": "Mới thêm",
     "name": "Tên"
   },
+  "quality": {
+    "lossless": "Lossless",
+    "hires": "Hi-Res",
+    "any": "Mọi định dạng"
+  },
   "empty": {
     "library": "Chưa có nhạc. Quản trị viên có thể thêm thư viện Nhạc trong Cài đặt → Thư viện.",
-    "search": "Không tìm thấy kết quả.",
-    "playlists": "Chưa có playlist. Mở menu của một bài hát để thêm vào playlist mới."
+    "search": "Không tìm thấy kết quả."
   },
   "count": {
     "songs_other": "{{count}} bài hát",
-    "albums_other": "{{count}} album"
+    "albums_other": "{{count}} album",
+    "artists_other": "{{count}} nghệ sĩ",
+    "playlists_other": "{{count}} playlist"
   },
   "actions": {
     "play": "Phát",
@@ -44,23 +52,31 @@
     "delete": "Xoá",
     "newPlaylist": "Playlist mới",
     "create": "Tạo",
-    "save": "Lưu"
+    "save": "Lưu",
+    "back": "Quay lại",
+    "playAll": "Phát tất cả"
   },
   "album": {
-    "disc": "Đĩa {{n}}"
+    "disc": "Đĩa {{n}}",
+    "length": "{{songs}}, {{minutes}} phút",
+    "duration": "{{minutes}} phút {{seconds}} giây",
+    "released": "Phát hành năm {{year}}",
+    "moreBy": "Thêm từ {{name}}"
   },
   "artist": {
     "albums": "Album",
     "appearsOn": "Có mặt trong",
     "readMore": "Xem thêm",
-    "showLess": "Thu gọn"
+    "showLess": "Thu gọn",
+    "about": "Giới thiệu"
   },
   "playlist": {
     "namePlaceholder": "Tên playlist",
     "deleteConfirm": "Xoá playlist \"{{name}}\"?",
     "added": "Đã thêm vào {{name}}",
     "empty": "Playlist này đang trống. Mở menu của một bài hát để thêm vào.",
-    "dragHint": "Kéo thả để sắp xếp bài"
+    "dragHint": "Kéo thả để sắp xếp bài",
+    "create": "Tạo playlist"
   },
   "player": {
     "nowPlaying": "Đang phát",
@@ -82,6 +98,130 @@
     "open": "Mở trình phát",
     "close": "Đóng",
     "remove": "Xoá",
-    "failed": "Không phát được bài này"
+    "failed": "Không phát được bài này",
+    "retry": "Thử lại",
+    "audio": "Âm thanh",
+    "bar": "Trình phát",
+    "playingFromAlbum": "Đang phát từ album"
+  },
+  "signal": {
+    "title": "Đường tín hiệu",
+    "source": "Nguồn",
+    "stream": "Luồng phát",
+    "processing": "Xử lý",
+    "output": "Đầu ra",
+    "original": "File gốc",
+    "converted": "Server đổi sang FLAC",
+    "none": "Không",
+    "browser": "Âm thanh của trình duyệt",
+    "system": "Âm thanh của hệ thống",
+    "stereo": "Stereo",
+    "mono": "Mono",
+    "channels": "{{count}} kênh",
+    "replayGain": "ReplayGain {{gain}} ({{source}})",
+    "eq": "EQ ({{name}})",
+    "crossfeed": "Crossfeed ({{level}})",
+    "balance": "Cân bằng ({{value}})"
+  },
+  "sleep": {
+    "title": "Hẹn giờ tắt",
+    "minutes_one": "{{count}} phút",
+    "minutes_other": "{{count}} phút",
+    "endOfTrack": "Hết bài này",
+    "off": "Tắt hẹn giờ"
+  },
+  "history": {
+    "recent": "Nghe gần đây",
+    "mostPlayed": "Nghe nhiều nhất",
+    "clear": "Xoá lịch sử",
+    "clearConfirm": "Xoá lịch sử nghe của bạn? Không thể hoàn tác.",
+    "plays_one": "{{count}} lượt",
+    "plays_other": "{{count}} lượt",
+    "empty": "Bài bạn đã nghe sẽ hiện ở đây."
+  },
+  "audio": {
+    "replayGain": {
+      "title": "ReplayGain",
+      "hint": "Phát mọi bài to đều nhau, dựa vào tag trong file hoặc độ to server tự đo.",
+      "off": "Tắt",
+      "track": "Theo bài",
+      "album": "Theo album",
+      "auto": "Tự động",
+      "autoHint": "Theo album khi phát cả album theo thứ tự, theo bài khi trộn bài.",
+      "preamp": "Preamp",
+      "preventClipping": "Chống vỡ tiếng",
+      "current": "Bài này: {{gain}} ({{source}})",
+      "noData": "Bài này chưa có dữ liệu ReplayGain: phát nguyên âm lượng."
+    },
+    "crossfade": {
+      "title": "Crossfade",
+      "hint": "Khi một bài tự hết, bài sau to dần lên trong lúc bài trước nhỏ dần. Bấm chuyển bài thì đổi ngay; các bài liền nhau của cùng album vẫn phát liền mạch.",
+      "length": "Độ dài",
+      "off": "Tắt",
+      "seconds": "{{count}} giây"
+    },
+    "eq": {
+      "title": "Bộ cân bằng (EQ)",
+      "hint": "Chỉnh màu âm: tự kéo 10 băng tần, hoặc dùng bộ chỉnh đã đo sẵn cho tai nghe của bạn (AutoEq).",
+      "bands": "10 băng",
+      "headphone": "Theo tai nghe",
+      "reset": "Đặt lại",
+      "band": "{{freq}} Hz",
+      "preamp": "Preamp {{gain}}",
+      "search": "Tìm tai nghe, ví dụ HD 650",
+      "searching": "Đang tìm…",
+      "noResults": "Không tìm thấy tai nghe nào.",
+      "choose": "Tìm mẫu tai nghe của bạn để nạp EQ.",
+      "change": "Đổi",
+      "cancel": "Huỷ",
+      "measuredBy": "Đo bởi {{source}}",
+      "curve": "Đường EQ"
+    },
+    "crossfeed": {
+      "title": "Crossfeed",
+      "hint": "Cho tai nghe: mỗi tai nghe thêm một chút tiếng bên kia, như khi nghe loa. Nhạc tách hẳn một bên đỡ mệt tai.",
+      "off": "Tắt",
+      "light": "Nhẹ",
+      "medium": "Vừa",
+      "strong": "Mạnh"
+    },
+    "channels": {
+      "title": "Kênh âm thanh",
+      "balance": "Cân bằng",
+      "center": "Giữa",
+      "left": "Trái {{pct}}%",
+      "right": "Phải {{pct}}%",
+      "mono": "Mono",
+      "monoHint": "Hai bên đều phát đủ cả bài, ví dụ khi chỉ đeo một bên tai nghe."
+    }
+  },
+  "clearSearch": "Xoá tìm kiếm",
+  "home": {
+    "seeAll": "Xem tất cả",
+    "newest": "Mới thêm vào thư viện",
+    "artists": "Nghệ sĩ của bạn",
+    "playlists": "Playlist của bạn"
+  },
+  "library": {
+    "title": "Thư viện",
+    "clearFilter": "Bỏ lọc",
+    "search": "Tìm trong thư viện",
+    "sortBy": "Sắp xếp",
+    "recent": "Gần đây",
+    "toggleView": "Đổi kiểu xem"
+  },
+  "table": {
+    "title": "Tiêu đề",
+    "plays": "Lượt nghe",
+    "added": "Ngày thêm",
+    "duration": "Thời lượng"
+  },
+  "side": {
+    "toggle": "Khung đang phát",
+    "queue": "Hàng đợi",
+    "expand": "Mở rộng",
+    "aboutArtist": "Về nghệ sĩ",
+    "nextUp": "Bài tiếp theo",
+    "openQueue": "Mở hàng đợi"
   }
 }
