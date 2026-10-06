@@ -1,0 +1,9 @@
+{
+  "label": "default",
+  "root": ".",
+  "platform": "web",
+  "builtFrom": {
+    "commit": "d4e79f87f78033d3ead2b3378c3a4c2c2a206997",
+    "at": "2026-10-05T19:17:54.685Z"
+  }
+}

@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Music Web</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Figtree:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="../systems/default/tokens.css">
+  <link rel="stylesheet" href="../systems/default/kit/app.css">
+  <style>
+    :root {
+      --accent: #e50a1e;
+      --bg: #121212;
+      --tint: 55%;
+      --radius: 6px;
+      --card: 176px;
+      --font: Inter, sans-serif;
+    }
+  </style>
+  <link rel="stylesheet" href="web.css">
+</head>
+<body>
+  <div class="app" id="app">
+    <!-- Navbar (webapp/src/components/Navbar.tsx) -->
+    <header class="fixed top-0 left-0 right-0 z-50 transition-all duration-300 bg-gradient-to-b from-black/70 to-transparent">
+      <div class="mx-auto max-w-[1600px] px-4 sm:px-6 lg:px-10">
+        <div class="flex h-[72px] items-center justify-between gap-4">
+          <div class="flex min-w-0 items-center gap-8">
+            <a class="font-extrabold uppercase tracking-[0.22em] text-crimson-500 transition-opacity hover:opacity-90 text-[22px] shrink-0">Velox</a>
+            <nav class="hidden items-center gap-7 lg:flex" aria-label="Điều hướng chính">
+              <a class="relative inline-flex items-center gap-2 whitespace-nowrap pb-1 text-sm font-medium tracking-[0.02em] transition-colors text-fog-500 hover:text-white"><span>Trang chủ</span></a>
+              <a class="relative inline-flex items-center gap-2 whitespace-nowrap pb-1 text-sm font-medium tracking-[0.02em] transition-colors text-fog-500 hover:text-white"><span>Phim lẻ</span></a>
+              <a class="relative inline-flex items-center gap-2 whitespace-nowrap pb-1 text-sm font-medium tracking-[0.02em] transition-colors text-fog-500 hover:text-white"><span>Phim bộ</span></a>
+              <a class="relative inline-flex items-center gap-2 whitespace-nowrap pb-1 text-sm font-medium tracking-[0.02em] transition-colors tab-active text-white" aria-current="page"><span>Âm nhạc</span></a>
+              <a class="relative inline-flex items-center gap-2 whitespace-nowrap pb-1 text-sm font-medium tracking-[0.02em] transition-colors text-fog-500 hover:text-white"><span class="live-dot h-1.5 w-1.5 rounded-full bg-crimson-500"></span><span>Truyền hình</span></a>
+              <a class="relative inline-flex items-center gap-2 whitespace-nowrap pb-1 text-sm font-medium tracking-[0.02em] transition-colors text-fog-500 hover:text-white"><span>Duyệt phim</span></a>
+            </nav>
+          </div>
+          <div class="flex shrink-0 items-center gap-2 sm:gap-3">
+            <div class="flex items-center gap-1 sm:gap-2">
+              <button class="relative p-1.5 text-gray-300 transition-colors hover:text-white sm:p-2" aria-label="Thông báo" data-icon="bell" data-size="20"></button>
+              <button class="flex h-11 w-11 items-center justify-center rounded-sm bg-ink-200/80 text-fog-700 shadow-card transition-colors hover:bg-ink-300 hover:text-white" aria-label="Tìm kiếm" data-icon="search" data-size="18"></button>
+            </div>
+            <button class="flex items-center gap-2 text-sm font-medium text-white transition-opacity hover:opacity-90" aria-label="Tài khoản">
+              <span class="flex h-11 w-11 items-center justify-center rounded-sm bg-crimson-500 text-sm font-bold shadow-card">T</span>
+              <span class="hidden text-fog-600 sm:block" data-icon="chevron-down" data-size="14"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <!-- Your library -->
+      <aside class="panel lib" aria-label="Thư viện">
+        <div class="lib-top">
+          <button class="lib-title" title="Thư viện" data-icon="library"><span>Thư viện</span></button>
+          <button class="icon-btn" aria-label="Tạo playlist" title="Tạo playlist" data-icon="plus" data-size="20"></button>
+        </div>
+        <div class="lib-chips" id="lib-chips"></div>
+        <div class="lib-tools">
+          <button class="icon-btn" aria-label="Tìm trong thư viện" data-icon="search" data-size="18"></button>
+          <button class="sort-btn">Gần đây<span data-icon="list" data-size="16"></span></button>
+        </div>
+        <div class="lib-list" id="lib-list"></div>
+      </aside>
+
+      <!-- Music home and album pages -->
+      <main class="panel main" id="main">
+        <div class="main-scroll" id="main-scroll">
+          <div class="main-tint" aria-hidden="true"></div>
+          <div class="main-body" id="main-body"></div>
+        </div>
+      </main>
+
+      <!-- Now playing view / queue -->
+      <aside class="panel side" id="side" aria-label="Đang phát"></aside>
+    </div>
+
+    <!-- Player bar; a mini player above the tab bar on small screens -->
+    <footer class="bar" id="bar" aria-label="Trình phát">
+      <div class="bar-left">
+        <button class="bar-cover" id="bar-cover" data-act="open-np" aria-label="Mở trình phát"></button>
+        <div class="min0">
+          <a class="bar-title ellipsis link" id="bar-title" data-act="album"></a>
+          <a class="bar-artist ellipsis link" id="bar-artist"></a>
+        </div>
+        <button class="bc" aria-label="Thêm vào playlist" title="Thêm vào playlist" data-icon="circle-plus" data-size="18"></button>
+      </div>
+      <div class="bar-center">
+        <div class="bar-controls">
+          <button class="bc" id="bar-shuffle" data-act="shuffle" aria-label="Trộn bài" title="Trộn bài" data-icon="shuffle" data-size="18"></button>
+          <button class="bc" data-act="prev" aria-label="Bài trước" title="Bài trước" data-icon="skip-back" data-size="18" data-fill></button>
+          <button class="bar-play" id="bar-play" data-act="toggle"></button>
+          <button class="bc" data-act="next" aria-label="Bài tiếp" title="Bài tiếp" data-icon="skip-forward" data-size="18" data-fill></button>
+          <button class="bc" id="bar-repeat" data-act="repeat" aria-label="Lặp lại" title="Lặp lại"></button>
+        </div>
+        <div class="bar-progress">
+          <span class="num js-pos">0:00</span>
+          <div class="pbar" data-act="seek" role="slider" aria-label="Vị trí">
+            <div class="pbar-track"><div class="pbar-fill"></div></div>
+            <div class="pbar-thumb"></div>
+          </div>
+          <span class="num js-dur">0:00</span>
+        </div>
+      </div>
+      <div class="bar-right">
+        <button class="bc" id="bar-side" data-act="side" data-mode="now" aria-label="Khung đang phát" title="Khung đang phát" data-icon="panel-right" data-size="18"></button>
+        <button class="bc" data-act="lyrics" aria-label="Lời bài hát" title="Lời bài hát" data-icon="mic-vocal" data-size="18"></button>
+        <button class="bc" id="bar-queue" data-act="side" data-mode="queue" aria-label="Hàng đợi" title="Hàng đợi" data-icon="list-music" data-size="18"></button>
+        <div class="vol">
+          <button class="bc" aria-label="Âm lượng" title="Âm lượng" data-icon="volume-2" data-size="18"></button>
+          <div class="pbar" data-act="vol" role="slider" aria-label="Âm lượng">
+            <div class="pbar-track"><div class="pbar-fill" id="vol-fill"></div></div>
+            <div class="pbar-thumb" id="vol-thumb"></div>
+          </div>
+        </div>
+        <button class="bc" data-act="open-np" aria-label="Toàn màn hình" title="Toàn màn hình" data-icon="maximize-2" data-size="16"></button>
+      </div>
+      <div class="mini-progress" aria-hidden="true"><i id="mini-fill"></i></div>
+    </footer>
+
+    <!-- MobileTabBar (webapp/src/components/MobileTabBar.tsx), below lg only -->
+    <nav class="fixed inset-x-0 bottom-0 z-50 border-t border-white/5 bg-black/95 px-2 pb-[max(env(safe-area-inset-bottom),0.75rem)] pt-2 backdrop-blur-md lg:hidden" aria-label="Điều hướng">
+      <div class="mx-auto grid max-w-md gap-1 md:max-w-3xl grid-cols-6" id="tabbar"></div>
+    </nav>
+
+    <!-- Full-screen player -->
+    <section class="np" id="np" aria-label="Đang phát" aria-hidden="true">
+      <div class="np-bg" aria-hidden="true"></div>
+      <header class="np-bar">
+        <button class="icon-btn" data-act="close-np" aria-label="Thu nhỏ" title="Thu nhỏ" data-icon="chevron-down" data-size="28"></button>
+        <div class="np-from">
+          <span>Đang phát từ album</span>
+          <strong id="np-from"></strong>
+        </div>
+        <button class="icon-btn" aria-label="Tuỳ chọn khác" data-icon="ellipsis-vertical"></button>
+      </header>
+      <div class="np-body">
+        <div class="np-main">
+          <div class="np-cover" id="np-cover"></div>
+          <div class="np-title-row">
+            <div class="np-titles">
+              <h2 class="np-title" id="np-title"></h2>
+              <a class="np-artist link" id="np-artist"></a>
+            </div>
+            <button class="icon-btn" aria-label="Thêm vào playlist" title="Thêm vào playlist" data-icon="circle-plus" data-size="26"></button>
+          </div>
+          <div class="np-meta-row">
+            <button class="format" id="np-format"></button>
+            <button class="sleep"><span data-icon="clock" data-size="16"></span>Hẹn giờ tắt</button>
+          </div>
+          <div class="pbar seek" data-act="seek" role="slider" aria-label="Vị trí">
+            <div class="pbar-track"><div class="pbar-fill"></div></div>
+            <div class="pbar-thumb"></div>
+          </div>
+          <div class="times"><span class="js-pos">0:00</span><span class="js-dur">0:00</span></div>
+          <div class="controls">
+            <button class="ctl" id="np-shuffle" data-act="shuffle" aria-label="Trộn bài" data-icon="shuffle"></button>
+            <button class="ctl big" data-act="prev" aria-label="Bài trước" data-icon="skip-back" data-size="30" data-fill></button>
+            <button class="play-big" id="np-play" data-act="toggle"></button>
+            <button class="ctl big" data-act="next" aria-label="Bài tiếp" data-icon="skip-forward" data-size="30" data-fill></button>
+            <button class="ctl" id="np-repeat" data-act="repeat" aria-label="Lặp lại"></button>
+          </div>
+          <div class="np-vol">
+            <span data-icon="volume-2" data-size="18"></span>
+            <div class="pbar" data-act="vol" role="slider" aria-label="Âm lượng">
+              <div class="pbar-track"><div class="pbar-fill" id="np-vol-fill"></div></div>
+              <div class="pbar-thumb" id="np-vol-thumb"></div>
+            </div>
+          </div>
+        </div>
+        <aside class="np-side">
+          <div class="panel-tabs" id="panel-tabs" role="tablist"></div>
+          <div class="np-panel" id="np-panel"></div>
+        </aside>
+      </div>
+    </section>
+  </div>
+  <script src="data.js"></script>
+  <script src="web.js"></script>
+</body>
+</html>

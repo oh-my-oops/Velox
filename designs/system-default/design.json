@@ -1,0 +1,54 @@
+{
+  "title": "Default design system",
+  "kind": "page",
+  "entry": "index.html",
+  "createdAt": "2026-10-05T18:54:47.505Z",
+  "updatedAt": "2026-10-05T18:54:47.505Z",
+  "tweaks": [
+    {
+      "id": "accent",
+      "label": "Accent (crimson)",
+      "type": "color",
+      "var": "--accent",
+      "default": "#e50a1e"
+    },
+    {
+      "id": "accent-hover",
+      "label": "Accent hover",
+      "type": "color",
+      "var": "--accent-hover",
+      "default": "#c80918"
+    },
+    {
+      "id": "surface",
+      "label": "Card surface (ink-50)",
+      "type": "color",
+      "var": "--surface",
+      "default": "#0a0a0a"
+    },
+    {
+      "id": "card-radius",
+      "label": "Card radius (rounded-lg)",
+      "type": "range",
+      "var": "--card-radius",
+      "min": 0,
+      "max": 20,
+      "step": 1,
+      "unit": "px",
+      "default": 8
+    },
+    {
+      "id": "section-gap",
+      "label": "Showcase section spacing",
+      "type": "range",
+      "var": "--section-gap",
+      "min": 40,
+      "max": 160,
+      "step": 4,
+      "unit": "px",
+      "default": 88
+    }
+  ],
+  "system": "default",
+  "showcaseFor": "default"
+}

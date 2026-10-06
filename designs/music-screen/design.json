@@ -1,0 +1,83 @@
+{
+  "title": "Music Screen",
+  "kind": "page",
+  "entry": "index.html",
+  "createdAt": "2026-10-05T20:24:20.604Z",
+  "updatedAt": "2026-10-05T20:24:20.604Z",
+  "tweaks": [
+    {
+      "id": "accent",
+      "label": "Màu nhấn",
+      "type": "color",
+      "var": "--accent",
+      "default": "#e50a1e"
+    },
+    {
+      "id": "bg",
+      "label": "Màu nền",
+      "type": "color",
+      "var": "--bg",
+      "default": "#121212"
+    },
+    {
+      "id": "tint",
+      "label": "Độ đậm màu theo ảnh bìa",
+      "type": "range",
+      "var": "--tint",
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "default": 55
+    },
+    {
+      "id": "radius",
+      "label": "Bo góc ảnh bìa",
+      "type": "range",
+      "var": "--radius",
+      "min": 0,
+      "max": 20,
+      "step": 1,
+      "unit": "px",
+      "default": 6
+    },
+    {
+      "id": "card",
+      "label": "Cỡ thẻ album",
+      "type": "range",
+      "var": "--card",
+      "min": 140,
+      "max": 240,
+      "step": 4,
+      "unit": "px",
+      "default": 176
+    },
+    {
+      "id": "font",
+      "label": "Phông chữ",
+      "type": "select",
+      "var": "--font",
+      "options": [
+        {
+          "label": "Inter (Velox)",
+          "value": "Inter, sans-serif"
+        },
+        {
+          "label": "Figtree (giống Spotify)",
+          "value": "Figtree, sans-serif"
+        }
+      ],
+      "default": "Inter, sans-serif"
+    }
+  ],
+  "variants": [
+    {
+      "file": "index.html",
+      "label": "Android tablet"
+    },
+    {
+      "file": "variant-2.html",
+      "label": "Web & Desktop"
+    }
+  ]
+}
