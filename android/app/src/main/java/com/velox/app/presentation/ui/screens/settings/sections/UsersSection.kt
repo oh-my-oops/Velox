@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -25,6 +26,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -65,6 +67,7 @@ fun UsersSectionRoute(
     if (showAddUserDialog || editingUser != null) {
         UserDialog(
             user = editingUser,
+            isSelf = editingUser != null && editingUser?.id == uiState.currentUserId,
             onDismiss = {
                 showAddUserDialog = false
                 editingUser = null
@@ -72,6 +75,9 @@ fun UsersSectionRoute(
             onSave = { username, password, displayName, isAdmin ->
                 if (editingUser != null) {
                     viewModel.updateUser(editingUser!!.id, displayName, isAdmin)
+                    if (password.isNotEmpty()) {
+                        viewModel.resetUserPassword(editingUser!!.id, password)
+                    }
                 } else {
                     viewModel.createUser(username, password, displayName, isAdmin)
                 }
@@ -83,8 +89,14 @@ fun UsersSectionRoute(
 
     UsersSectionContent(
         uiState = uiState,
-        onAddClick = { showAddUserDialog = true },
-        onEditClick = { editingUser = it },
+        onAddClick = {
+            viewModel.clearMessages()
+            showAddUserDialog = true
+        },
+        onEditClick = {
+            viewModel.clearMessages()
+            editingUser = it
+        },
         onDeleteClick = { viewModel.deleteUser(it) },
     )
 }
@@ -116,6 +128,11 @@ internal fun UsersSectionContent(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(stringResource(R.string.action_add_user), fontWeight = FontWeight.SemiBold)
             }
+        }
+
+        // The dialogs close on Save, so a failed save shows here.
+        uiState.error?.let {
+            Text(it, color = NetflixRed, fontSize = 14.sp)
         }
 
         if (uiState.isLoading) {
@@ -268,6 +285,7 @@ internal fun UserTableRow(
 
 internal fun UserDialog(
     user: AdminUser?,
+    isSelf: Boolean,
     onDismiss: () -> Unit,
     onSave: (username: String, password: String, displayName: String, isAdmin: Boolean) -> Unit,
 ) {
@@ -275,6 +293,8 @@ internal fun UserDialog(
     var password by remember { mutableStateOf("") }
     var displayName by remember { mutableStateOf(user?.displayName ?: "") }
     var isAdmin by remember { mutableStateOf(user?.isAdmin ?: false) }
+    // Editing: the password field is optional and resets a forgotten password.
+    val newPasswordTooShort = user != null && password.isNotEmpty() && password.length < 8
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -294,6 +314,26 @@ internal fun UserDialog(
                         value = password,
                         onValueChange = { password = it },
                         label = { Text(stringResource(R.string.login_password)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = textFieldColors(),
+                    )
+                } else if (!isSelf) {
+                    // Your own password is changed under Profile, which asks for the current one.
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = { password = it },
+                        label = { Text(stringResource(R.string.user_reset_password)) },
+                        supportingText = {
+                            Text(
+                                stringResource(
+                                    if (newPasswordTooShort) R.string.error_user_10004 else R.string.user_reset_password_hint,
+                                ),
+                            )
+                        },
+                        isError = newPasswordTooShort,
+                        singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                         modifier = Modifier.fillMaxWidth(),
                         colors = textFieldColors(),
                     )
@@ -322,7 +362,7 @@ internal fun UserDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    if (username.isNotBlank() && displayName.isNotBlank() && (user != null || password.isNotBlank())) {
+                    if (username.isNotBlank() && displayName.isNotBlank() && (user != null || password.isNotBlank()) && !newPasswordTooShort) {
                         onSave(username, password, displayName, isAdmin)
                     }
                 },

@@ -150,6 +150,7 @@ func (app *serverApp) registerAdminUserRoutes(mux *http.ServeMux) {
 	mux.Handle("POST /api/users", middleware.RequireAdmin(http.HandlerFunc(app.handlers.user.Create)))
 	mux.Handle("PATCH /api/users/{id}", middleware.RequireAdmin(http.HandlerFunc(app.handlers.user.Update)))
 	mux.Handle("DELETE /api/users/{id}", middleware.RequireAdmin(http.HandlerFunc(app.handlers.user.Delete)))
+	mux.Handle("PUT /api/users/{id}/password", middleware.RequireAdmin(http.HandlerFunc(app.handlers.user.ResetPassword)))
 	mux.Handle("GET /api/users/{id}/library-access", middleware.RequireAdmin(http.HandlerFunc(app.handlers.user.GetLibraryAccess)))
 	mux.Handle("PUT /api/users/{id}/library-access", middleware.RequireAdmin(http.HandlerFunc(app.handlers.user.SetLibraryAccess)))
 	mux.Handle("GET /api/admin/fs/browse", middleware.RequireAdmin(http.HandlerFunc(handler.FSBrowse)))

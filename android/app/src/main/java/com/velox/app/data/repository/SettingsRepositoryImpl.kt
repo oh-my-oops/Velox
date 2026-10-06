@@ -343,6 +343,9 @@ class SettingsRepositoryImpl @Inject constructor(
     override suspend fun updateUserSafe(userId: Int, request: UpdateUserRequest) =
         safeApiCall({ api.getApi().updateUser(userId, request) }) { it }
 
+    override suspend fun resetUserPasswordSafe(userId: Int, request: ResetPasswordRequest) =
+        safeMessageCall { api.getApi().resetUserPassword(userId, request) }
+
     override suspend fun deleteUserSafe(userId: Int) =
         safeMessageCall { api.getApi().deleteUser(userId) }
 

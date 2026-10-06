@@ -110,6 +110,38 @@ func (h *UserHandler) Update(w http.ResponseWriter, r *http.Request) {
 	respondJSON(w, http.StatusOK, user)
 }
 
+type resetPasswordReq struct {
+	Password string `json:"password"`
+}
+
+// ResetPassword sets a new password for a user who forgot theirs and signs
+// them out everywhere (admin only)
+func (h *UserHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
+	id, err := parseID(r, "id")
+	if err != nil {
+		respondErr(w, r, apperror.Validation("id", "invalid id"))
+		return
+	}
+
+	var req resetPasswordReq
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		respondErr(w, r, apperror.Validation("body", "invalid request body"))
+		return
+	}
+
+	if req.Password == "" {
+		respondErr(w, r, apperror.Validation("password", "password is required"))
+		return
+	}
+
+	if err := h.authSvc.ResetPassword(r.Context(), id, req.Password); err != nil {
+		respondErr(w, r, fmt.Errorf("reset password of user %d: %w", id, userError(err)))
+		return
+	}
+
+	respondJSON(w, http.StatusOK, map[string]string{"message": "password reset"})
+}
+
 // Delete deletes a user (admin only)
 func (h *UserHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	id, err := parseID(r, "id")

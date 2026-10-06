@@ -3,6 +3,7 @@ import { useNavigate, Navigate } from 'react-router'
 import { useLogin, useSetupStatus } from '@/hooks/stores/useAuth'
 import { useTranslation } from '@/hooks/useTranslation'
 import { Logo } from '@/components/Logo'
+import { ForgotPasswordHelp } from '@/components/ForgotPasswordHelp'
 import { errorText } from '@/lib/errors'
 
 export default function LoginPage() {
@@ -94,6 +95,8 @@ export default function LoginPage() {
               {isPending ? t('login.signingIn') : t('login.title')}
             </button>
           </form>
+
+          <ForgotPasswordHelp username={username} />
 
           <div className="mt-8 text-center">
             <p className="text-gray-400">

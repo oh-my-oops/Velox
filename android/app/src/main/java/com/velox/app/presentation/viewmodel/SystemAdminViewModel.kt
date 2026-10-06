@@ -192,6 +192,14 @@ class SystemAdminViewModel @Inject constructor(
         }
     }
 
+    /** Sets a new password for a user who forgot theirs; the server signs them out everywhere. */
+    fun resetUserPassword(userId: Int, password: String) {
+        viewModelScope.launch {
+            settingsRepository.resetUserPasswordSafe(userId, ResetPasswordRequest(password = password))
+                .onError { error -> _uiState.update { it.copy(error = "Failed to reset password: ${error.message}") } }
+        }
+    }
+
     fun deleteUser(userId: Int) {
         viewModelScope.launch {
             settingsRepository.deleteUserSafe(userId)

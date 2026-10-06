@@ -72,9 +72,10 @@ The MCP only writes inside the repo, so save screenshots under `.playwright-mcp/
 | W6 | Preferences | Settings → Preferences → tick Vietnamese (leave English to J08) → Save Changes → reload: it is still ticked. The page shows no message, so also check `GET /api/profile/preferences`. |
 | W7 | Video click | Needs the test movie. Open it → Play. A click in the middle of the video pauses it. Wait over 300 ms (a double click toggles fullscreen), then click again: it plays and the time moves. Two 404s for the trickplay manifest are expected. |
 | W8 | Real FLAC (optional) | Copy a real FLAC album into the Music folder. Tracks play without `?format=flac`, and Lyrics finds online (LRCLIB) lyrics. Delete the copy afterwards. |
-| W9 | Library access | Settings → Users → Add User "kid" → Edit: every library is ticked. Untick the music libraries (Music, and Web Music from W5) → Save → Edit again: they are unticked. Ticking Administrator hides the list. Signed in as kid: no Music tab, Your Libraries shows only Movies, and `GET /api/music/albums` returns `[]`. |
+| W9 | Library access | Settings → Users → Add User "kid" → Edit: every library is ticked. Untick the music libraries (Music, and Web Music from W5) → Save → Edit again: they are unticked. Ticking Administrator hides the list. Signed in as kid: no Music tab, `GET /api/libraries` lists only Movies (so does Your Libraries on Home, which shows only while Home has no movies, so not after W7), and `GET /api/music/albums` returns `[]`. |
 | W10 | Error text by code | Sign out. Set the language to Vietnamese (`localStorage['velox-language'] = 'vi'`, reload). Sign in as admin with password "wrong": the form shows "Sai tên đăng nhập hoặc mật khẩu". The response is `401 {"error": "Invalid username or password", "errorCode": "AUTH:10001", "statusCode": 401}`. Set the language back to English. |
 | W11 | Paged list | Music → Songs: one `GET /api/music/tracks?limit=100` and no second page request. Its body has `"statusCode": 200` and `"pagination": {"page": 1, "pageSize": 100, "totalPages": 1, "total": 4}`. |
+| W13 | Reset a forgotten password | Settings → Users → Add User "forgetful" with password `oldpass123`. Edit it: New Password "short" → Save shows "Password must be at least 8 characters"; `newpass456` → Save closes the modal, and `PUT /api/users/{id}/password` returns 200. Edit on your own row has no New Password field. Sign out. On the sign-in page, type "forgetful" and click "Forgot password?": the help ends with `docker exec velox /app/velox reset-password forgetful`. `oldpass123` fails, `newpass456` signs in. Then on the host, `VELOX_DATA_DIR=<work dir>/data <work dir>/velox reset-password forgetful` prints "New password for forgetful: …", and that password signs in. Sign in as admin again. |
 
 ## Android
 
@@ -99,6 +100,7 @@ The MCP only writes inside the repo, so save screenshots under `.playwright-mcp/
 | J08 | Save preferences | "English" subtitles not ticked yet |
 | J09 | Vietnamese reaches the music screens, the dialog and the toast | J05 |
 | J10 | A wrong current password shows "Mật khẩu hiện tại không đúng" (AUTH:10005) | J01 |
+| J12 | "Forgot password?" shows the reset-password command; an admin sets a new password for "phoneuser" under Users → Edit, and it signs in | J01 |
 
 ## Desktop (Linux)
 
@@ -113,7 +115,7 @@ The D scenarios run in order and stop at the first failure (see `desktop/e2e/REA
 
 | ID | Checks |
 |----|--------|
-| D1 | Sign in with the server URL |
+| D1 | "Forgot password?" shows the reset-password command, then sign in with the server URL |
 | D2 | Velox Test Album shows 3 songs by Test Artist |
 | D3 | FLAC plays directly and sound reaches the audio sink |
 | D4 | Embedded lyrics show |

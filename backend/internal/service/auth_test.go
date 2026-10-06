@@ -332,6 +332,72 @@ func TestAuthService_ChangePassword_WrongOldPassword(t *testing.T) {
 	}
 }
 
+func TestAuthService_ResetPassword(t *testing.T) {
+	db, svc := setupAuthTestDB(t)
+	defer db.Close()
+
+	ctx := context.Background()
+
+	user, err := svc.CreateFirstAdmin(ctx, "testuser", "oldpassword123", "Test User")
+	if err != nil {
+		t.Fatalf("CreateFirstAdmin() error = %v", err)
+	}
+	_, tokens, err := svc.Login(ctx, "testuser", "oldpassword123", "", "", "")
+	if err != nil {
+		t.Fatalf("Login() error = %v", err)
+	}
+
+	// No current password needed
+	err = svc.ResetPassword(ctx, user.ID, "newpassword456")
+	if err != nil {
+		t.Fatalf("ResetPassword() error = %v", err)
+	}
+
+	// The session from before the reset is gone
+	_, err = svc.Refresh(ctx, tokens.RefreshToken, "", "", "")
+	if !errors.Is(err, autherr.SessionExpired()) {
+		t.Errorf("Refresh() with a token from before the reset: error = %v, want %v", err, autherr.SessionExpired())
+	}
+
+	_, _, err = svc.Login(ctx, "testuser", "oldpassword123", "", "", "")
+	if !errors.Is(err, autherr.InvalidCredentials()) {
+		t.Error("Should not be able to login with old password")
+	}
+	_, _, err = svc.Login(ctx, "testuser", "newpassword456", "", "", "")
+	if err != nil {
+		t.Errorf("Should be able to login with new password: %v", err)
+	}
+}
+
+func TestAuthService_ResetPassword_Errors(t *testing.T) {
+	db, svc := setupAuthTestDB(t)
+	defer db.Close()
+
+	ctx := context.Background()
+
+	user, err := svc.CreateFirstAdmin(ctx, "testuser", "password123", "Test User")
+	if err != nil {
+		t.Fatalf("CreateFirstAdmin() error = %v", err)
+	}
+
+	tests := []struct {
+		name     string
+		userID   int64
+		password string
+		want     error
+	}{
+		{"password too short", user.ID, "short", usererr.PasswordTooShort()},
+		{"unknown user", 999, "newpassword456", ErrNotFound},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := svc.ResetPassword(ctx, tt.userID, tt.password); !errors.Is(err, tt.want) {
+				t.Errorf("ResetPassword() error = %v, want %v", err, tt.want)
+			}
+		})
+	}
+}
+
 func TestAuthService_DeleteUser(t *testing.T) {
 	db, svc := setupAuthTestDB(t)
 	defer db.Close()

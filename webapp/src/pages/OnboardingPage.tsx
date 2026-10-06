@@ -9,6 +9,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useLogin } from '@/hooks/stores/useAuth'
 import { isTauri } from '@/platform'
 import { Logo } from '@/components/Logo'
+import { ForgotPasswordHelp } from '@/components/ForgotPasswordHelp'
 import { errorText } from '@/lib/errors'
 
 const URL_PATTERN = /^https?:\/\/[^/]+/i
@@ -156,6 +157,8 @@ export default function OnboardingPage() {
               {savingUrl ? 'Connecting…' : loggingIn ? 'Signing in…' : 'Connect & Sign In'}
             </button>
           </form>
+
+          <ForgotPasswordHelp username={username} />
         </div>
       </main>
     </div>

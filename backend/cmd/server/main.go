@@ -45,6 +45,9 @@ func handleCommand(args []string) bool {
 	case "blurhash":
 		runBlurhash()
 		return true
+	case "reset-password":
+		runResetPassword()
+		return true
 	default:
 		return false
 	}

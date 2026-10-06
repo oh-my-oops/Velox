@@ -258,6 +258,9 @@ ENTRYPOINT
 RUN chmod +x /app/entrypoint.sh
 
 # ---- Volumes ----
+# Also set here for `docker exec` commands such as `/app/velox reset-password`,
+# which don't go through the entrypoint.
+ENV VELOX_DATA_DIR=/data
 VOLUME ["/data"]
 
 # ---- Ports ----

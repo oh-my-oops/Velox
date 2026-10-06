@@ -4,6 +4,7 @@ export {
   useCreateUser,
   useUpdateUser,
   useDeleteUser,
+  useResetPassword,
   useLibraryAccess,
   useSetLibraryAccess,
   userKeys,

@@ -133,6 +133,7 @@ interface SettingsRepository {
     suspend fun fetchAdminUsers(): com.velox.app.domain.model.DataResult<List<AdminUserDto>>
     suspend fun createUserSafe(request: CreateUserRequest): com.velox.app.domain.model.DataResult<AdminUserDto>
     suspend fun updateUserSafe(userId: Int, request: UpdateUserRequest): com.velox.app.domain.model.DataResult<AdminUserDto>
+    suspend fun resetUserPasswordSafe(userId: Int, request: ResetPasswordRequest): com.velox.app.domain.model.DataResult<Unit>
     suspend fun deleteUserSafe(userId: Int): com.velox.app.domain.model.DataResult<Unit>
 
     /** Libraries */

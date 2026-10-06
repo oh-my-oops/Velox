@@ -24,6 +24,9 @@
     <string name="login_retry_connection">Retry Connection</string>
     <string name="login_error_empty_url">Please enter server URL</string>
     <string name="login_error_invalid_url">Cannot connect to server. Please check the URL.</string>
+    <string name="login_forgot_password">Forgot password?</string>
+    <string name="login_forgot_ask_admin">Ask your server admin to set a new password for you in Settings → Users → Edit.</string>
+    <string name="login_forgot_is_admin">Are you the admin? Run this on the server, then sign in with the password it prints:</string>
 
     <!-- Home Screen -->
     <string name="home_welcome_back">Welcome back</string>
@@ -101,6 +104,8 @@
     <string name="user_display_name">Display Name</string>
     <string name="user_role">Role</string>
     <string name="user_current_password">Current Password</string>
+    <string name="user_reset_password">New password (optional)</string>
+    <string name="user_reset_password_hint">Use this when the user forgot their password. Saving signs them out on every device.</string>
     <string name="user_new_password">New Password</string>
     <string name="user_confirm_password">Confirm Password</string>
     <string name="user_cannot_change_username">Username cannot be changed</string>

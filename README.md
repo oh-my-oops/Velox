@@ -116,6 +116,18 @@ docker run -d \
 
 Open `http://localhost:8096` and create your admin account.
 
+### Forgot your password?
+
+An admin can set a new password for any other user: Settings → Users → Edit → New Password. That user is signed out on every device.
+
+If you are the admin and can't sign in, run this on the server. It prints a new password: sign in with it, then change it under Settings → Security.
+
+```bash
+docker exec velox /app/velox reset-password <username>
+```
+
+Without Docker, run `velox reset-password <username>` with the same `VELOX_DATA_DIR` as the server.
+
 ---
 
 ## Hardware Acceleration

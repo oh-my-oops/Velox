@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -18,6 +19,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -29,6 +31,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Button
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
+import com.velox.app.R
+import com.velox.app.presentation.ui.screens.auth.ForgotPasswordHelp
 import com.velox.app.presentation.viewmodel.LoginUiState
 import com.velox.app.presentation.viewmodel.LoginViewModel
 
@@ -43,6 +47,7 @@ fun TvLoginScreen(
     var serverUrl by remember { mutableStateOf(viewModel.getSavedServerUrl()) }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var showForgotPassword by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
 
     LaunchedEffect(uiState) {
@@ -129,6 +134,13 @@ fun TvLoginScreen(
                 }
             ) {
                 Text(if (uiState is LoginUiState.Loading) "Connecting..." else "Sign In")
+            }
+
+            Button(onClick = { showForgotPassword = !showForgotPassword }) {
+                Text(stringResource(R.string.login_forgot_password))
+            }
+            if (showForgotPassword) {
+                ForgotPasswordHelp(username = username, modifier = Modifier.widthIn(max = 480.dp))
             }
         }
     }

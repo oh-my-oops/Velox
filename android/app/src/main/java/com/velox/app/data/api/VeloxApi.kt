@@ -334,6 +334,12 @@ interface VeloxApi {
         @Body request: UpdateUserRequest,
     ): Response<DataWrapper<AdminUserDto>>
 
+    @PUT("users/{id}/password")
+    suspend fun resetUserPassword(
+        @Path("id") userId: Int,
+        @Body request: ResetPasswordRequest,
+    ): Response<MessageResponse>
+
     @DELETE("users/{id}")
     suspend fun deleteUser(
         @Path("id") userId: Int,

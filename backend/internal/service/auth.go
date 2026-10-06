@@ -308,6 +308,17 @@ func (s *AuthService) ChangePassword(ctx context.Context, userID int64, oldPass,
 		return autherr.WrongPassword()
 	}
 
+	return s.ResetPassword(ctx, userID, newPass)
+}
+
+// ResetPassword sets a new password without asking for the current one (an
+// admin resetting it, or the reset-password command) and signs the user out on
+// every device. Password update and session invalidation are atomic.
+func (s *AuthService) ResetPassword(ctx context.Context, userID int64, newPass string) error {
+	if len(newPass) < 8 {
+		return usererr.PasswordTooShort()
+	}
+
 	newHash, err := auth.HashPassword(newPass)
 	if err != nil {
 		return fmt.Errorf("hashing password: %w", err)
@@ -321,6 +332,9 @@ func (s *AuthService) ChangePassword(ctx context.Context, userID int64, oldPass,
 	defer tx.Rollback()
 
 	if err := s.userRepo.WithTx(tx).UpdatePassword(ctx, userID, newHash); err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return ErrNotFound
+		}
 		return fmt.Errorf("updating password: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, "DELETE FROM refresh_tokens WHERE user_id = ?", userID); err != nil {

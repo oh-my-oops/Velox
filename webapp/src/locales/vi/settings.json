@@ -368,6 +368,7 @@
   "users": {
     "noUsers": "Không tìm thấy người dùng",
     "librariesHint": "Thư viện mới chỉ tự động được chia sẻ cho người dùng đang xem được mọi thư viện.",
+    "newPasswordHint": "Dùng khi người dùng quên mật khẩu. Lưu xong, họ bị đăng xuất khỏi mọi thiết bị.",
     "table": {
       "user": "Người dùng",
       "role": "Vai trò",

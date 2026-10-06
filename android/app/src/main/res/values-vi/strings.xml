@@ -24,6 +24,9 @@
     <string name="login_retry_connection">Thử lại</string>
     <string name="login_error_empty_url">Vui lòng nhập địa chỉ máy chủ</string>
     <string name="login_error_invalid_url">Không thể kết nối. Vui lòng kiểm tra địa chỉ.</string>
+    <string name="login_forgot_password">Quên mật khẩu?</string>
+    <string name="login_forgot_ask_admin">Nhờ quản trị viên của server đặt mật khẩu mới cho bạn trong Cài đặt → Người dùng → Chỉnh sửa.</string>
+    <string name="login_forgot_is_admin">Bạn là quản trị viên? Chạy lệnh này trên server rồi đăng nhập bằng mật khẩu mà lệnh in ra:</string>
 
     <!-- Home Screen -->
     <string name="home_welcome_back">Chào mừng trở lại</string>
@@ -101,6 +104,8 @@
     <string name="user_display_name">Tên hiển thị</string>
     <string name="user_role">Vai trò</string>
     <string name="user_current_password">Mật khẩu hiện tại</string>
+    <string name="user_reset_password">Mật khẩu mới (tùy chọn)</string>
+    <string name="user_reset_password_hint">Dùng khi người dùng quên mật khẩu. Lưu xong, họ bị đăng xuất khỏi mọi thiết bị.</string>
     <string name="user_new_password">Mật khẩu mới</string>
     <string name="user_confirm_password">Xác nhận mật khẩu</string>
     <string name="user_cannot_change_username">Không thể đổi tên đăng nhập</string>

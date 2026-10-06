@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -598,6 +599,15 @@ private fun CredentialsStep(
                 fontWeight = FontWeight.SemiBold,
             )
         }
+    }
+
+    var showForgotPassword by rememberSaveable { mutableStateOf(false) }
+    Spacer(modifier = Modifier.height(8.dp))
+    TextButton(onClick = { showForgotPassword = !showForgotPassword }) {
+        Text(stringResource(R.string.login_forgot_password), color = NetflixLightGray, fontSize = 14.sp)
+    }
+    if (showForgotPassword) {
+        ForgotPasswordHelp(username = username)
     }
 
     Spacer(modifier = Modifier.height(32.dp))

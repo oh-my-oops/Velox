@@ -57,6 +57,15 @@ export function useDeleteUser() {
   })
 }
 
+export function useResetPassword() {
+  return useMutation({
+    // Sets a new password without the current one and signs the user out on
+    // every device.
+    mutationFn: ({ userId, password }: { userId: number; password: string }) =>
+      api.put(`/users/${userId}/password`, { password }),
+  })
+}
+
 export function useLibraryAccess(userId: number) {
   return useQuery({
     queryKey: userKeys.libraryAccess(userId),

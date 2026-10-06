@@ -6,6 +6,7 @@ import {
   useCreateUser,
   useUpdateUser,
   useDeleteUser,
+  useResetPassword,
   useLibraryAccess,
   useSetLibraryAccess,
 } from '@/hooks/stores/useUsers'
@@ -212,8 +213,10 @@ function CreateUserModal({ onClose }: { onClose: () => void }) {
 
 function EditUserModal({ user, onClose }: { user: User; onClose: () => void }) {
   const { t } = useTranslation('settings')
+  const { user: currentUser } = useAuthStore()
   const { mutateAsync: updateUser, isPending } = useUpdateUser()
   const { mutateAsync: setLibraryAccess, isPending: isSavingAccess } = useSetLibraryAccess()
+  const { mutateAsync: resetPassword, isPending: isResetting } = useResetPassword()
   const { data: libraries } = useLibraries()
   const { data: access } = useLibraryAccess(user.id)
   const [form, setForm] = useState({
@@ -225,30 +228,31 @@ function EditUserModal({ user, onClose }: { user: User; onClose: () => void }) {
   const [libraryIds, setLibraryIds] = useState<number[] | null>(null)
   const checkedIds = libraryIds ?? access?.library_ids ?? []
   const [error, setError] = useState('')
+  // Your own password is changed under Security, which asks for the current one.
+  const isSelf = currentUser?.id === user.id
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
-    const data: { display_name?: string; is_admin?: boolean; password?: string } = {
-      display_name: form.display_name,
-      is_admin: form.is_admin,
-    }
-    if (form.password) {
-      if (form.password.length < 8) {
-        setError(t('users.errors.passwordLength'))
-        return
-      }
-      data.password = form.password
+    if (form.password && form.password.length < 8) {
+      setError(t('users.errors.passwordLength'))
+      return
     }
     try {
-      await updateUser({ id: user.id, data })
+      await updateUser({
+        id: user.id,
+        data: { display_name: form.display_name, is_admin: form.is_admin },
+      })
       // Admins see every library, so their list is left as it is.
       if (libraryIds && !form.is_admin) {
         await setLibraryAccess({ userId: user.id, libraryIds })
       }
+      if (form.password) {
+        await resetPassword({ userId: user.id, password: form.password })
+      }
       onClose()
     } catch (err) {
-      setError((err as Error).message)
+      setError(errorText(err))
     }
   }
 
@@ -267,15 +271,19 @@ function EditUserModal({ user, onClose }: { user: User; onClose: () => void }) {
             className={inputClass}
           />
         </Field>
-        <Field label={t('users.fields.newPassword')}>
-          <input
-            type="password"
-            value={form.password}
-            onChange={(e) => setForm({ ...form, password: e.target.value })}
-            placeholder=""
-            className={inputClass}
-          />
-        </Field>
+        {!isSelf && (
+          <Field label={t('users.fields.newPassword')}>
+            <input
+              type="password"
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              placeholder=""
+              autoComplete="new-password"
+              className={inputClass}
+            />
+            <p className="mt-1 text-xs text-gray-500">{t('users.newPasswordHint')}</p>
+          </Field>
+        )}
         <div className="flex items-center gap-3">
           <input
             type="checkbox"
@@ -325,10 +333,12 @@ function EditUserModal({ user, onClose }: { user: User; onClose: () => void }) {
           </button>
           <button
             type="submit"
-            disabled={isPending || isSavingAccess}
+            disabled={isPending || isSavingAccess || isResetting}
             className="rounded bg-netflix-red px-4 py-2 font-semibold text-white hover:bg-netflix-red-hover disabled:opacity-50"
           >
-            {isPending || isSavingAccess ? t('users.modals.saving') : t('users.modals.save')}
+            {isPending || isSavingAccess || isResetting
+              ? t('users.modals.saving')
+              : t('users.modals.save')}
           </button>
         </div>
       </form>

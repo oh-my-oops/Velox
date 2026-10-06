@@ -368,6 +368,7 @@
   "users": {
     "noUsers": "No users found",
     "librariesHint": "New libraries are shared automatically only with users who can see every library.",
+    "newPasswordHint": "Use this when the user forgot their password. Saving signs them out on every device.",
     "table": {
       "user": "User",
       "role": "Role",

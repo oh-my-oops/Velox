@@ -175,6 +175,8 @@ def d1_sign_in(app):
     app.find(f"{url_field} | //a[@href='/music']", 30)
     if not app.all(url_field):
         return 'already signed in by an earlier run'
+    app.click(by_text('Forgot password?', 'button'))
+    app.find("//code[contains(normalize-space(), 'reset-password <username>')]")
     app.type(url_field, SERVER)
     app.type("//input[@placeholder='Username']", 'admin')
     app.type("//input[@placeholder='Password']", 'secret123')
@@ -185,7 +187,7 @@ def d1_sign_in(app):
     if app.all(skip):
         app.click(skip)
     app.find("//a[@href='/music']", 30)
-    return 'signed in, Music is in the nav bar'
+    return 'Forgot password? shows the command; signed in, Music is in the nav bar'
 
 
 def d2_album(app):

@@ -14,6 +14,7 @@ func TestUserHandlerErrors(t *testing.T) {
 	adminID := env.createUser(t, "admin", true)
 	aliceID := env.createUser(t, "alice", false)
 	admin := strconv.FormatInt(adminID, 10)
+	alice := strconv.FormatInt(aliceID, 10)
 
 	const validation = apperror.CodeValidation
 	tests := []struct {
@@ -33,6 +34,11 @@ func TestUserHandlerErrors(t *testing.T) {
 		{"update: unknown user", env.users.Update, accountsRequest("/", `{}`, adminID, "id", "999"), 404, "USER:10001", ""},
 		{"update: body not JSON", env.users.Update, accountsRequest("/", "{", adminID, "id", admin), 400, validation, "body"},
 		{"update: demote the last admin", env.users.Update, accountsRequest("/", `{"is_admin":false}`, adminID, "id", admin), 400, "USER:10005", ""},
+		{"reset password: id not a number", env.users.ResetPassword, accountsRequest("/", `{"password":"password456"}`, adminID, "id", "abc"), 400, validation, "id"},
+		{"reset password: body not JSON", env.users.ResetPassword, accountsRequest("/", "{", adminID, "id", alice), 400, validation, "body"},
+		{"reset password: password missing", env.users.ResetPassword, accountsRequest("/", `{}`, adminID, "id", alice), 400, validation, "password"},
+		{"reset password: password too short", env.users.ResetPassword, accountsRequest("/", `{"password":"short"}`, adminID, "id", alice), 400, "USER:10004", ""},
+		{"reset password: unknown user", env.users.ResetPassword, accountsRequest("/", `{"password":"password456"}`, adminID, "id", "999"), 404, "USER:10001", ""},
 		{"delete: id not a number", env.users.Delete, accountsRequest("/", "", adminID, "id", "abc"), 400, validation, "id"},
 		{"delete: own account", env.users.Delete, accountsRequest("/", "", adminID, "id", admin), 400, "USER:10006", ""},
 		{"delete: unknown user", env.users.Delete, accountsRequest("/", "", adminID, "id", "999"), 404, "USER:10001", ""},

@@ -75,6 +75,11 @@ data class UpdateUserRequest(
     @SerialName("allowed_libraries") val allowedLibraries: List<Int>? = null,
 )
 
+@Serializable
+data class ResetPasswordRequest(
+    val password: String,
+)
+
 // Admin Libraries
 @Serializable
 data class CreateLibraryRequest(
