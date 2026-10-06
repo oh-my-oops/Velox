@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -356,4 +357,208 @@ func TestMusicRepo_CountsMatchLists(t *testing.T) {
 			})
 		}
 	})
+}
+
+func TestMusicRepo_QualityFilter(t *testing.T) {
+	ctx := context.Background()
+	db, libID := openMusicTestDB(t)
+	repo := repository.NewMusicRepo(db)
+
+	artist, err := repo.UpsertArtist(ctx, libID, "Artist", "artist", "")
+	require.NoError(t, err)
+	album := func(title string) int64 {
+		id, _, upsertErr := repo.UpsertAlbum(ctx, &model.MusicAlbum{LibraryID: libID, ArtistID: &artist, Title: title}, title)
+		require.NoError(t, upsertErr)
+		return id
+	}
+	cd, hires, lossy := album("CD"), album("Hi-Res"), album("Lossy")
+	track := func(albumID int64, path, codec string, bitDepth, sampleRate int) {
+		addTrack(t, repo, model.MusicTrack{LibraryID: libID, AlbumID: albumID, ArtistID: &artist, Title: path,
+			FilePath: path, Codec: codec, BitDepth: bitDepth, SampleRate: sampleRate})
+	}
+	track(cd, "/m/cd.flac", "flac", 16, 44100)
+	track(cd, "/m/cd.m4a", "alac", 16, 44100)
+	track(cd, "/m/cd.wav", "pcm_s16le", 16, 44100)
+	track(hires, "/m/hr.flac", "flac", 24, 96000)
+	track(hires, "/m/hr.wav", "pcm_s24le", 24, 48000)
+	track(hires, "/m/hr.dsf", "dsd_lsbf_planar", 0, 352800)
+	track(hires, "/m/hr-lossy.opus", "opus", 0, 96000)
+	track(lossy, "/m/lossy.mp3", "mp3", 0, 44100)
+
+	tests := []struct {
+		quality      string
+		tracks       int
+		albumsListed []string
+	}{
+		{"", 8, []string{"CD", "Hi-Res", "Lossy"}},
+		{"lossless", 6, []string{"CD", "Hi-Res"}},
+		{"hires", 3, []string{"Hi-Res"}},
+	}
+	// The filter picks albums; their cards still count every track.
+	hiresAlbums, err := repo.ListAlbums(ctx, repository.MusicAlbumFilter{Quality: "hires", Limit: 50})
+	require.NoError(t, err)
+	require.Len(t, hiresAlbums, 1)
+	assert.Equal(t, 4, hiresAlbums[0].TrackCount)
+
+	// An album's quality is the best of its tracks'.
+	all, err := repo.ListAlbums(ctx, repository.MusicAlbumFilter{Limit: 50})
+	require.NoError(t, err)
+	quality := map[string]string{}
+	for _, a := range all {
+		quality[a.Title] = a.Quality
+	}
+	assert.Equal(t, map[string]string{"CD": "lossless", "Hi-Res": "hires", "Lossy": ""}, quality)
+
+	for _, tt := range tests {
+		t.Run("quality="+tt.quality, func(t *testing.T) {
+			tracks, err := repo.ListTracks(ctx, repository.MusicTrackFilter{Quality: tt.quality, Limit: 50})
+			require.NoError(t, err)
+			assert.Len(t, tracks, tt.tracks)
+			n, err := repo.CountTracksMatching(ctx, repository.MusicTrackFilter{Quality: tt.quality})
+			require.NoError(t, err)
+			assert.Equal(t, tt.tracks, n)
+
+			albums, err := repo.ListAlbums(ctx, repository.MusicAlbumFilter{Quality: tt.quality, Limit: 50})
+			require.NoError(t, err)
+			var titles []string
+			for _, a := range albums {
+				titles = append(titles, a.Title)
+			}
+			assert.Equal(t, tt.albumsListed, titles)
+			n, err = repo.CountAlbumsMatching(ctx, repository.MusicAlbumFilter{Quality: tt.quality})
+			require.NoError(t, err)
+			assert.Equal(t, len(tt.albumsListed), n)
+		})
+	}
+}
+
+func TestMusicRepo_Plays(t *testing.T) {
+	ctx := context.Background()
+	db, libID := openMusicTestDB(t)
+	repo := repository.NewMusicRepo(db)
+	_, err := db.Exec(`INSERT INTO users (id, username, display_name, password_hash) VALUES (1, 'a', 'a', 'x'), (2, 'b', 'b', 'x')`)
+	require.NoError(t, err)
+
+	artist, err := repo.UpsertArtist(ctx, libID, "Artist", "artist", "")
+	require.NoError(t, err)
+	album, _, err := repo.UpsertAlbum(ctx, &model.MusicAlbum{LibraryID: libID, ArtistID: &artist, Title: "Album"}, "artist|album")
+	require.NoError(t, err)
+	one := addTrack(t, repo, model.MusicTrack{LibraryID: libID, AlbumID: album, ArtistID: &artist, Title: "One", FilePath: "/m/1.flac"})
+	two := addTrack(t, repo, model.MusicTrack{LibraryID: libID, AlbumID: album, ArtistID: &artist, Title: "Two", FilePath: "/m/2.flac"})
+	never := addTrack(t, repo, model.MusicTrack{LibraryID: libID, AlbumID: album, ArtistID: &artist, Title: "Never", FilePath: "/m/3.flac"})
+
+	added, err := repo.RecordPlay(ctx, 1, one)
+	require.NoError(t, err)
+	assert.True(t, added)
+	added, err = repo.RecordPlay(ctx, 1, one)
+	require.NoError(t, err)
+	assert.False(t, added, "the same play reported again right away counts once")
+
+	// Older plays: One three times in all, Two once but most recently.
+	_, err = db.Exec(`INSERT INTO music_plays (user_id, track_id, played_at) VALUES
+		(1, ?, '2026-01-01 10:00:00'), (1, ?, '2026-01-02 10:00:00'), (2, ?, '2026-01-03 10:00:00')`, one, one, two)
+	require.NoError(t, err)
+	_, err = db.Exec(`INSERT INTO music_plays (user_id, track_id, played_at) VALUES (1, ?, datetime('now', '+1 minute'))`, two)
+	require.NoError(t, err)
+
+	list := func(sort string) []model.MusicTrack {
+		t.Helper()
+		tracks, listErr := repo.ListTracks(ctx, repository.MusicTrackFilter{PlayedBy: 1, Sort: sort, Limit: 50})
+		require.NoError(t, listErr)
+		return tracks
+	}
+	recent := list("recent")
+	require.Len(t, recent, 2, "only played tracks")
+	assert.Equal(t, []string{"Two", "One"}, []string{recent[0].Title, recent[1].Title})
+	require.NotNil(t, recent[1].LastPlayedAt)
+	assert.WithinDuration(t, time.Now(), *recent[1].LastPlayedAt, time.Minute)
+
+	most := list("most_played")
+	assert.Equal(t, []string{"One", "Two"}, []string{most[0].Title, most[1].Title})
+	assert.Equal(t, 3, most[0].PlayCount)
+	assert.Equal(t, 1, most[1].PlayCount, "user 2's play is not counted")
+	n, err := repo.CountTracksMatching(ctx, repository.MusicTrackFilter{PlayedBy: 1, Sort: "recent"})
+	require.NoError(t, err)
+	assert.Equal(t, 2, n)
+	assert.WithinDuration(t, time.Now(), most[0].CreatedAt, time.Minute, "tracks tell when they were added")
+
+	counts, err := repo.PlayCounts(ctx, 1, []int64{one, two, never})
+	require.NoError(t, err)
+	assert.Equal(t, map[int64]int{one: 3, two: 1}, counts, "never played: left out; user 2's play: not counted")
+	counts, err = repo.PlayCounts(ctx, 1, nil)
+	require.NoError(t, err)
+	assert.Empty(t, counts)
+
+	// A renamed file keeps its plays.
+	three := addTrack(t, repo, model.MusicTrack{LibraryID: libID, AlbumID: album, ArtistID: &artist, Title: "One", FilePath: "/m/one.flac"})
+	require.NoError(t, repo.MovePlays(ctx, one, three))
+	require.NoError(t, repo.DeleteTracks(ctx, []int64{one}))
+	most = list("most_played")
+	assert.Equal(t, three, most[0].ID)
+	assert.Equal(t, 3, most[0].PlayCount)
+
+	require.NoError(t, repo.ClearPlays(ctx, 1))
+	assert.Empty(t, list("recent"))
+	n, err = repo.CountTracksMatching(ctx, repository.MusicTrackFilter{PlayedBy: 2, Sort: "recent"})
+	require.NoError(t, err)
+	assert.Equal(t, 1, n, "other users keep their history")
+}
+
+func TestMusicRepo_Loudness(t *testing.T) {
+	ctx := context.Background()
+	db, libID := openMusicTestDB(t)
+	repo := repository.NewMusicRepo(db)
+	f := func(v float64) *float64 { return &v }
+
+	artist, err := repo.UpsertArtist(ctx, libID, "A", "a", "")
+	require.NoError(t, err)
+	albumX, _, err := repo.UpsertAlbum(ctx, &model.MusicAlbum{LibraryID: libID, ArtistID: &artist, Title: "X"}, "a|x")
+	require.NoError(t, err)
+	albumY, _, err := repo.UpsertAlbum(ctx, &model.MusicAlbum{LibraryID: libID, ArtistID: &artist, Title: "Y"}, "a|y")
+	require.NoError(t, err)
+	track := func(album int64, path string, tags model.ReplayGainTags) model.MusicTrack {
+		return model.MusicTrack{LibraryID: libID, AlbumID: album, ArtistID: &artist, Title: path, DiscNumber: 1,
+			Duration: 100, FilePath: path, FileSize: 10, FileMtime: 1, ReplayGainTags: tags}
+	}
+	addTrack(t, repo, track(albumX, "/x/1.flac", model.ReplayGainTags{TrackGain: f(-5), TrackPeak: f(0.9)}))
+	addTrack(t, repo, track(albumX, "/x/2.flac", model.ReplayGainTags{}))
+	addTrack(t, repo, track(albumY, "/y/1.flac", model.ReplayGainTags{AlbumGain: f(-4), AlbumPeak: f(1)}))
+	addTrack(t, repo, track(albumY, "/y/2.flac", model.ReplayGainTags{}))
+
+	// Tracks without a track gain tag are listed, album by album, and paged.
+	todo, err := repo.ListTracksToAnalyze(ctx, repository.TrackToAnalyze{}, 2)
+	require.NoError(t, err)
+	require.Len(t, todo, 2)
+	assert.Equal(t, []string{"/x/2.flac", "/y/1.flac"}, []string{todo[0].FilePath, todo[1].FilePath})
+	rest, err := repo.ListTracksToAnalyze(ctx, todo[1], 2)
+	require.NoError(t, err)
+	require.Len(t, rest, 1)
+	assert.Equal(t, "/y/2.flac", rest[0].FilePath)
+
+	// A file the scanner saw change meanwhile keeps waiting.
+	changed := todo[0]
+	changed.Size = 11
+	require.NoError(t, repo.SaveLoudness(ctx, changed, model.ReplayGainTags{}, f(-23), f(0.5)))
+	again, err := repo.ListTracksToAnalyze(ctx, repository.TrackToAnalyze{}, 10)
+	require.NoError(t, err)
+	assert.Len(t, again, 3)
+
+	// /x/2 measures -23 LUFS: +5 dB. Album X: -13 LUFS (what -5 dB implies)
+	// and -23, averaged by energy: -15.6 LUFS, so -2.4 dB.
+	require.NoError(t, repo.SaveLoudness(ctx, todo[0], model.ReplayGainTags{}, f(-23), f(0.5)))
+	require.NoError(t, repo.SaveLoudness(ctx, rest[0], model.ReplayGainTags{}, nil, nil))
+	require.NoError(t, repo.RefreshAlbumLoudness(ctx, 0))
+
+	tracks, err := repo.ListTracks(ctx, repository.MusicTrackFilter{LibraryID: libID, Sort: "title", Limit: 10})
+	require.NoError(t, err)
+	rg := map[string]*model.ReplayGain{}
+	for _, tr := range tracks {
+		rg[tr.FilePath] = tr.ReplayGain
+	}
+	require.NotNil(t, rg["/x/2.flac"])
+	assert.Equal(t, model.ReplayGain{TrackGain: 5, TrackPeak: 0.5, AlbumGain: -2.4, AlbumPeak: 0.9}, *rg["/x/2.flac"])
+	assert.Equal(t, model.ReplayGain{TrackGain: -5, TrackPeak: 0.9, AlbumGain: -2.4, AlbumPeak: 0.9}, *rg["/x/1.flac"])
+	// Only an album tag: the track plays at it.
+	assert.Equal(t, model.ReplayGain{TrackGain: -4, TrackPeak: 1, AlbumGain: -4, AlbumPeak: 1}, *rg["/y/1.flac"])
+	assert.Nil(t, rg["/y/2.flac"], "silent, in an album nothing was measured in")
 }

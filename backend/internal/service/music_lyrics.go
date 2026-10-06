@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/thawng/velox/internal/apperror/musicerr"
 	"github.com/thawng/velox/internal/model"
 	"github.com/thawng/velox/internal/repository"
 )
@@ -27,6 +28,8 @@ var (
 // Lyrics returns a track's lyrics, or nil when there are none. Sources, in
 // order: an .lrc file next to the track, lyrics embedded in its tags, then
 // LRCLIB (looked up once per track). Time-synced lyrics win over plain ones.
+// When LRCLIB fails and the track has nothing else, it returns
+// musicerr.LyricsUnavailable.
 func (s *MusicService) Lyrics(ctx context.Context, id int64) (*model.MusicLyrics, error) {
 	t, err := s.repo.GetTrack(ctx, id)
 	if errors.Is(err, repository.ErrNotFound) {
@@ -49,11 +52,13 @@ func (s *MusicService) Lyrics(ctx context.Context, id int64) (*model.MusicLyrics
 		return embedded, nil
 	}
 
+	lookupFailed := false
 	if stored.FetchedAt == nil && s.lyrics != nil && t.ArtistName != model.UnknownArtist {
 		text, err := s.lyrics.Get(ctx, t.ArtistName, t.Title, t.AlbumTitle, t.Duration)
 		if err != nil {
 			// Not recorded, so the lookup is retried next time.
 			log.Printf("music: lyrics lookup for track %d: %v", id, err)
+			lookupFailed = true
 		} else {
 			if err := s.repo.SaveFetchedLyrics(ctx, id, text); err != nil {
 				return nil, err
@@ -64,6 +69,10 @@ func (s *MusicService) Lyrics(ctx context.Context, id int64) (*model.MusicLyrics
 
 	if fetched := parseLyrics(stored.Fetched, "lrclib"); fetched != nil && (fetched.Synced || embedded == nil) {
 		return fetched, nil
+	}
+	if embedded == nil && lookupFailed {
+		// Not "no lyrics": the client offers to try again.
+		return nil, musicerr.LyricsUnavailable()
 	}
 	return embedded, nil
 }

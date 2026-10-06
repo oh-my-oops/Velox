@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -24,6 +25,7 @@ import (
 
 type musicHandlerEnv struct {
 	mux       *http.ServeMux
+	svc       *service.MusicService
 	music     *repository.MusicRepo
 	playlists *service.MusicPlaylistService
 	libID     int64
@@ -54,12 +56,13 @@ func newMusicHandlerEnv(t *testing.T) *musicHandlerEnv {
 	require.NoError(t, err)
 
 	playlists := service.NewMusicPlaylistService(db, repository.NewMusicPlaylistRepo(db), music, imageMeta)
-	h := NewMusicHandler(service.NewMusicService(music, imageMeta, filepath.Join(t.TempDir(), "cache")), playlists, nil)
+	svc := service.NewMusicService(music, imageMeta, filepath.Join(t.TempDir(), "cache"))
+	h := NewMusicHandler(svc, playlists, nil)
 	mux := http.NewServeMux()
 	h.RegisterRoutes(mux, func(repository.AccessItem, string) func(http.Handler) http.Handler {
 		return func(next http.Handler) http.Handler { return next }
 	})
-	return &musicHandlerEnv{mux: mux, music: music, playlists: playlists, libID: 1, artistID: artistID, albumID: albumID}
+	return &musicHandlerEnv{mux: mux, svc: svc, music: music, playlists: playlists, libID: 1, artistID: artistID, albumID: albumID}
 }
 
 func (e *musicHandlerEnv) addTrack(t *testing.T, title, path string) int64 {
@@ -82,9 +85,17 @@ func (e *musicHandlerEnv) serve(method, target, body string, userID int64) *http
 	return w
 }
 
+// downLyrics is an online lyrics service that is down.
+type downLyrics struct{}
+
+func (downLyrics) Get(context.Context, string, string, string, float64) (string, error) {
+	return "", errors.New("lrclib: unexpected status 503")
+}
+
 func TestMusicHandler_ErrorCodes(t *testing.T) {
 	ctx := context.Background()
 	env := newMusicHandlerEnv(t)
+	env.svc.SetLyricsFetcher(downLyrics{})
 	dir := t.TempDir()
 	song := filepath.Join(dir, "song.flac")
 	require.NoError(t, os.WriteFile(song, []byte("fLaC"), 0o644))
@@ -109,8 +120,11 @@ func TestMusicHandler_ErrorCodes(t *testing.T) {
 		{name: "missing album", method: http.MethodGet, path: "/api/music/albums/999", userID: 1, status: 404, code: "MUSIC:10001"},
 		{name: "missing artist", method: http.MethodGet, path: "/api/music/artists/999", userID: 1, status: 404, code: "MUSIC:10002"},
 		{name: "missing track", method: http.MethodGet, path: "/api/music/tracks/999", userID: 1, status: 404, code: "MUSIC:10003"},
+		{name: "unknown track quality", method: http.MethodGet, path: "/api/music/tracks?quality=best", userID: 1, status: 400, code: apperror.CodeValidation, field: "quality"},
+		{name: "unknown album quality", method: http.MethodGet, path: "/api/music/albums?quality=best", userID: 1, status: 400, code: apperror.CodeValidation, field: "quality"},
 		{name: "stream missing track", method: http.MethodGet, path: "/api/music/tracks/999/stream", userID: 1, status: 404, code: "MUSIC:10003"},
 		{name: "lyrics of missing track", method: http.MethodGet, path: "/api/music/tracks/999/lyrics", userID: 1, status: 404, code: "MUSIC:10003"},
+		{name: "lyrics lookup failed", method: http.MethodGet, path: fmt.Sprintf("/api/music/tracks/%d/lyrics", trackID), userID: 1, status: 502, code: "MUSIC:10012"},
 		{name: "stream file gone", method: http.MethodGet, path: fmt.Sprintf("/api/music/tracks/%d/stream", gone), userID: 1, status: 404, code: "MUSIC:10004"},
 		{name: "flac copy of file gone", method: http.MethodGet, path: fmt.Sprintf("/api/music/tracks/%d/stream?format=flac", gone), userID: 1, status: 404, code: "MUSIC:10004"},
 		{name: "unsupported format", method: http.MethodGet, path: fmt.Sprintf("/api/music/tracks/%d/stream?format=mp3", trackID), userID: 1, status: 400, code: "MUSIC:10011"},
@@ -129,6 +143,8 @@ func TestMusicHandler_ErrorCodes(t *testing.T) {
 		{name: "reorder with a stale list", method: http.MethodPut, path: fmt.Sprintf("/api/music/playlists/%d/tracks", mine.ID), body: `{"item_ids":[]}`, userID: 1, status: 400, code: "MUSIC:10010"},
 		{name: "item id not a number", method: http.MethodDelete, path: fmt.Sprintf("/api/music/playlists/%d/tracks/abc", mine.ID), userID: 1, status: 400, code: apperror.CodeValidation, field: "itemId"},
 		{name: "missing playlist item", method: http.MethodDelete, path: fmt.Sprintf("/api/music/playlists/%d/tracks/999", mine.ID), userID: 1, status: 404, code: "MUSIC:10006"},
+		{name: "headphone EQ unavailable", method: http.MethodGet, path: "/api/music/autoeq?search=hd650", userID: 1, status: 502, code: "MUSIC:10013"},
+		{name: "headphone profile without path", method: http.MethodGet, path: "/api/music/autoeq/profile", userID: 1, status: 400, code: apperror.CodeValidation, field: "path"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -181,6 +197,9 @@ func TestMusicHandler_ListPages(t *testing.T) {
 		{"/api/music/tracks?limit=1&offset=1", 1, `{"page":2,"pageSize":1,"totalPages":3,"total":3}`},
 		{"/api/music/tracks?search=Two", 1, `{"page":1,"pageSize":50,"totalPages":1,"total":1}`},
 		{"/api/music/tracks?limit=0", 3, `{"page":1,"pageSize":50,"totalPages":1,"total":3}`},
+		// The test tracks have no codec: none is lossless.
+		{"/api/music/tracks?quality=lossless", 0, `{"page":1,"pageSize":50,"totalPages":0,"total":0}`},
+		{"/api/music/albums?quality=hires", 0, `{"page":1,"pageSize":50,"totalPages":0,"total":0}`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.target, func(t *testing.T) {
@@ -196,4 +215,57 @@ func TestMusicHandler_ListPages(t *testing.T) {
 			assert.JSONEq(t, tt.pagination, string(body.Pagination))
 		})
 	}
+}
+
+func TestMusicHandler_ListeningHistory(t *testing.T) {
+	env := newMusicHandlerEnv(t)
+	one := env.addTrack(t, "One", "/music/1.flac")
+	env.addTrack(t, "Two", "/music/2.flac")
+
+	tests := []struct {
+		name         string
+		method, path string
+		userID       int64
+		status       int
+		code         string
+	}{
+		{name: "play signed out", method: http.MethodPost, path: fmt.Sprintf("/api/music/tracks/%d/plays", one), status: 401, code: "AUTH:10003"},
+		{name: "play of a missing track", method: http.MethodPost, path: "/api/music/tracks/999/plays", userID: 1, status: 404, code: "MUSIC:10003"},
+		{name: "play id not a number", method: http.MethodPost, path: "/api/music/tracks/abc/plays", userID: 1, status: 400, code: apperror.CodeValidation},
+		{name: "clear signed out", method: http.MethodDelete, path: "/api/music/plays", status: 401, code: "AUTH:10003"},
+		{name: "history signed out", method: http.MethodGet, path: "/api/music/tracks?sort=recent", status: 401, code: "AUTH:10003"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := env.serve(tt.method, tt.path, "", tt.userID)
+			assert.Equal(t, tt.status, w.Code, w.Body.String())
+			var resp apperror.Response
+			require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp), w.Body.String())
+			assert.Equal(t, tt.code, resp.ErrorCode)
+		})
+	}
+
+	history := func(userID int64) []model.MusicTrack {
+		t.Helper()
+		w := env.serve(http.MethodGet, "/api/music/tracks?sort=most_played", "", userID)
+		require.Equal(t, http.StatusOK, w.Code, w.Body.String())
+		var body struct {
+			Data []model.MusicTrack `json:"data"`
+		}
+		require.NoError(t, json.Unmarshal(w.Body.Bytes(), &body))
+		return body.Data
+	}
+
+	w := env.serve(http.MethodPost, fmt.Sprintf("/api/music/tracks/%d/plays", one), "", 1)
+	require.Equal(t, http.StatusNoContent, w.Code, w.Body.String())
+	played := history(1)
+	require.Len(t, played, 1)
+	assert.Equal(t, "One", played[0].Title)
+	assert.Equal(t, 1, played[0].PlayCount)
+	assert.NotNil(t, played[0].LastPlayedAt)
+	assert.Empty(t, history(2), "each user has their own history")
+
+	w = env.serve(http.MethodDelete, "/api/music/plays", "", 1)
+	require.Equal(t, http.StatusNoContent, w.Code, w.Body.String())
+	assert.Empty(t, history(1))
 }

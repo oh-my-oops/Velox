@@ -34,6 +34,7 @@ type MusicAlbum struct {
 	Genre      string         `json:"genre"`
 	TrackCount int            `json:"track_count"`
 	Duration   float64        `json:"duration"`
+	Quality    string         `json:"quality"` // hires | lossless | "": the best of its tracks
 	Cover      *ImageResource `json:"cover"`
 	CreatedAt  time.Time      `json:"created_at"`
 
@@ -64,11 +65,34 @@ type MusicTrack struct {
 	Channels        int            `json:"channels"`
 	FileSize        int64          `json:"file_size"`
 	Cover           *ImageResource `json:"cover"`
+	ReplayGain      *ReplayGain    `json:"replaygain"` // nil: not known (yet)
+	CreatedAt       time.Time      `json:"created_at"`
 
-	FilePath       string `json:"-"`
-	FileMtime      int64  `json:"-"`
-	CoverPath      string `json:"-"` // album cover, raw local:// path
-	EmbeddedLyrics string `json:"-"`
+	// The signed-in user's plays: set by the listening history lists (sort
+	// recent / most_played) and the album and playlist pages.
+	PlayCount    int        `json:"play_count,omitempty"`
+	LastPlayedAt *time.Time `json:"last_played_at,omitempty"`
+
+	FilePath       string         `json:"-"`
+	FileMtime      int64          `json:"-"`
+	CoverPath      string         `json:"-"` // album cover, raw local:// path
+	EmbeddedLyrics string         `json:"-"`
+	ReplayGainTags ReplayGainTags `json:"-"` // scanner input
+}
+
+// ReplayGain is the volume change that plays a track as loud as any other
+// (ReplayGain 2.0 aims at -18 LUFS), for the track alone or as part of its
+// album. Gains in dB; peaks linear, 1.0 = full scale, 0 = unknown.
+type ReplayGain struct {
+	TrackGain float64 `json:"track_gain"`
+	TrackPeak float64 `json:"track_peak"`
+	AlbumGain float64 `json:"album_gain"`
+	AlbumPeak float64 `json:"album_peak"`
+}
+
+// ReplayGainTags are the ReplayGain tags of an audio file; nil when absent.
+type ReplayGainTags struct {
+	TrackGain, TrackPeak, AlbumGain, AlbumPeak *float64
 }
 
 type MusicAlbumDetail struct {

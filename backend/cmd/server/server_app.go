@@ -29,6 +29,7 @@ import (
 	"github.com/thawng/velox/internal/trickplay"
 	"github.com/thawng/velox/internal/websocket"
 	"github.com/thawng/velox/pkg/anilist"
+	"github.com/thawng/velox/pkg/autoeq"
 	"github.com/thawng/velox/pkg/fanart"
 	"github.com/thawng/velox/pkg/ffprobe"
 	"github.com/thawng/velox/pkg/lrclib"
@@ -124,6 +125,7 @@ type serverServices struct {
 	download       *service.DownloadService
 	liveTV         *service.LiveTVService
 	musicScanner   *scanner.MusicScanner
+	musicLoudness  *scanner.LoudnessAnalyzer
 	music          *service.MusicService
 	musicPlaylist  *service.MusicPlaylistService
 }
@@ -426,10 +428,13 @@ func (app *serverApp) initServices() error {
 
 	app.services.music = service.NewMusicService(repos.music, repos.imageMetadata, filepath.Join(app.cfg.DataDir, "cache", "music"))
 	app.services.music.SetLyricsFetcher(lrclib.New(musicUserAgent))
+	app.services.music.SetHeadphoneEQ(autoeq.New(musicUserAgent))
 	app.services.musicPlaylist = service.NewMusicPlaylistService(app.db, repos.musicPlaylist, repos.music, repos.imageMetadata)
 	musicMetadata := service.NewMusicMetadataService(repos.music, repos.imageMetadata, storage.NewImageStorage(app.cfg.DataDir),
 		musicbrainz.New(musicUserAgent), theaudiodb.New())
+	app.services.musicLoudness = scanner.NewLoudnessAnalyzer(repos.music)
 	app.services.musicScanner.SetAfterScan(func(libraryID int64, force bool) {
+		go app.services.musicLoudness.Run(context.Background())
 		musicMetadata.LookUpLibrary(context.Background(), libraryID, force)
 	})
 

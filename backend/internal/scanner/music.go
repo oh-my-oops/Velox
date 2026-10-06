@@ -304,6 +304,7 @@ func (s *MusicScanner) processFile(ctx context.Context, sc *musicScan, path stri
 		FileSize:       info.Size(),
 		FileMtime:      mtime,
 		EmbeddedLyrics: tags.Lyrics,
+		ReplayGainTags: tags.ReplayGain,
 	}
 	id, err := s.repo.UpsertTrack(ctx, track)
 	if err != nil {
@@ -336,6 +337,9 @@ func (s *MusicScanner) removeMissing(ctx context.Context, sc *musicScan, seen ma
 		}
 		if i := renamedCopy(sc.added, f); i >= 0 {
 			if err := s.repo.MovePlaylistItems(ctx, f.ID, sc.added[i].ID); err != nil {
+				return err
+			}
+			if err := s.repo.MovePlays(ctx, f.ID, sc.added[i].ID); err != nil {
 				return err
 			}
 			sc.added = append(sc.added[:i], sc.added[i+1:]...)

@@ -118,8 +118,10 @@ func TestLibraryAccess(t *testing.T) {
 	song := filepath.Join(t.TempDir(), "song.mp3")
 	require.NoError(t, os.WriteFile(song, []byte("ID3"), 0o644))
 	track := exec(`INSERT INTO music_tracks (library_id, album_id, artist_id, title, file_path, container, codec) VALUES (?, ?, ?, 'Song', ?, 'mp3', 'mp3')`, music, album, artist, song)
-	// The kid half-watched and liked the adult movie before being limited.
+	// The kid half-watched and liked the adult movie, and played the song,
+	// before being limited.
 	exec(`INSERT INTO user_data (user_id, media_id, position, is_favorite, last_played_at) VALUES (?, ?, 30, 1, CURRENT_TIMESTAMP)`, kid.ID, adultMovie)
+	exec(`INSERT INTO music_plays (user_id, track_id) VALUES (?, ?)`, kid.ID, track)
 
 	c := &accessClient{t: t, handler: app.newHTTPHandler(), tokens: map[string]string{}}
 	for _, user := range []string{"admin", "kid", "parent"} {
@@ -162,6 +164,8 @@ func TestLibraryAccess(t *testing.T) {
 			{"/api/music/albums", "title", []string{}},
 			{"/api/music/artists", "name", []string{}},
 			{"/api/music/tracks", "title", []string{}},
+			{"/api/music/tracks?sort=recent", "title", []string{}},
+			{"/api/music/tracks?sort=most_played", "title", []string{}},
 		} {
 			code, data := c.call("kid", http.MethodGet, tc.path, nil)
 			require.Equal(t, http.StatusOK, code, tc.path)
@@ -208,6 +212,7 @@ func TestLibraryAccess(t *testing.T) {
 			{http.MethodGet, fmt.Sprintf("/api/music/tracks/%d", track)},
 			{http.MethodGet, fmt.Sprintf("/api/music/tracks/%d/stream", track)},
 			{http.MethodGet, fmt.Sprintf("/api/music/tracks/%d/lyrics", track)},
+			{http.MethodPost, fmt.Sprintf("/api/music/tracks/%d/plays", track)},
 		} {
 			code, _ := c.call("kid", route.method, route.path, nil)
 			assert.Equal(t, http.StatusNotFound, code, "%s %s", route.method, route.path)

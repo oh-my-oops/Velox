@@ -51,6 +51,17 @@ func (s *MusicPlaylistService) Get(ctx context.Context, id, userID int64) (*mode
 	if err != nil {
 		return nil, err
 	}
+	ids := make([]int64, len(items))
+	for i := range items {
+		ids[i] = items[i].ID
+	}
+	plays, err := s.music.PlayCounts(ctx, userID, ids)
+	if err != nil {
+		return nil, err
+	}
+	for i := range items {
+		items[i].PlayCount = plays[items[i].ID]
+	}
 	if err := attachMusicImages(ctx, s.imageMeta, len(items),
 		func(i int) string { return items[i].CoverPath },
 		func(i int, img *model.ImageResource) { items[i].Cover = img }); err != nil {

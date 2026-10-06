@@ -2,7 +2,11 @@
 // and playlists.
 package musicerr
 
-import "github.com/thawng/velox/internal/apperror"
+import (
+	"net/http"
+
+	"github.com/thawng/velox/internal/apperror"
+)
 
 // AlbumNotFound — 10001 404: no album with that ID, or the user may not see it.
 func AlbumNotFound() apperror.AppError {
@@ -59,4 +63,21 @@ func InvalidPlaylistOrder() apperror.AppError {
 // original nor "flac".
 func UnsupportedAudioFormat() apperror.AppError {
 	return apperror.BadRequest("MUSIC:10011", "Unsupported audio format")
+}
+
+// LyricsUnavailable — 10012 502: the track has no lyrics of its own and the
+// online lyrics lookup failed. The next request looks up again.
+func LyricsUnavailable() apperror.AppError {
+	return apperror.New("MUSIC:10012", http.StatusBadGateway, "Lyrics could not be loaded. Try again later.")
+}
+
+// HeadphoneEQUnavailable — 10013 502: the list of headphone EQ profiles
+// (AutoEq) or one of them could not be downloaded.
+func HeadphoneEQUnavailable() apperror.AppError {
+	return apperror.New("MUSIC:10013", http.StatusBadGateway, "Headphone EQ profiles could not be loaded. Try again later.")
+}
+
+// HeadphoneNotFound — 10014 404: AutoEq has no headphone at that path.
+func HeadphoneNotFound() apperror.AppError {
+	return apperror.NotFound("MUSIC:10014", "Headphone not found")
 }

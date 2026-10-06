@@ -93,7 +93,7 @@ func TestMusicMetadataService_LookUpLibrary(t *testing.T) {
 	assert.NotEmpty(t, artistImage)
 	assert.Equal(t, "Bio", overview)
 
-	album, err := env.svc.GetAlbum(ctx, env.albumID)
+	album, err := env.svc.GetAlbum(ctx, env.albumID, 0)
 	require.NoError(t, err)
 	require.NotNil(t, album.Cover, "the cover was downloaded")
 

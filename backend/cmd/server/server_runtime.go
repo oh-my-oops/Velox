@@ -24,6 +24,8 @@ func (app *serverApp) startBackgroundServices() func() {
 	app.services.scheduler.Start()
 	app.services.pretranscode.Start()
 	go app.services.imagemeta.Worker().Run(context.Background())
+	// Tracks left from before ReplayGain, or from a run cut short.
+	go app.services.musicLoudness.Run(context.Background())
 
 	return func() {
 		app.services.pretranscode.Stop()

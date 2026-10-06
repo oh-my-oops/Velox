@@ -15,6 +15,7 @@ type MusicAlbumFilter struct {
 	AccessUserID int64 // non-zero: only the libraries this user may see
 	ArtistID     int64
 	Search       string
+	Quality      string // "" | lossless | hires: albums with at least one such track
 	Sort         string // title | artist | year | added
 	Limit        int
 	Offset       int
@@ -35,7 +36,9 @@ type MusicTrackFilter struct {
 	AlbumID      int64
 	ArtistID     int64 // matches the track artist or the album artist
 	Search       string
-	Sort         string // title | artist | album | added | random
+	Quality      string // "" | lossless | hires
+	PlayedBy     int64  // non-zero: only tracks this user played, with PlayCount and LastPlayedAt
+	Sort         string // title | artist | album | added | random | recent | most_played (need PlayedBy)
 	Limit        int
 	Offset       int
 }
@@ -44,11 +47,16 @@ const musicAlbumFrom = `
 	FROM music_albums al
 	LEFT JOIN music_artists ar ON ar.id = al.artist_id`
 
-const musicAlbumSelect = `
+// musicAlbumSelect's quality is the best of its tracks', as the quality
+// filter matches an album with one matching track.
+var musicAlbumSelect = `
 	SELECT al.id, al.library_id, al.title, al.artist_id, COALESCE(ar.name, ''), al.year, al.genre,
 	       al.musicbrainz_id, al.cover_path, al.created_at,
 	       (SELECT COUNT(*) FROM music_tracks t WHERE t.album_id = al.id),
-	       (SELECT COALESCE(SUM(t.duration), 0) FROM music_tracks t WHERE t.album_id = al.id)` + musicAlbumFrom
+	       (SELECT COALESCE(SUM(t.duration), 0) FROM music_tracks t WHERE t.album_id = al.id),
+	       CASE WHEN EXISTS (SELECT 1 FROM music_tracks q WHERE q.album_id = al.id AND ` + qualityCond("q", "hires") + `) THEN 'hires'
+	            WHEN EXISTS (SELECT 1 FROM music_tracks q WHERE q.album_id = al.id AND ` + qualityCond("q", "lossless") + `) THEN 'lossless'
+	            ELSE '' END` + musicAlbumFrom
 
 const musicArtistSelect = `
 	SELECT ar.id, ar.library_id, ar.name, ar.overview, ar.musicbrainz_id, ar.image_path,
@@ -61,12 +69,29 @@ const musicArtistSelect = `
 const musicTrackColumns = `
 	t.id, t.library_id, t.title, t.artist_id, t.artist_name, t.album_id, al.title, COALESCE(aa.name, ''),
 	t.track_number, t.disc_number, t.duration, t.year, t.genre, t.container, t.codec, t.bitrate,
-	t.sample_rate, t.bit_depth, t.channels, t.file_size, t.file_path, al.cover_path`
+	t.sample_rate, t.bit_depth, t.channels, t.file_size, t.file_path, al.cover_path, t.created_at,
+	t.rg_track_gain, t.rg_track_peak, t.rg_album_gain, t.rg_album_peak, t.measured_lufs, t.measured_peak,
+	al.measured_gain, al.measured_peak`
 
 const musicTrackFrom = `
 	FROM music_tracks t
 	JOIN music_albums al ON al.id = t.album_id
 	LEFT JOIN music_artists aa ON aa.id = al.artist_id`
+
+// musicPlaysJoin keeps the tracks one user played, adding p.plays and
+// p.last_played_at. It takes the user ID as its argument.
+const musicPlaysJoin = `
+	JOIN (SELECT track_id, COUNT(*) AS plays, MAX(played_at) AS last_played_at
+	        FROM music_plays WHERE user_id = ? GROUP BY track_id) p ON p.track_id = t.id`
+
+// from returns the FROM clause of the tracks of f, and the arguments it takes
+// before those of the WHERE clause.
+func (f MusicTrackFilter) from() (string, []any) {
+	if f.PlayedBy > 0 {
+		return musicTrackFrom + musicPlaysJoin, []any{f.PlayedBy}
+	}
+	return musicTrackFrom, nil
+}
 
 type rowScanner interface {
 	Scan(dest ...any) error
@@ -74,7 +99,7 @@ type rowScanner interface {
 
 func scanMusicAlbum(row rowScanner, a *model.MusicAlbum) error {
 	return row.Scan(&a.ID, &a.LibraryID, &a.Title, &a.ArtistID, &a.ArtistName, &a.Year, &a.Genre,
-		&a.MusicBrainzID, &a.CoverPath, &a.CreatedAt, &a.TrackCount, &a.Duration)
+		&a.MusicBrainzID, &a.CoverPath, &a.CreatedAt, &a.TrackCount, &a.Duration, &a.Quality)
 }
 
 func scanMusicArtist(row rowScanner, a *model.MusicArtist) error {
@@ -85,11 +110,16 @@ func scanMusicArtist(row rowScanner, a *model.MusicArtist) error {
 // scanMusicTrack scans musicTrackColumns; extra destinations come first, in
 // the order the caller selected them before the track columns.
 func scanMusicTrack(row rowScanner, t *model.MusicTrack, extra ...any) error {
+	var rg replayGainColumns
 	dest := append(extra,
 		&t.ID, &t.LibraryID, &t.Title, &t.ArtistID, &t.ArtistName, &t.AlbumID, &t.AlbumTitle, &t.AlbumArtistName,
 		&t.TrackNumber, &t.DiscNumber, &t.Duration, &t.Year, &t.Genre, &t.Container, &t.Codec, &t.Bitrate,
-		&t.SampleRate, &t.BitDepth, &t.Channels, &t.FileSize, &t.FilePath, &t.CoverPath)
-	return row.Scan(dest...)
+		&t.SampleRate, &t.BitDepth, &t.Channels, &t.FileSize, &t.FilePath, &t.CoverPath, &t.CreatedAt)
+	if err := row.Scan(append(dest, rg.dest()...)...); err != nil {
+		return err
+	}
+	t.ReplayGain = rg.replayGain()
+	return nil
 }
 
 // where returns the WHERE clause, and its arguments, of the albums of f.
@@ -111,6 +141,9 @@ func (f MusicAlbumFilter) where() (string, []any) {
 	if f.Search != "" {
 		where = append(where, "(al.title LIKE '%' || ? || '%' OR ar.name LIKE '%' || ? || '%')")
 		args = append(args, f.Search, f.Search)
+	}
+	if cond := qualityCond("q", f.Quality); cond != "" {
+		where = append(where, "EXISTS (SELECT 1 FROM music_tracks q WHERE q.album_id = al.id AND "+cond+")")
 	}
 	return whereClause(where), args
 }
@@ -289,11 +322,16 @@ func (f MusicTrackFilter) where() (string, []any) {
 		where = append(where, "(t.title LIKE '%' || ? || '%' OR t.artist_name LIKE '%' || ? || '%' OR al.title LIKE '%' || ? || '%')")
 		args = append(args, f.Search, f.Search, f.Search)
 	}
+	if cond := qualityCond("t", f.Quality); cond != "" {
+		where = append(where, cond)
+	}
 	return whereClause(where), args
 }
 
 func (r *MusicRepo) ListTracks(ctx context.Context, f MusicTrackFilter) ([]model.MusicTrack, error) {
-	where, args := f.where()
+	from, args := f.from()
+	where, whereArgs := f.where()
+	args = append(args, whereArgs...)
 
 	var order string
 	switch f.Sort {
@@ -307,6 +345,18 @@ func (r *MusicRepo) ListTracks(ctx context.Context, f MusicTrackFilter) ([]model
 		order = "t.created_at DESC, t.id DESC"
 	case "random":
 		order = "RANDOM()"
+	case "recent":
+		if f.PlayedBy > 0 {
+			order = "p.last_played_at DESC, t.id DESC"
+			break
+		}
+		fallthrough
+	case "most_played":
+		if f.PlayedBy > 0 {
+			order = "p.plays DESC, p.last_played_at DESC, t.id DESC"
+			break
+		}
+		fallthrough
 	default:
 		if f.AlbumID > 0 {
 			order = "t.disc_number, t.track_number, t.title COLLATE NOCASE"
@@ -315,8 +365,11 @@ func (r *MusicRepo) ListTracks(ctx context.Context, f MusicTrackFilter) ([]model
 		}
 	}
 
-	query := "SELECT " + musicTrackColumns + musicTrackFrom + where +
-		" ORDER BY " + order + " LIMIT ? OFFSET ?"
+	columns := musicTrackColumns
+	if f.PlayedBy > 0 {
+		columns = "p.plays, p.last_played_at, " + columns
+	}
+	query := "SELECT " + columns + from + where + " ORDER BY " + order + " LIMIT ? OFFSET ?"
 	args = append(args, f.Limit, f.Offset)
 
 	rows, err := r.db.QueryContext(ctx, query, args...)
@@ -328,7 +381,17 @@ func (r *MusicRepo) ListTracks(ctx context.Context, f MusicTrackFilter) ([]model
 	tracks := []model.MusicTrack{}
 	for rows.Next() {
 		var t model.MusicTrack
-		if err := scanMusicTrack(rows, &t); err != nil {
+		if f.PlayedBy > 0 {
+			var lastPlayed string
+			if err := scanMusicTrack(rows, &t, &t.PlayCount, &lastPlayed); err != nil {
+				return nil, fmt.Errorf("scan music track: %w", err)
+			}
+			at, err := parsePlayedAt(lastPlayed)
+			if err != nil {
+				return nil, err
+			}
+			t.LastPlayedAt = &at
+		} else if err := scanMusicTrack(rows, &t); err != nil {
 			return nil, fmt.Errorf("scan music track: %w", err)
 		}
 		tracks = append(tracks, t)
@@ -338,9 +401,11 @@ func (r *MusicRepo) ListTracks(ctx context.Context, f MusicTrackFilter) ([]model
 
 // CountTracksMatching counts the tracks ListTracks lists for f, all pages.
 func (r *MusicRepo) CountTracksMatching(ctx context.Context, f MusicTrackFilter) (int, error) {
-	where, args := f.where()
+	from, args := f.from()
+	where, whereArgs := f.where()
+	args = append(args, whereArgs...)
 	var n int
-	if err := r.db.QueryRowContext(ctx, "SELECT COUNT(*)"+musicTrackFrom+where, args...).Scan(&n); err != nil {
+	if err := r.db.QueryRowContext(ctx, "SELECT COUNT(*)"+from+where, args...).Scan(&n); err != nil {
 		return 0, fmt.Errorf("count music tracks: %w", err)
 	}
 	return n, nil
@@ -379,6 +444,22 @@ func (r *MusicRepo) CountTracks(ctx context.Context, accessUserID int64, ids []i
 		return 0, fmt.Errorf("count music tracks: %w", err)
 	}
 	return n, nil
+}
+
+// qualityCond is the condition a track (as alias) meets for a quality
+// filter: "lossless" codecs as ffprobe names them, or "hires": lossless above
+// CD quality (24-bit, or more than 48 kHz; DSD reports 352.8 kHz and up).
+// Any other quality matches every track ("").
+func qualityCond(alias, quality string) string {
+	lossless := fmt.Sprintf(`(%[1]s.codec IN ('flac', 'alac', 'ape', 'wavpack', 'tta', 'wmalossless', 'mlp', 'truehd')
+		OR %[1]s.codec LIKE 'pcm\_%%' ESCAPE '\' OR %[1]s.codec LIKE 'dsd\_%%' ESCAPE '\')`, alias)
+	switch quality {
+	case "lossless":
+		return lossless
+	case "hires":
+		return fmt.Sprintf("(%[2]s AND (%[1]s.bit_depth >= 24 OR %[1]s.sample_rate > 48000))", alias, lossless)
+	}
+	return ""
 }
 
 func whereClause(conds []string) string {

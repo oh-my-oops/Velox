@@ -318,6 +318,18 @@ func All() []Migration {
 			Up:      up052,
 			Down:    down052,
 		},
+		{
+			Version: 53,
+			Name:    "music_plays",
+			Up:      up053,
+			Down:    down053,
+		},
+		{
+			Version: 54,
+			Name:    "music_replaygain",
+			Up:      up054,
+			Down:    down054,
+		},
 	}
 }
 

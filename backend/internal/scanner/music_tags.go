@@ -1,6 +1,7 @@
 package scanner
 
 import (
+	"math"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -26,6 +27,7 @@ type audioTags struct {
 	Compilation                              bool
 	AlbumMBID, ArtistMBID, AlbumArtistMBID   string
 	Lyrics                                   string
+	ReplayGain                               model.ReplayGainTags
 }
 
 func parseAudioTags(raw map[string]string) audioTags {
@@ -52,6 +54,7 @@ func parseAudioTags(raw map[string]string) audioTags {
 		ArtistMBID:      firstMBID(first("musicbrainz_artistid", "musicbrainz artist id")),
 		AlbumArtistMBID: firstMBID(first("musicbrainz_albumartistid", "musicbrainz album artist id")),
 		Lyrics:          first("lyrics", "unsyncedlyrics", "unsynced lyrics"),
+		ReplayGain:      parseReplayGain(raw),
 	}
 	if t.Lyrics == "" {
 		// ID3 USLT frames come through as "lyrics-<language>".
@@ -63,6 +66,64 @@ func parseAudioTags(raw map[string]string) audioTags {
 		}
 	}
 	return t
+}
+
+// parseReplayGain reads the ReplayGain tags, which taggers write the same way
+// in every container (ID3 TXXX frames, Vorbis comments, MP4 freeform atoms).
+// Opus files carry R128 gains instead.
+func parseReplayGain(raw map[string]string) model.ReplayGainTags {
+	rg := model.ReplayGainTags{
+		TrackGain: parseGain(raw["replaygain_track_gain"]),
+		TrackPeak: parsePeak(raw["replaygain_track_peak"]),
+		AlbumGain: parseGain(raw["replaygain_album_gain"]),
+		AlbumPeak: parsePeak(raw["replaygain_album_peak"]),
+	}
+	if rg.TrackGain == nil {
+		rg.TrackGain = parseR128(raw["r128_track_gain"])
+	}
+	if rg.AlbumGain == nil {
+		rg.AlbumGain = parseR128(raw["r128_album_gain"])
+	}
+	return rg
+}
+
+// maxGain bounds believable gains: anything beyond is a broken tag.
+const maxGain = 60
+
+// parseGain reads "-7.89 dB".
+func parseGain(s string) *float64 {
+	s = strings.TrimSpace(s)
+	if len(s) > 2 && strings.EqualFold(s[len(s)-2:], "db") {
+		s = strings.TrimSpace(s[:len(s)-2])
+	}
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil || math.IsNaN(v) || math.Abs(v) > maxGain {
+		return nil
+	}
+	return &v
+}
+
+// parsePeak reads a linear peak, 1.0 being full scale.
+func parsePeak(s string) *float64 {
+	v, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
+	if err != nil || math.IsNaN(v) || v <= 0 || v > maxGain {
+		return nil
+	}
+	return &v
+}
+
+// parseR128 reads an Opus R128 gain: a Q7.8 fixed-point number of dB that
+// aims at -23 LUFS, 5 dB below ReplayGain's -18.
+func parseR128(s string) *float64 {
+	n, err := strconv.Atoi(strings.TrimSpace(s))
+	if err != nil {
+		return nil
+	}
+	v := float64(n)/256 + 5
+	if math.Abs(v) > maxGain {
+		return nil
+	}
+	return &v
 }
 
 // trackNames are the display names and album grouping key of one track,

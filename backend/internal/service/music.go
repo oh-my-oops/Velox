@@ -25,12 +25,15 @@ type lyricsFetcher interface {
 	Get(ctx context.Context, artist, title, album string, duration float64) (string, error)
 }
 
-// MusicService serves music libraries: browsing, streaming and lyrics.
+// MusicService serves music libraries: browsing, streaming, lyrics and
+// headphone EQ profiles.
 type MusicService struct {
-	repo      *repository.MusicRepo
-	imageMeta *repository.ImageMetadataRepo
-	cacheDir  string        // FLAC copies of tracks clients can't decode
-	lyrics    lyricsFetcher // nil = no online lyrics
+	repo        *repository.MusicRepo
+	imageMeta   *repository.ImageMetadataRepo
+	cacheDir    string            // FLAC copies of tracks clients can't decode
+	lyrics      lyricsFetcher     // nil = no online lyrics
+	headphoneEQ headphoneEQSource // nil = no headphone EQ profiles
+	headphones  headphoneIndex
 
 	transcodeLocks [32]sync.Mutex // striped by cache file name
 }
@@ -74,7 +77,9 @@ func (s *MusicService) ListAlbums(ctx context.Context, f repository.MusicAlbumFi
 	return albums, total, s.attachAlbumCovers(ctx, albums)
 }
 
-func (s *MusicService) GetAlbum(ctx context.Context, id int64) (*model.MusicAlbumDetail, error) {
+// GetAlbum returns an album with its tracks, and how many times userID played
+// each of them (none when userID is 0).
+func (s *MusicService) GetAlbum(ctx context.Context, id, userID int64) (*model.MusicAlbumDetail, error) {
 	album, err := s.repo.GetAlbum(ctx, id)
 	if errors.Is(err, repository.ErrNotFound) {
 		return nil, ErrNotFound
@@ -85,6 +90,20 @@ func (s *MusicService) GetAlbum(ctx context.Context, id int64) (*model.MusicAlbu
 	tracks, err := s.repo.ListTracks(ctx, repository.MusicTrackFilter{AlbumID: id, Limit: maxAlbumTracks})
 	if err != nil {
 		return nil, err
+	}
+	if userID > 0 {
+		ids := make([]int64, len(tracks))
+		for i := range tracks {
+			ids[i] = tracks[i].ID
+		}
+		var plays map[int64]int
+		plays, err = s.repo.PlayCounts(ctx, userID, ids)
+		if err != nil {
+			return nil, err
+		}
+		for i := range tracks {
+			tracks[i].PlayCount = plays[tracks[i].ID]
+		}
 	}
 
 	// The album and all of its tracks share one cover.
@@ -175,6 +194,22 @@ func (s *MusicService) GetTrack(ctx context.Context, id int64) (*model.MusicTrac
 		return nil, err
 	}
 	return &tracks[0], nil
+}
+
+// RecordPlay adds a play of a track to a user's listening history.
+func (s *MusicService) RecordPlay(ctx context.Context, userID, trackID int64) error {
+	if _, err := s.repo.GetTrack(ctx, trackID); errors.Is(err, repository.ErrNotFound) {
+		return ErrNotFound
+	} else if err != nil {
+		return err
+	}
+	_, err := s.repo.RecordPlay(ctx, userID, trackID)
+	return err
+}
+
+// ClearPlays deletes a user's listening history.
+func (s *MusicService) ClearPlays(ctx context.Context, userID int64) error {
+	return s.repo.ClearPlays(ctx, userID)
 }
 
 func (s *MusicService) attachAlbumCovers(ctx context.Context, albums []model.MusicAlbum) error {

@@ -98,13 +98,24 @@ func (r *MusicRepo) UpsertAlbum(ctx context.Context, a *model.MusicAlbum, albumK
 // UpsertTrack inserts or updates the row for t.FilePath and returns its id.
 func (r *MusicRepo) UpsertTrack(ctx context.Context, t *model.MusicTrack) (int64, error) {
 	var id int64
+	rg := t.ReplayGainTags
+	// A changed file is analyzed again (LoudnessAnalyzer); an unchanged one
+	// keeps its measurement, also on a forced scan.
 	err := r.db.QueryRowContext(ctx, `
 		INSERT INTO music_tracks (
 			library_id, album_id, artist_id, title, artist_name, track_number, disc_number,
 			duration, year, genre, file_path, file_size, file_mtime, container, codec,
-			bitrate, sample_rate, bit_depth, channels, embedded_lyrics
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			bitrate, sample_rate, bit_depth, channels, embedded_lyrics,
+			rg_track_gain, rg_track_peak, rg_album_gain, rg_album_peak
+		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (file_path) DO UPDATE SET
+			measured_lufs   = CASE WHEN `+unchangedFile+` THEN measured_lufs END,
+			measured_peak   = CASE WHEN `+unchangedFile+` THEN measured_peak END,
+			measured_at     = CASE WHEN `+unchangedFile+` THEN measured_at END,
+			rg_track_gain   = excluded.rg_track_gain,
+			rg_track_peak   = excluded.rg_track_peak,
+			rg_album_gain   = excluded.rg_album_gain,
+			rg_album_peak   = excluded.rg_album_peak,
 			library_id      = excluded.library_id,
 			album_id        = excluded.album_id,
 			artist_id       = excluded.artist_id,
@@ -129,6 +140,7 @@ func (r *MusicRepo) UpsertTrack(ctx context.Context, t *model.MusicTrack) (int64
 		t.LibraryID, t.AlbumID, t.ArtistID, t.Title, t.ArtistName, t.TrackNumber, t.DiscNumber,
 		t.Duration, t.Year, t.Genre, t.FilePath, t.FileSize, t.FileMtime, t.Container, t.Codec,
 		t.Bitrate, t.SampleRate, t.BitDepth, t.Channels, t.EmbeddedLyrics,
+		rg.TrackGain, rg.TrackPeak, rg.AlbumGain, rg.AlbumPeak,
 	).Scan(&id)
 	if err != nil {
 		return 0, fmt.Errorf("upsert music track %q: %w", t.FilePath, err)

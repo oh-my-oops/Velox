@@ -181,6 +181,24 @@ func TestMusicService_LyricsLookupErrorIsRetried(t *testing.T) {
 	assert.Equal(t, 2, fetcher.calls, "a failed lookup is retried, an empty answer is remembered")
 }
 
+func TestMusicService_LyricsLookupErrorWithNothingElse(t *testing.T) {
+	ctx := context.Background()
+	env := newMusicTestEnv(t)
+	id := env.addTrack(t, model.MusicTrack{Title: "C", ArtistName: "Artist", FilePath: "/nowhere/c.flac"})
+
+	fetcher := &fakeLyrics{err: errors.New("lrclib: unexpected status 503")}
+	env.svc.SetLyricsFetcher(fetcher)
+
+	_, err := env.svc.Lyrics(ctx, id)
+	assert.ErrorIs(t, err, musicerr.LyricsUnavailable(), "a failed lookup is not reported as no lyrics")
+
+	fetcher.err = nil
+	fetcher.text = "[00:01.00]found"
+	l, err := env.svc.Lyrics(ctx, id)
+	require.NoError(t, err)
+	assert.Equal(t, "lrclib", l.Source, "the next request looks up again")
+}
+
 func TestMusicService_StreamFile(t *testing.T) {
 	if _, err := exec.LookPath("ffmpeg"); err != nil {
 		t.Skip("ffmpeg not installed")
@@ -213,6 +231,41 @@ func TestMusicService_StreamFile(t *testing.T) {
 	assert.ErrorIs(t, err, musicerr.UnsupportedAudioFormat())
 	_, _, err = env.svc.StreamFile(ctx, 9999, "")
 	assert.ErrorIs(t, err, ErrNotFound)
+}
+
+func TestMusicService_PlayCounts(t *testing.T) {
+	ctx := context.Background()
+	env := newMusicTestEnv(t)
+	t1 := env.addTrack(t, model.MusicTrack{Title: "One", TrackNumber: 1, FilePath: "/m/1.flac"})
+	t2 := env.addTrack(t, model.MusicTrack{Title: "Two", TrackNumber: 2, FilePath: "/m/2.flac"})
+	_, err := env.db.Exec(`INSERT INTO music_plays (user_id, track_id, played_at) VALUES
+		(1, ?, '2026-01-01 10:00:00'), (1, ?, '2026-01-02 10:00:00'), (1, ?, '2026-01-03 10:00:00'),
+		(2, ?, '2026-01-04 10:00:00')`, t1, t1, t2, t1)
+	require.NoError(t, err)
+
+	plays := func(tracks []model.MusicTrack) []int {
+		n := make([]int, len(tracks))
+		for i, tr := range tracks {
+			n[i] = tr.PlayCount
+		}
+		return n
+	}
+	album, err := env.svc.GetAlbum(ctx, env.albumID, 1)
+	require.NoError(t, err)
+	assert.Equal(t, []int{2, 1}, plays(album.Tracks))
+	album, err = env.svc.GetAlbum(ctx, env.albumID, 2)
+	require.NoError(t, err)
+	assert.Equal(t, []int{1, 0}, plays(album.Tracks), "each user sees their own plays")
+	album, err = env.svc.GetAlbum(ctx, env.albumID, 0)
+	require.NoError(t, err)
+	assert.Equal(t, []int{0, 0}, plays(album.Tracks))
+
+	pl, err := env.playlists.Create(ctx, 1, "Mix", []int64{t2, t1})
+	require.NoError(t, err)
+	pl, err = env.playlists.Get(ctx, pl.ID, 1)
+	require.NoError(t, err)
+	require.Len(t, pl.Tracks, 2)
+	assert.Equal(t, []int{1, 2}, []int{pl.Tracks[0].PlayCount, pl.Tracks[1].PlayCount})
 }
 
 func TestMusicPlaylistService(t *testing.T) {
