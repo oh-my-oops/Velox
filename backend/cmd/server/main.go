@@ -11,7 +11,7 @@ import (
 	"github.com/thawng/velox/internal/logger"
 )
 
-const version = "velox v0.1.9"
+const version = "velox v0.2.0"
 
 // musicUserAgent identifies Velox to the online music services (MusicBrainz,
 // LRCLIB…), which ask for an app name, version and contact URL.

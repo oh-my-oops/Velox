@@ -1,5 +1,68 @@
 # Changelog
 
+## v0.2.0 [2026-10-06]
+
+32 commits since v0.1.9 (`a04b434` … `8eed7a0`) — 582 files, ~42.9k lines added, ~1.6k removed. Highlights: a Music library on the server, web, Android and desktop (synced lyrics, lossless playback, Audio Lab, offline downloads), one response envelope with module error codes shown in the app language, per-user library access, password reset, and one Movies & TV tab on phones. **Mandatory Android update.**
+
+### Added
+
+#### Music (`a04b434`, `14aed43`, `5075a28`, `52cb044`, `5931646`) — primary feature
+
+**Backend**
+- Music libraries (type `music`): the scanner reads tags and covers into their own tables (migration `050_music_library`). Artist and album info come from MusicBrainz and TheAudioDB; lyrics are embedded or looked up on LRCLIB.
+- `/api/music/*`: albums, artists and tracks (filters `library_id`, `album_id`, `artist_id`, `search`, `quality=lossless|hires`, `sort`; paged), lyrics, playlists (create, rename, add, reorder, remove), `POST /api/music/stream-key` for `<audio>` URLs, and `GET /api/music/tracks/{id}/stream` with Range support (`?format=flac` serves a FLAC copy).
+- Listening history: `POST /api/music/tracks/{id}/plays` and `DELETE /api/music/plays` (migration `053_music_plays`). A repeat of the same song within 30 s is dropped. Tracks sort by recently and most played, and album/playlist detail carries the user's play count per track.
+- ReplayGain: tags are read on scan, and a background job measures the loudness of tracks without them (migration `054_music_replaygain`).
+- Headphone EQ: `GET /api/music/autoeq` and `/api/music/autoeq/profile` read the AutoEQ profiles (`pkg/autoeq`).
+- A failed online lyrics lookup answers `502 MUSIC:10012` instead of "no lyrics", and is retried on the next request.
+
+**Webapp**
+- Music workspace: Your library on the left; the playing song, its lyrics, the artist and the queue on the right; a slide-up full-screen player; album, artist and playlist pages tinted by their cover; All, Songs, Albums, Artists, Playlists and History tabs. Narrow windows drop the side panels and float the mini player above the tab bar.
+- Lossless/Hi-Res filter, format badge and signal path, sleep timer, listening history, ReplayGain, Audio Lab (10-band EQ, AutoEQ headphone profiles, crossfeed, balance, mono), crossfade, and a failed lyrics lookup shown with Retry.
+
+**Android**
+- Music screens for phones and tablets: a mini player and Now Playing with lyrics, queue and Sound panels; Android Auto browsing.
+- The same audio features as the web; Audio Lab is kept per output device, and crossfade runs two players.
+- Offline downloads of albums, playlists and songs for the signed-in user only. When the server can't be reached at launch, the app opens Downloads.
+
+**Desktop**
+- Downloads to the app's data folder, played through a small server on 127.0.0.1 with a random token (WebKitGTK plays media only over http(s)). The Downloaded tab lists them, and the app opens it when the server can't be reached at launch.
+- Audio Lab settings are kept per output device (PulseAudio/PipeWire sink and port, CoreAudio device, Windows default endpoint), and the signal path names the device.
+
+#### Per-user library access (`a04b434`)
+- `GET` / `PUT /api/users/{id}/library-access`, edited under Settings → Users → Edit on the web. The API hides the libraries a user can't access on every route (about 40, covered by `cmd/server/library_access_test.go`).
+- Migration `052_grant_existing_library_access` gives every existing user every library, so nobody loses access on upgrade.
+
+#### Password reset (`5d48c96`)
+- An admin sets a new password for another user under Settings → Users → Edit (web and Android), through `PUT /api/users/{id}/password`. That user is signed out on every device.
+- `velox reset-password <username>` prints a new random password for a locked-out admin; it also works through `docker exec`.
+- The sign-in pages (web, desktop, Android phone and TV) get a "Forgot password?" link that explains both.
+
+#### Error text in the app language (`5e28239`, `ae1b05e`, `566c0d1`)
+- 103 module error codes with English and Vietnamese text: `errors.json` on the web, `strings_errors.xml` on Android. Screens show the translated text for a code, else the server's message.
+
+### Changed
+
+#### API response envelope (`fb9fbc3`, `32e8abb`, `4bf24b0`, `2f66583`, `26be9d4`, `0380b86`, `49b1f37`, `687569b`)
+- Success responses carry `statusCode`. Paged lists add a `pagination` block and accept `page` / `pageSize` next to the old `limit` / `offset`.
+- Every handler and middleware (401/403/404/500 and panics) answers errors as `{"error", "errorCode": "MODULE:NNNNN", "statusCode"}`. Errors that aren't `AppError`s are logged and hidden behind a 500.
+
+#### One Movies & TV tab on phones (`ac60105`, `15f0db8`)
+- Android: Movies and Series are one bottom tab with a Movies | Series switch in the top bar. The tab keeps the last choice and each grid's scroll position, and Home's Movies and Series buttons open the matching one. Tab labels shrink to fit a narrow phone.
+- Web below 1024 px: one "Movies & TV" tab ("Phim" in Vietnamese) and a Movies | Series switch on both pages. The desktop nav keeps both links.
+
+### Fixed
+- Cloud credential errors answer 424, not 401, so web and Android no longer loop on refreshing the session (`d882f14`). A Live TV source's and TMDb's 401 pass on as 502 (`0a094ea`, `1df35ab`).
+- `page=2&pageSize=1000` on a list capped at 500 skipped items 500–999 (`3f975a7`).
+- A refresh with an unknown token answered 500 instead of 401; Android sign-in and change-password showed raw JSON (`a04b434`).
+- Every write to `user_preferences` failed, because `last_live_channel_id` referenced a table that never existed (migration `051_fix_last_live_channel_fk`).
+
+### Notes
+- **Mandatory Android update:** migration `055_seed_version_020` adds the `app_versions` row 0.2.0 / 200 with `is_mandatory=1`.
+- versionCode 200 is above the 0.1.9-beta2 test build (110), so devices still on beta2 update too.
+- The desktop apps are 0.2.0 as well. This release carries the Linux AppImage, deb and rpm and the Windows installer.
+- Tooling: the test catalog `docs/automation-tests.md` (W1–W22, J01–J21, D1–D13), Android journeys and a wireless install script, desktop e2e, the golangci-lint v2 config (`68d6759`), and the design kit with the music mockups (`e7479c7`).
+
 ## v0.1.9 [2026-10-04]
 
 8 commits since v0.1.8 (`880734f`, `f84bb61`, `62fd86d`, `8308e61`, `4a527dd`, `96114d6`, `b6b0298`, `a94c8b8`) — 211 files, ~17.8k LOC (6.3k of it `desktop/src-tauri/Cargo.lock`). Highlights: user subtitle upload (private or shared) on web + Android, a native desktop app for macOS, Linux and Windows that direct-plays HDR and Dolby Vision, subtitle search by title.
