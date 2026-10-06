@@ -2,7 +2,7 @@
 
 **Goal:** Làm lại màn hình nhạc theo thiết kế `designs/music-screen/`: `variant-2.html` cho Web/Desktop, `index.html` cho Android (điện thoại + tablet).
 
-**Trạng thái:** 🟢 Đã làm (2026-10-06), nhánh `refactor/api-envelope` (commit cuối `cee4015`). Đã giao: NAS, desktop Linux và Mac. Còn: cài tablet, desktop Windows.
+**Trạng thái:** 🟢 Đã làm (2026-10-06), nhánh `refactor/api-envelope` (commit cuối `cee4015`). Đã giao: NAS, desktop Linux và Mac, tablet. Còn: desktop Windows.
 
 **Người dùng đã chọn (2026-10-06):**
 - Làm cả Web/Desktop và Android.
@@ -71,4 +71,4 @@ webapp/src/pages/music/          # index (Tất cả + tab), AlbumPage, ArtistPa
 - [x] **P2 Web:** màu bìa, workspace (thư viện, khung phải), thanh phát + mini, trang Tất cả + tab, trang album/nghệ sĩ/playlist, Now Playing.
 - [x] **P3 Android:** màn Nhạc + tab, album, mini player, Now Playing (điện thoại + tablet).
 - [x] **P4 Kiểm tra:** build/lint/test 3 nền tảng; cập nhật kịch bản W/J/D trong `docs/automation-tests.md` cho giao diện mới; chạy lại toàn bộ (cùng plan AA).
-- [ ] **P5 Giao:** commit, deploy NAS, cài tablet. Đã commit, deploy NAS, cài desktop Linux + Mac; còn tablet, Windows.
+- [ ] **P5 Giao:** commit, deploy NAS, cài tablet. Đã commit, deploy NAS, cài desktop Linux + Mac, tablet; còn Windows.

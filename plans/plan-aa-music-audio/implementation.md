@@ -2,7 +2,7 @@
 
 **Goal:** Đưa các tính năng nghe nhạc hay của Purebit lên Velox: lọc Hi-Res/Lossless, hiện định dạng đang phát, hẹn giờ tắt, ReplayGain, Audio Lab (EQ + AutoEQ, crossfeed, cân bằng trái/phải, mono), lịch sử nghe, crossfade, tải nhạc offline trên Android.
 
-**Trạng thái:** 🟢 Đã làm (2026-10-06), nhánh `refactor/api-envelope` (commit cuối `cee4015`). Đã giao: NAS, desktop Linux và Mac. Còn: cài tablet, desktop Windows.
+**Trạng thái:** 🟢 Đã làm (2026-10-06), nhánh `refactor/api-envelope` (commit cuối `cee4015`). Đã giao: NAS, desktop Linux và Mac, tablet. Còn: desktop Windows.
 
 **Người dùng đã chọn (2026-10-06):** làm cả 8 tính năng.
 
