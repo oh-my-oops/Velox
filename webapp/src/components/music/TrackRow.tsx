@@ -1,10 +1,12 @@
 import { LuX } from 'react-icons/lu'
 import { ActionMenu, type ActionMenuItem } from '@/components/ActionMenu'
+import { DownloadMark } from './Downloads'
 import { MusicCover } from './MusicCover'
 import { EqBars, iconButton } from './ui'
 import { formatTime } from '@/lib/music/format'
 import { useTranslation } from '@/hooks/useTranslation'
 import { useMusicStore } from '@/stores/music'
+import { useTrackDownload } from '@/stores/musicDownloads'
 import type { MusicTrack } from '@/types/music'
 
 interface TrackRowProps {
@@ -27,6 +29,7 @@ export function TrackRow({ track, onPlay, current, rank, aside, menu, onRemove }
   const playingId = useMusicStore((s) => s.queue[s.index]?.track.id)
   const paused = useMusicStore((s) => !s.isPlaying)
   const togglePlay = useMusicStore((s) => s.togglePlay)
+  const download = useTrackDownload(track.id)
   const isCurrent = current ?? track.id === playingId
   const play = isCurrent ? togglePlay : onPlay
   const columns = [
@@ -60,7 +63,8 @@ export function TrackRow({ track, onPlay, current, rank, aside, menu, onRemove }
         <p className="mt-0.5 truncate text-[13px] text-fog-600">{track.artist_name}</p>
       </div>
       {aside !== false && (
-        <span className="whitespace-nowrap text-[13px] tabular-nums text-fog-600">
+        <span className="flex items-center gap-3 whitespace-nowrap text-[13px] tabular-nums text-fog-600">
+          {download && <DownloadMark download={download} />}
           {aside ?? formatTime(track.duration)}
         </span>
       )}

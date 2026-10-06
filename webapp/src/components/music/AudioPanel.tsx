@@ -2,6 +2,7 @@ import { Segmented } from '@/components/ui/Segmented'
 import { Toggle } from '@/components/ui/Toggle'
 import { useTranslation } from '@/hooks/useTranslation'
 import type { CrossfeedLevel } from '@/lib/music/effects'
+import { useAudioOutput } from '@/lib/desktop/audioOutput'
 import { formatDb } from '@/lib/music/format'
 import { useAudioSettings, type ReplayGainMode } from '@/stores/audioSettings'
 import { useMusicStore } from '@/stores/music'
@@ -53,6 +54,7 @@ export function AudioPanel({ track }: { track: MusicTrack }) {
   const { t } = useTranslation('music')
   const s = useAudioSettings()
   const gain = useMusicStore((st) => st.gain)
+  const output = useAudioOutput((st) => st.name)
   const on = s.replayGain !== 'off'
   const pct = Math.round(Math.abs(s.balance) * 100)
   const balance =
@@ -117,6 +119,8 @@ export function AudioPanel({ track }: { track: MusicTrack }) {
         </label>
       </section>
 
+      {/* The desktop app keeps the sections below for each output. */}
+      {output && <p className={`${soundHint} px-1`}>{t('audio.labFor', { name: output })}</p>}
       <Equalizer />
 
       <section className={soundCard}>

@@ -1,6 +1,7 @@
 import { LuChevronDown } from 'react-icons/lu'
 import { QualityBadge } from './ui'
 import { useTranslation } from '@/hooks/useTranslation'
+import { useAudioOutput } from '@/lib/desktop/audioOutput'
 import { audioFormat, codecName, formatDb, isHiRes, isLossless, kHz } from '@/lib/music/format'
 import { isTauri } from '@/platform'
 import { eqFilters, useAudioSettings } from '@/stores/audioSettings'
@@ -40,6 +41,8 @@ export function FormatButton({
 export function SignalPath({ track }: { track: MusicTrack }) {
   const { t } = useTranslation('music')
   const converted = useMusicStore((s) => s.converted)
+  const downloaded = useMusicStore((s) => s.downloaded)
+  const output = useAudioOutput((s) => s.name)
   const gain = useMusicStore((s) => s.gain)
   const settings = useAudioSettings()
 
@@ -82,9 +85,16 @@ export function SignalPath({ track }: { track: MusicTrack }) {
   ].filter(Boolean)
   const rows = [
     [t('signal.source'), source],
-    [t('signal.stream'), converted ? t('signal.converted') : t('signal.original')],
+    [
+      t('signal.stream'),
+      downloaded
+        ? t('signal.downloaded')
+        : converted
+          ? t('signal.converted')
+          : t('signal.original'),
+    ],
     [t('signal.processing'), processing.join(', ') || t('signal.none')],
-    [t('signal.output'), isTauri() ? t('signal.system') : t('signal.browser')],
+    [t('signal.output'), isTauri() ? (output ?? t('signal.system')) : t('signal.browser')],
   ]
 
   return (

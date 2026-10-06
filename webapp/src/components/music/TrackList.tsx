@@ -2,12 +2,14 @@ import { Fragment, useState } from 'react'
 import { Link } from 'react-router'
 import { LuCirclePlus, LuClock3, LuDisc3, LuPause, LuPlay } from 'react-icons/lu'
 import { ActionMenu, type ActionMenuItem } from '@/components/ActionMenu'
+import { DownloadMark } from './Downloads'
 import { MusicCover } from './MusicCover'
 import { EqBars, QualityBadge } from './ui'
 import { formatTime, isHiRes, isLossless, timeAgo } from '@/lib/music/format'
 import { useTrackMenu } from '@/hooks/useTrackMenu'
 import { useTranslation } from '@/hooks/useTranslation'
 import { useMusicStore } from '@/stores/music'
+import { useTrackDownloads } from '@/stores/musicDownloads'
 import type { MusicTrack } from '@/types/music'
 
 interface TrackListProps {
@@ -43,6 +45,7 @@ export function TrackList({ tracks, onPlay, variant = 'list', extraMenu, onMove 
   const isPlaying = useMusicStore((s) => s.isPlaying)
   const togglePlay = useMusicStore((s) => s.togglePlay)
   const { menu, addToPlaylist, modal } = useTrackMenu()
+  const downloads = useTrackDownloads()
   const [dragFrom, setDragFrom] = useState<number | null>(null)
   const [dragOver, setDragOver] = useState<number | null>(null)
 
@@ -76,6 +79,7 @@ export function TrackList({ tracks, onPlay, variant = 'list', extraMenu, onMove 
         const discHeader = multiDisc && (i === 0 || tracks[i - 1].disc_number !== track.disc_number)
         const quality = isHiRes(track) ? 'hires' : isLossless(track) ? 'lossless' : ''
         const play = () => (current ? togglePlay() : onPlay(i))
+        const download = downloads.get(track.id)
 
         return (
           <Fragment key={`${track.id}-${i}`}>
@@ -191,6 +195,7 @@ export function TrackList({ tracks, onPlay, variant = 'list', extraMenu, onMove 
                 >
                   <LuCirclePlus size={16} />
                 </button>
+                {download && <DownloadMark download={download} />}
                 {formatTime(track.duration)}
               </span>
 

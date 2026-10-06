@@ -7,6 +7,8 @@
  *   - velox:// deep links → routed via React Router (same window).
  *   - File drag-drop onto the window → playback if it's a media file.
  *   - Window fullscreen toggle requests from the menu / shortcut.
+ *   - The sound output, so each keeps its own music Audio Lab.
+ *   - A start without the server opens the downloaded music.
  *
  * Player-action events ('velox-cmd:play-pause' etc.) are dispatched as plain
  * DOM CustomEvents so any active page (WatchPage, WatchLivePage) can subscribe
@@ -17,6 +19,9 @@ import { useEffect } from 'react'
 import { useNavigate } from 'react-router'
 import { isTauri } from '@/platform'
 import { createLogger } from '@/lib/logger'
+import { useAuthStore } from '@/stores/auth'
+import { hasDownloads, serverReachable, useMusicDownloads } from '@/stores/musicDownloads'
+import { watchAudioOutput } from './audioOutput'
 
 const log = createLogger('DesktopBridge')
 
@@ -135,6 +140,15 @@ export function useDesktopBridge(): void {
         return
       }
       offFns.push(offDrop)
+
+      const offOutput = await watchAudioOutput()
+      if (!mounted) {
+        offOutput()
+        return
+      }
+      offFns.push(offOutput)
+
+      void startOffline(navigate)
     }
 
     void setup().catch((err) => log.error(`setup failed: ${err}`))
@@ -150,6 +164,27 @@ export function useDesktopBridge(): void {
       }
     }
   }, [navigate])
+}
+
+let startChecked = false
+
+// Started without the server, the app opens the downloaded music, which
+// still plays (once per launch).
+async function startOffline(navigate: (path: string, opts: { replace: boolean }) => void) {
+  if (startChecked) return
+  startChecked = true
+  if (!useAuthStore.persist.hasHydrated()) {
+    await new Promise<void>((resolve) => {
+      const off = useAuthStore.persist.onFinishHydration(() => {
+        off()
+        resolve()
+      })
+    })
+  }
+  if (!hasDownloads() || (await serverReachable())) return
+  log.info('server unreachable: opening the downloaded music')
+  useMusicDownloads.setState({ offline: true })
+  navigate('/music?tab=downloads', { replace: true })
 }
 
 // velox://watch/{id} → /watch/{id}

@@ -14,7 +14,8 @@ export interface HeadphoneEq extends HeadphoneProfile {
 }
 
 // Sound settings of this device. They depend on the headphones or speakers
-// it plays through, so they aren't synced through the server.
+// it plays through, so they aren't synced through the server. The desktop
+// app keeps the Audio Lab (EQ, crossfeed, balance, mono) of each output.
 interface AudioSettings {
   replayGain: ReplayGainMode
   preamp: number // dB, added to ReplayGain
@@ -27,6 +28,8 @@ interface AudioSettings {
   crossfeed: CrossfeedLevel
   balance: number // -1 (left only) to 1 (right only)
   mono: boolean
+  output: string | null // the output the Audio Lab is for; null when unknown
+  labs: Record<string, AudioLab> // of the other outputs
   setReplayGain: (mode: ReplayGainMode) => void
   setPreamp: (db: number) => void
   setPreventClipping: (on: boolean) => void
@@ -39,9 +42,35 @@ interface AudioSettings {
   setCrossfeed: (level: CrossfeedLevel) => void
   setBalance: (balance: number) => void
   setMono: (on: boolean) => void
+  setOutput: (key: string) => void
 }
 
+type AudioLab = Pick<
+  AudioSettings,
+  'eq' | 'eqMode' | 'eqBands' | 'headphone' | 'crossfeed' | 'balance' | 'mono'
+>
+
 const FLAT = EQ_BANDS.map(() => 0)
+
+const DEFAULT_LAB: AudioLab = {
+  eq: false,
+  eqMode: 'bands',
+  eqBands: FLAT,
+  headphone: null,
+  crossfeed: 'off',
+  balance: 0,
+  mono: false,
+}
+
+const labOf = ({ eq, eqMode, eqBands, headphone, crossfeed, balance, mono }: AudioLab) => ({
+  eq,
+  eqMode,
+  eqBands,
+  headphone,
+  crossfeed,
+  balance,
+  mono,
+})
 
 export const useAudioSettings = create<AudioSettings>()(
   persist(
@@ -50,13 +79,9 @@ export const useAudioSettings = create<AudioSettings>()(
       preamp: 0,
       preventClipping: true,
       crossfade: 0,
-      eq: false,
-      eqMode: 'bands',
-      eqBands: FLAT,
-      headphone: null,
-      crossfeed: 'off',
-      balance: 0,
-      mono: false,
+      ...DEFAULT_LAB,
+      output: null,
+      labs: {},
       setReplayGain: (replayGain) => set({ replayGain }),
       setPreamp: (preamp) => set({ preamp }),
       setPreventClipping: (preventClipping) => set({ preventClipping }),
@@ -70,6 +95,15 @@ export const useAudioSettings = create<AudioSettings>()(
       setCrossfeed: (crossfeed) => set({ crossfeed }),
       setBalance: (balance) => set({ balance }),
       setMono: (mono) => set({ mono }),
+      // A new output starts from the defaults. The first one found keeps the
+      // settings made before outputs were told apart.
+      setOutput: (key) =>
+        set((s) => {
+          if (key === s.output) return {}
+          if (s.output === null) return { output: key }
+          const labs = { ...s.labs, [s.output]: labOf(s) }
+          return { ...(labs[key] ?? DEFAULT_LAB), labs, output: key }
+        }),
     }),
     { name: 'velox-audio', storage: createJSONStorage(() => localStorage) },
   ),

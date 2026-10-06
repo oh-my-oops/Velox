@@ -1,4 +1,6 @@
+mod audio_output;
 mod hls_prewarm;
+mod music_files;
 mod player;
 mod secure_storage;
 
@@ -272,6 +274,12 @@ pub fn run() {
             secure_storage::secure_get,
             secure_storage::secure_set,
             secure_storage::secure_remove,
+            music_files::music_download,
+            music_files::music_download_cancel,
+            music_files::music_files,
+            music_files::music_files_delete,
+            music_files::music_files_url,
+            audio_output::audio_output,
         ])
         .setup(|app| {
             let handle = app.handle().clone();
@@ -348,6 +356,11 @@ pub fn run() {
                     }
                 });
             }
+
+            if let Err(e) = music_files::serve(&handle) {
+                eprintln!("[velox-desktop] downloaded music can't play: {e}");
+            }
+            audio_output::watch(handle.clone());
 
             std::thread::spawn(move || {
                 player::run_event_loop(player, handle);

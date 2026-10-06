@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useNavigate, useParams } from 'react-router'
 import { LuListMusic, LuPencil, LuShuffle, LuTrash2 } from 'react-icons/lu'
 import { ActionMenu } from '@/components/ActionMenu'
+import { DownloadButton } from '@/components/music/Downloads'
 import { PlaylistCover } from '@/components/music/MusicCards'
 import { TrackList } from '@/components/music/TrackList'
 import { playerButton } from '@/components/music/ui'
@@ -17,6 +18,7 @@ import {
 } from '@/hooks/stores/useMusic'
 import { useTranslation } from '@/hooks/useTranslation'
 import { coverColor } from '@/lib/music/color'
+import { isTauri } from '@/platform'
 import { useMusicStore } from '@/stores/music'
 import { DetailPage, EmptyState, Spinner } from './components/shared'
 import { errorText } from '@/lib/errors'
@@ -119,6 +121,7 @@ export default function MusicPlaylistPage() {
           >
             <LuShuffle size={28} />
           </button>
+          {isTauri() && <DownloadButton tracks={tracks} name={playlist.name} />}
           <ActionMenu
             size={24}
             items={[

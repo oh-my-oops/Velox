@@ -10,6 +10,7 @@ import {
 } from 'react-icons/lu'
 import { ActionMenu } from '@/components/ActionMenu'
 import { AddToPlaylistModal } from '@/components/music/AddToPlaylistModal'
+import { DownloadButton } from '@/components/music/Downloads'
 import { AlbumCard } from '@/components/music/MusicCards'
 import { MusicCover } from '@/components/music/MusicCover'
 import { TrackList } from '@/components/music/TrackList'
@@ -18,6 +19,7 @@ import { useMusicAlbum, useMusicArtist } from '@/hooks/stores/useMusic'
 import { useTranslation } from '@/hooks/useTranslation'
 import { coverColor } from '@/lib/music/color'
 import { audioFormat } from '@/lib/music/format'
+import { isTauri } from '@/platform'
 import { useMusicStore } from '@/stores/music'
 import { DetailPage, EmptyState, Spinner } from './components/shared'
 
@@ -110,6 +112,7 @@ export default function MusicAlbumPage() {
           >
             <LuCirclePlus size={28} />
           </button>
+          {isTauri() && <DownloadButton tracks={tracks} name={album.title} />}
           <button
             onClick={() => addToQueue(tracks)}
             aria-label={t('actions.addToQueue')}

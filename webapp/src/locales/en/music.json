@@ -12,7 +12,8 @@
     "songs": "Songs",
     "playlists": "Playlists",
     "history": "History",
-    "all": "All"
+    "all": "All",
+    "downloads": "Downloaded"
   },
   "search": "Search music...",
   "sort": {
@@ -58,7 +59,9 @@
     "create": "Create",
     "save": "Save",
     "back": "Back",
-    "playAll": "Play all"
+    "playAll": "Play all",
+    "download": "Download",
+    "removeDownload": "Remove download"
   },
   "album": {
     "disc": "Disc {{n}}",
@@ -125,7 +128,8 @@
     "replayGain": "ReplayGain {{gain}} ({{source}})",
     "eq": "EQ ({{name}})",
     "crossfeed": "Crossfeed ({{level}})",
-    "balance": "Balance ({{value}})"
+    "balance": "Balance ({{value}})",
+    "downloaded": "Downloaded copy"
   },
   "sleep": {
     "title": "Sleep timer",
@@ -142,6 +146,21 @@
     "plays_one": "{{count}} play",
     "plays_other": "{{count}} plays",
     "empty": "Songs you listen to show up here."
+  },
+  "downloads": {
+    "done": "Downloaded",
+    "failed": "Download failed",
+    "downloading": "Downloading",
+    "empty": "Songs you download play here, even without a connection. Download an album or playlist from its page.",
+    "offline": "Can't reach the server. Downloaded music still plays.",
+    "progress_one": "Downloading {{count}} song",
+    "progress_other": "Downloading {{count}} songs",
+    "failedCount_one": "{{count}} song couldn't download",
+    "failedCount_other": "{{count}} songs couldn't download",
+    "stop": "Stop",
+    "stopConfirm": "Stop downloading and remove the songs not downloaded yet?",
+    "removeConfirm": "Remove the downloaded songs of “{{name}}” from this device?",
+    "summary": "{{songs}} · {{size}}"
   },
   "audio": {
     "replayGain": {
@@ -197,7 +216,8 @@
       "right": "Right {{pct}}%",
       "mono": "Mono",
       "monoHint": "Both sides play the whole song, e.g. with a single earbud."
-    }
+    },
+    "labFor": "For {{name}} · each output keeps its own settings"
   },
   "clearSearch": "Clear search",
   "home": {

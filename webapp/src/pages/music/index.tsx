@@ -4,21 +4,25 @@ import { LuSearch, LuX } from 'react-icons/lu'
 import { Chip } from '@/components/music/ui'
 import { useScrolledPast } from '@/hooks/useMusicPage'
 import { useTranslation } from '@/hooks/useTranslation'
+import { isTauri } from '@/platform'
 import { AlbumsTab } from './components/AlbumsTab'
 import { AllView } from './components/AllView'
 import { ArtistsTab } from './components/ArtistsTab'
+import { DownloadsTab } from './components/DownloadsTab'
 import { HistoryTab } from './components/HistoryTab'
 import { PlaylistsTab } from './components/PlaylistsTab'
 import { SongsTab } from './components/SongsTab'
 import { pageHead } from './components/shared'
 
-const TABS = ['all', 'albums', 'artists', 'songs', 'playlists', 'history'] as const
+const TABS = ['all', 'albums', 'artists', 'songs', 'playlists', 'history', 'downloads'] as const
 type Tab = (typeof TABS)[number]
+// Songs saved on the computer: the desktop app only.
+const SHOWN = TABS.filter((x) => x !== 'downloads' || isTauri())
 
 export default function MusicPage() {
   const { t } = useTranslation('music')
   const [params, setParams] = useSearchParams()
-  const tab: Tab = TABS.find((x) => x === params.get('tab')) ?? 'all'
+  const tab: Tab = SHOWN.find((x) => x === params.get('tab')) ?? 'all'
   const search = params.get('q') ?? ''
   const [query, setQuery] = useState(search)
   const scrolled = useScrolledPast(8)
@@ -54,7 +58,7 @@ export default function MusicPage() {
           role="tablist"
           className="flex min-w-0 gap-2 overflow-x-auto [scrollbar-width:none] @max-[600px]/main:[mask-image:linear-gradient(to_right,#000_calc(100%-24px),transparent)]"
         >
-          {TABS.map((x) => (
+          {SHOWN.map((x) => (
             <Chip
               key={x}
               role="tab"
@@ -66,7 +70,7 @@ export default function MusicPage() {
             </Chip>
           ))}
         </div>
-        {tab !== 'playlists' && tab !== 'history' && (
+        {tab !== 'playlists' && tab !== 'history' && tab !== 'downloads' && (
           // On a narrow page the box folds into an icon until it is used.
           <label className="ml-auto flex h-10 w-[260px] shrink-0 cursor-text items-center gap-2 rounded-full bg-ink-200 px-3.5 text-fog-500 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.1)] transition-[width] duration-200 focus-within:text-white focus-within:shadow-[inset_0_0_0_1px_rgb(255_255_255/0.3)] @max-[840px]/main:w-10 @max-[840px]/main:cursor-pointer @max-[840px]/main:px-[11px] @max-[840px]/main:focus-within:w-[220px] @max-[840px]/main:focus-within:px-3.5 @max-[840px]/main:has-[input:not(:placeholder-shown)]:w-[220px] @max-[840px]/main:has-[input:not(:placeholder-shown)]:px-3.5">
             <LuSearch size={18} className="shrink-0" />
@@ -99,6 +103,7 @@ export default function MusicPage() {
           {tab === 'songs' && <SongsTab search={search} />}
           {tab === 'playlists' && <PlaylistsTab />}
           {tab === 'history' && <HistoryTab />}
+          {tab === 'downloads' && <DownloadsTab />}
         </section>
       )}
     </>

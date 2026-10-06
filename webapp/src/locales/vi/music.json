@@ -12,7 +12,8 @@
     "songs": "Bài hát",
     "playlists": "Playlist",
     "history": "Lịch sử",
-    "all": "Tất cả"
+    "all": "Tất cả",
+    "downloads": "Đã tải"
   },
   "search": "Tìm nhạc...",
   "sort": {
@@ -54,7 +55,9 @@
     "create": "Tạo",
     "save": "Lưu",
     "back": "Quay lại",
-    "playAll": "Phát tất cả"
+    "playAll": "Phát tất cả",
+    "download": "Tải về",
+    "removeDownload": "Xoá bản tải"
   },
   "album": {
     "disc": "Đĩa {{n}}",
@@ -121,7 +124,8 @@
     "replayGain": "ReplayGain {{gain}} ({{source}})",
     "eq": "EQ ({{name}})",
     "crossfeed": "Crossfeed ({{level}})",
-    "balance": "Cân bằng ({{value}})"
+    "balance": "Cân bằng ({{value}})",
+    "downloaded": "Bản đã tải"
   },
   "sleep": {
     "title": "Hẹn giờ tắt",
@@ -138,6 +142,19 @@
     "plays_one": "{{count}} lượt",
     "plays_other": "{{count}} lượt",
     "empty": "Bài bạn đã nghe sẽ hiện ở đây."
+  },
+  "downloads": {
+    "done": "Đã tải",
+    "failed": "Tải lỗi",
+    "downloading": "Đang tải",
+    "empty": "Bài đã tải phát được cả khi không có mạng. Tải album hoặc playlist từ trang của nó.",
+    "offline": "Không kết nối được máy chủ. Nhạc đã tải vẫn phát được.",
+    "progress_other": "Đang tải {{count}} bài",
+    "failedCount_other": "{{count}} bài tải lỗi",
+    "stop": "Dừng",
+    "stopConfirm": "Dừng tải và xoá các bài chưa tải xong?",
+    "removeConfirm": "Xoá các bài đã tải của “{{name}}” khỏi máy?",
+    "summary": "{{songs}} · {{size}}"
   },
   "audio": {
     "replayGain": {
@@ -193,7 +210,8 @@
       "right": "Phải {{pct}}%",
       "mono": "Mono",
       "monoHint": "Hai bên đều phát đủ cả bài, ví dụ khi chỉ đeo một bên tai nghe."
-    }
+    },
+    "labFor": "Cho {{name}} · mỗi thiết bị nghe lưu cài đặt riêng"
   },
   "clearSearch": "Xoá tìm kiếm",
   "home": {

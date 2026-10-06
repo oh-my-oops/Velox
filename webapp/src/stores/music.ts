@@ -7,6 +7,7 @@ import { linear, replayGain, type AppliedGain } from '@/lib/music/replaygain'
 import { clearStreamKey, needsTranscode, streamUrl } from '@/lib/music/stream'
 import { audioEffects, useAudioSettings } from '@/stores/audioSettings'
 import { useAuthStore } from '@/stores/auth'
+import { localUrl } from '@/stores/musicDownloads'
 import type { MusicTrack } from '@/types/music'
 
 export type RepeatMode = 'off' | 'all' | 'one'
@@ -32,6 +33,7 @@ interface MusicState {
   buffering: boolean
   failed: boolean // the current track couldn't be played
   converted: boolean // the current track streams as the server's FLAC copy
+  downloaded: boolean // the current track plays from its copy on this computer
   gain: AppliedGain | null // ReplayGain of the current track
   stopAfterTrack: boolean // sleep timer: pause when the current track ends
   nowPlaying: NowPlayingView | null // full-screen player, null when closed
@@ -88,6 +90,7 @@ export const useMusicStore = create<MusicState>()(
       buffering: false,
       failed: false,
       converted: false,
+      downloaded: false,
       gain: null,
       stopAfterTrack: false,
       nowPlaying: null,
@@ -287,9 +290,11 @@ async function loadCurrent(autoplay = true, startAt = 0, forceFlac = false, cros
   }
   flacRetry = forceFlac
   useMusicStore.setState({ failed: false })
+  // A song saved on this computer plays from there; its FLAC retry streams.
+  const local = forceFlac ? null : localUrl(entry.track)
   let url: string
   try {
-    url = await streamUrl(entry.track, forceFlac)
+    url = local ?? (await streamUrl(entry.track, forceFlac))
   } catch {
     useMusicStore.setState({ failed: true, isPlaying: false })
     return
@@ -298,7 +303,11 @@ async function loadCurrent(autoplay = true, startAt = 0, forceFlac = false, cros
   if (loadedQid !== entry.qid) history.startListening(entry.track)
   loadedQid = entry.qid
   const gain = gainAt(index)
-  useMusicStore.setState({ converted: forceFlac || needsTranscode(entry.track), gain })
+  useMusicStore.setState({
+    converted: !local && (forceFlac || needsTranscode(entry.track)),
+    downloaded: local !== null,
+    gain,
+  })
   const { volume, muted } = useMusicStore.getState()
   audio.setVolume(volume, muted)
   audio.load(url, startAt, autoplay, linear(gain), crossfade)
@@ -326,7 +335,8 @@ async function preloadNext() {
   const { queue } = useMusicStore.getState()
   const upcoming = upcomingIndex()
   const seq = loadSeq
-  const url = upcoming >= 0 ? await streamUrl(queue[upcoming].track).catch(() => null) : null
+  const track = queue[upcoming]?.track
+  const url = track ? (localUrl(track) ?? (await streamUrl(track).catch(() => null))) : null
   if (seq === loadSeq) audio.preload(url, upcoming >= 0 ? linear(gainAt(upcoming)) : 1)
 }
 

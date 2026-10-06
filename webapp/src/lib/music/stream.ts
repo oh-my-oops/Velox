@@ -60,6 +60,23 @@ export function needsTranscode(t: MusicTrack): boolean {
   return probe.canPlayType(mime) === ''
 }
 
+const EXTENSIONS: Record<string, string> = {
+  'audio/mpeg': 'mp3',
+  'audio/flac': 'flac',
+  'audio/aac': 'aac',
+  'audio/mp4': 'm4a',
+  'audio/ogg': 'ogg',
+  'audio/wav': 'wav',
+  'audio/aiff': 'aiff',
+}
+
+// downloadExtension is the file extension a download of the track is saved
+// with: its own format, or the FLAC copy when this player can't play it.
+export function downloadExtension(t: MusicTrack): string {
+  const mime = needsTranscode(t) ? null : mimeType(t)
+  return (mime && EXTENSIONS[mime.split(';')[0]]) || 'flac'
+}
+
 export async function streamUrl(t: MusicTrack, forceFlac = false): Promise<string> {
   const params = new URLSearchParams({ api_key: await getStreamKey() })
   if (forceFlac || needsTranscode(t)) params.set('format', 'flac')
