@@ -33,9 +33,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.velox.app.presentation.ui.components.ResponsiveImage
 import com.velox.app.R
+import com.velox.app.presentation.navigation.MoviesTvSection
 import com.velox.app.domain.model.MediaItem
 import com.velox.app.presentation.ui.components.FilterBottomSheet
 import com.velox.app.presentation.ui.components.LucideIcons
+import com.velox.app.presentation.ui.components.MoviesTvSwitch
 import com.velox.app.presentation.ui.components.NotificationBell
 import com.velox.app.presentation.ui.components.QuickActionsMenu
 import com.velox.app.presentation.viewmodel.MoviesUiState
@@ -57,6 +59,7 @@ fun MoviesScreen(
     onSearchClick: () -> Unit,
     onNotificationsClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    title: @Composable () -> Unit,
     viewModel: MoviesViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -67,6 +70,7 @@ fun MoviesScreen(
         onSearchClick = onSearchClick,
         onNotificationsClick = onNotificationsClick,
         onSettingsClick = onSettingsClick,
+        title = title,
         onSearchQueryChange = viewModel::setSearchQuery,
         onSortByChange = viewModel::setSortBy,
         onClearFilters = viewModel::clearFilters,
@@ -87,6 +91,7 @@ fun MoviesContent(
     onSearchClick: () -> Unit,
     onNotificationsClick: () -> Unit,
     onSettingsClick: () -> Unit,
+    title: @Composable () -> Unit,
     onSearchQueryChange: (String) -> Unit,
     onSortByChange: (String) -> Unit,
     onClearFilters: () -> Unit,
@@ -135,7 +140,7 @@ fun MoviesContent(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.nav_movies), color = NetflixWhite, fontWeight = FontWeight.Bold) },
+                title = title,
                 actions = {
                     NotificationBell(onClick = onNotificationsClick)
                     IconButton(onClick = onSearchClick) {
@@ -601,6 +606,7 @@ fun MoviesScreenPreview() {
             onSearchClick = {},
             onNotificationsClick = {},
             onSettingsClick = {},
+            title = { MoviesTvSwitch(selected = MoviesTvSection.Movies, onSelect = {}) },
             onSearchQueryChange = {},
             onSortByChange = {},
             onClearFilters = {},

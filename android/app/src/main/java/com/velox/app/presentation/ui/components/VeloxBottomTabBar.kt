@@ -3,6 +3,8 @@ package com.velox.app.presentation.ui.components
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import com.velox.app.presentation.ui.components.LucideIcons
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -30,8 +32,7 @@ fun VeloxBottomTabBar(
 ) {
     val tabs = listOfNotNull(
         TabItem(Screen.Home, "Home", LucideIcons.House),
-        TabItem(Screen.Movies, "Movies", LucideIcons.Film),
-        TabItem(Screen.Series, "Series", LucideIcons.Tv),
+        TabItem(Screen.MoviesTv, "Movies & TV", LucideIcons.Film),
         // Only when the server has a music library.
         if (showMusic) TabItem(Screen.Music, "Music", LucideIcons.MusicTrack) else null,
         TabItem(Screen.LiveTv, "Live TV", LucideIcons.PlayCircle),
@@ -39,8 +40,8 @@ fun VeloxBottomTabBar(
         TabItem(Screen.Favorites, "Favorites", LucideIcons.Heart),
     )
 
-    // With the Music tab there are seven labels to fit.
-    val labelSize = if (tabs.size > 6) 11.sp else 12.sp
+    // With the Music tab there are six labels to fit.
+    val labelSize = if (tabs.size > 5) 11.sp else 12.sp
 
     NavigationBar(
         modifier = modifier,
@@ -53,12 +54,13 @@ fun VeloxBottomTabBar(
                 selected = selected,
                 onClick = { onTabClick(tab.screen) },
                 label = {
-                    Text(
+                    // A label too long for a narrow phone ("Movies & TV") shrinks to fit.
+                    BasicText(
                         text = tab.label,
-                        color = if (selected) NetflixWhite else NetflixLightGray,
-                        style = TextStyle(fontSize = labelSize),
+                        style = TextStyle(color = if (selected) NetflixWhite else NetflixLightGray),
                         maxLines = 1,
                         softWrap = false,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = labelSize, stepSize = 0.5.sp),
                     )
                 },
                 icon = {
@@ -109,11 +111,12 @@ private fun VeloxBottomTabBarHomePreview() {
 
 @Preview(showBackground = true)
 @Composable
-private fun VeloxBottomTabBarMoviesPreview() {
+private fun VeloxBottomTabBarMoviesTvPreview() {
     VeloxTheme {
         VeloxBottomTabBar(
-            currentRoute = Screen.Movies.route,
+            currentRoute = Screen.MoviesTv.route,
             onTabClick = {},
+            showMusic = true,
         )
     }
 }

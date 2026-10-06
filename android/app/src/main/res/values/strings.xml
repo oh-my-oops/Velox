@@ -41,6 +41,7 @@
     <string name="nav_search_placeholder">Search movies, series...</string>
     <string name="nav_movies">Movies</string>
     <string name="nav_movies_search">Search movies...</string>
+    <string name="nav_series">Series</string>
     <string name="nav_favorites">Favorites</string>
     <string name="action_clear">Clear</string>
     <string name="action_retry">Retry</string>

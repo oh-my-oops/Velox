@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -21,6 +23,7 @@ import androidx.navigation.compose.dialog
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.velox.app.data.api.AuthManager
+import com.velox.app.presentation.ui.components.MoviesTvSwitch
 import com.velox.app.presentation.ui.components.VeloxBottomTabBar
 import com.velox.app.presentation.ui.screens.auth.LoginScreen
 import com.velox.app.presentation.ui.screens.home.HomeScreen
@@ -48,8 +51,7 @@ import com.velox.app.presentation.viewmodel.music.MusicPlayerViewModel
 
 private val mainTabs = listOf(
     Screen.Home.route,
-    Screen.Movies.route,
-    Screen.Series.route,
+    Screen.MoviesTv.route,
     Screen.Music.route,
     Screen.LiveTv.route,
     Screen.Browse.route,
@@ -84,6 +86,9 @@ fun VeloxNavHost(
     val musicState by music.state.collectAsStateWithLifecycle()
     val hasMusicLibrary by music.hasMusicLibrary.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_START) { music.onAppStart() }
+
+    // Which of Movies and Series the Movies & TV tab shows.
+    var moviesTvSection by rememberSaveable { mutableStateOf(MoviesTvSection.Movies) }
 
     LaunchedEffect(openMusicPlayer, currentRoute) {
         if (!openMusicPlayer || currentRoute == null || currentRoute == Screen.Splash.route) return@LaunchedEffect
@@ -199,14 +204,16 @@ fun VeloxNavHost(
                         navController.navigate(Screen.Settings.route)
                     },
                     onNavigateToMovies = {
-                        navController.navigate(Screen.Movies.route) {
+                        moviesTvSection = MoviesTvSection.Movies
+                        navController.navigate(Screen.MoviesTv.route) {
                             popUpTo(Screen.Home.route) { saveState = true }
                             launchSingleTop = true
                             restoreState = true
                         }
                     },
                     onNavigateToSeries = {
-                        navController.navigate(Screen.Series.route) {
+                        moviesTvSection = MoviesTvSection.Series
+                        navController.navigate(Screen.MoviesTv.route) {
                             popUpTo(Screen.Home.route) { saveState = true }
                             launchSingleTop = true
                             restoreState = true
@@ -229,38 +236,46 @@ fun VeloxNavHost(
                 )
             }
 
-            composable(Screen.Movies.route) {
-                MoviesScreen(
-                    onMediaClick = { mediaId ->
-                        navController.navigate(Screen.MediaDetail.createRoute(mediaId))
-                    },
-                    onNotificationsClick = {
-                        navController.navigate(Screen.Notifications.route)
-                    },
-                    onSearchClick = {
-                        navController.navigate(Screen.Search.route)
-                    },
-                    onSettingsClick = {
-                        navController.navigate(Screen.Settings.route)
-                    },
-                )
-            }
-
-            composable(Screen.Series.route) {
-                SeriesScreen(
-                    onSeriesClick = { seriesId ->
-                        navController.navigate(Screen.SeriesDetail.createRoute(seriesId))
-                    },
-                    onNotificationsClick = {
-                        navController.navigate(Screen.Notifications.route)
-                    },
-                    onSearchClick = {
-                        navController.navigate(Screen.Search.route)
-                    },
-                    onSettingsClick = {
-                        navController.navigate(Screen.Settings.route)
-                    },
-                )
+            composable(Screen.MoviesTv.route) {
+                val sectionSwitch: @Composable () -> Unit = {
+                    MoviesTvSwitch(selected = moviesTvSection, onSelect = { moviesTvSection = it })
+                }
+                // Each keeps its scroll position while the other one shows.
+                val sectionStates = rememberSaveableStateHolder()
+                sectionStates.SaveableStateProvider(moviesTvSection.name) {
+                    when (moviesTvSection) {
+                        MoviesTvSection.Movies -> MoviesScreen(
+                            onMediaClick = { mediaId ->
+                                navController.navigate(Screen.MediaDetail.createRoute(mediaId))
+                            },
+                            onNotificationsClick = {
+                                navController.navigate(Screen.Notifications.route)
+                            },
+                            onSearchClick = {
+                                navController.navigate(Screen.Search.route)
+                            },
+                            onSettingsClick = {
+                                navController.navigate(Screen.Settings.route)
+                            },
+                            title = sectionSwitch,
+                        )
+                        MoviesTvSection.Series -> SeriesScreen(
+                            onSeriesClick = { seriesId ->
+                                navController.navigate(Screen.SeriesDetail.createRoute(seriesId))
+                            },
+                            onNotificationsClick = {
+                                navController.navigate(Screen.Notifications.route)
+                            },
+                            onSearchClick = {
+                                navController.navigate(Screen.Search.route)
+                            },
+                            onSettingsClick = {
+                                navController.navigate(Screen.Settings.route)
+                            },
+                            title = sectionSwitch,
+                        )
+                    }
+                }
             }
 
             composable(Screen.Browse.route) {

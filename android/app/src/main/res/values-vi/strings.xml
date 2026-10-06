@@ -41,6 +41,7 @@
     <string name="nav_search_placeholder">Tìm phim, series...</string>
     <string name="nav_movies">Phim lẻ</string>
     <string name="nav_movies_search">Tìm phim lẻ...</string>
+    <string name="nav_series">Phim bộ</string>
     <string name="nav_favorites">Yêu thích</string>
     <string name="action_clear">Xóa</string>
     <string name="action_retry">Thử lại</string>

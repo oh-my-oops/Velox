@@ -4,8 +4,8 @@ sealed class Screen(val route: String) {
     data object Splash : Screen("splash")
     data object Login : Screen("login")
     data object Home : Screen("home")
-    data object Movies : Screen("movies")
-    data object Series : Screen("series")
+    // Movies and Series in one tab, with a switch at the top.
+    data object MoviesTv : Screen("movies_tv")
     data object Browse : Screen("browse")
     data object Favorites : Screen("favorites")
     data object Search : Screen("search")
@@ -45,3 +45,6 @@ sealed class Screen(val route: String) {
         fun createRoute(trackIds: List<Long>) = "music/add-to-playlist?trackIds=${trackIds.joinToString(",")}"
     }
 }
+
+// What the Movies & TV tab shows.
+enum class MoviesTvSection { Movies, Series }
