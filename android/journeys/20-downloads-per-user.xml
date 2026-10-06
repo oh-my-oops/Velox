@@ -1,0 +1,16 @@
+<journey name="Downloads belong to their user">
+<description>
+Checks that downloads show only for the user who made them.
+Needs a signed-in admin (admin / secret123), the test Music library and the user "phoneuser" with the
+password "newpass456" from 12-forgot-password.xml. Downloads "Second Album" as admin and deletes it at
+the end. Signs in as "phoneuser", then as admin again.
+</description>
+<actions>
+<action>Tap the "Music" tab in the bottom navigation bar, tap "Albums", then tap "Second Album". Tap "Download" and wait until it turns into a red "Downloaded" check</action>
+<action>Sign out from the profile screen. Sign in as "phoneuser" with the password "newpass456". The Home screen should open</action>
+<action>Tap the "Music" tab, then tap the "Downloaded" button at the top of the Music screen. Verify it reads "Songs you download play here, even without a connection." and lists no album</action>
+<action>Go back, tap "Albums" and tap "Second Album". Verify its download button reads "Download", not "Downloaded"</action>
+<action>Sign out, then sign in as "admin" with the password "secret123". Tap the "Music" tab, then the "Downloaded" button. Verify "Second Album" is listed with "AAC Song"</action>
+<action>Tap the "More options" button next to "Second Album", tap "Remove download" and confirm with "Remove download". Verify the screen reads "Songs you download play here, even without a connection." again</action>
+</actions>
+</journey>

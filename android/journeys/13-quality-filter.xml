@@ -1,0 +1,12 @@
+<journey name="Filter music by format">
+<description>
+Needs a signed-in user and the test Music library: "Morning Light" (FLAC) is the only lossless song,
+so "Velox Test Album" is the only album with one.
+</description>
+<actions>
+<action>Tap the "Music" tab in the bottom navigation bar, then tap the "Songs" tab</action>
+<action>In the format filter above the list ("All formats", "Lossless", "Hi-Res"), tap "Lossless". Verify "Morning Light" is the only song listed</action>
+<action>Tap the "Albums" tab, then tap "Lossless" in its format filter. Verify "Velox Test Album" is the only album listed</action>
+<action>Tap "All formats". Verify "Velox Test Album" and "Second Album" are both listed again</action>
+</actions>
+</journey>

@@ -51,3 +51,5 @@ add_library Music music "$DIR/media/music"
 echo "Server pid $PID, log $DIR/server.log"
 echo "NEW_MUSIC_DIR=$DIR/media/newmusic"
 echo "Before 07-watched-song.xml: mv \"$DIR/Watched Song.mp3\" \"$DIR/media/newmusic/\""
+# The proxy doesn't exist, so the online lyrics lookups fail (W12, 11-lyrics-failed.xml).
+echo "LRCLIB down, before W12 and 11-lyrics-failed.xml: kill $PID; sleep 1; HTTPS_PROXY=http://127.0.0.1:9 VELOX_DATA_DIR=\"$DIR/data\" VELOX_PORT=18099 VELOX_HOST=127.0.0.1 \"$DIR/velox\" >> \"$DIR/server.log\" 2>&1 &"

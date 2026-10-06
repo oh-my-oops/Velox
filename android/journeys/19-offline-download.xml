@@ -1,0 +1,18 @@
+<journey name="Play a downloaded album offline">
+<description>
+Needs a signed-in user, the test Music library and no downloads yet. Turns the emulator's network off
+and on again with adb, and closes the app with adb:
+  network off: adb shell svc wifi disable; adb shell svc data disable
+  network on:  adb shell svc wifi enable; adb shell svc data enable
+  close:       adb shell am force-stop com.velox.app.debug
+Deletes the download at the end.
+</description>
+<actions>
+<action>Tap the "Music" tab in the bottom navigation bar, tap "Albums", then tap "Velox Test Album"</action>
+<action>Tap "Download" (the arrow button under the album's title). Verify it turns into a red "Downloaded" check within about 30 seconds</action>
+<action>Turn the network off, then close the app and start it again. Verify it opens on "Downloaded" with "Can't reach the server. Downloaded music still plays." and lists "Velox Test Album" with "Morning Light", "Evening Walk" and "Night Drive"</action>
+<action>Tap "Morning Light". Verify a mini player showing "Morning Light" appears and, 5 seconds later, shows a "Pause" button</action>
+<action>Turn the network back on and tap "Retry". Verify the Home screen opens</action>
+<action>Tap the "Music" tab, tap "Albums" and tap "Velox Test Album". Tap the red "Downloaded" button, then tap "Remove download" in the dialog. Verify the button turns back into "Download"</action>
+</actions>
+</journey>

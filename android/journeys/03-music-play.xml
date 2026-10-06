@@ -4,8 +4,8 @@ Needs a signed-in user and the test server's Music library: "Velox Test Album" b
 (Morning Light, Evening Walk, Night Drive) and "Second Album" by "Another Artist".
 </description>
 <actions>
-<action>Tap the "Music" tab in the bottom navigation bar. The Music screen should open with the tabs "Albums", "Artists", "Songs" and "Playlists"</action>
-<action>Verify the albums "Velox Test Album" and "Second Album" are shown</action>
+<action>Tap the "Music" tab in the bottom navigation bar. The Music screen should open on "All", with the tabs "All", "Albums", "Artists", "Songs" and "Playlists" at the top</action>
+<action>Tap "Albums". Verify the albums "Velox Test Album" and "Second Album" are shown</action>
 <action>Tap "Velox Test Album". Verify the album page lists "Morning Light", "Evening Walk" and "Night Drive", in that order</action>
 <action>Tap "Morning Light". A mini player showing "Morning Light" should appear at the bottom of the screen</action>
 <action>Tap the mini player to open the full-screen player. Verify it shows "Morning Light" and "Test Artist"</action>

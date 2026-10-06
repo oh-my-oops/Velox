@@ -8,8 +8,8 @@ When you add a scenario, add a row here.
 | Changed | Run |
 |---------|-----|
 | `backend/` | Backend checks, plus the W, J and D scenarios of the feature you touched |
-| `webapp/`, `packages/shared/` | Web checks and W1–W11, then a desktop build, the click check and D1–D8 (the desktop app embeds the webapp) |
-| `android/` | Android checks and J01–J10 |
+| `webapp/`, `packages/shared/` | Web checks and W1–W21, then a desktop build, the click check and D1–D8 (the desktop app embeds the webapp) |
+| `android/` | Android checks and J01–J20 |
 | `desktop/` | Desktop build, the click check and D1–D8 |
 
 Before reporting, list which scenarios passed, failed or were skipped, and why.
@@ -27,6 +27,7 @@ Before reporting, list which scenarios passed, failed or were skipped, and why.
 - **Extra files:**
   - `NEW_MUSIC_DIR`: an empty folder that J06 adds as a library.
   - `Watched Song.mp3`: kept outside the libraries. J07 moves it into `NEW_MUSIC_DIR`.
+- **LRCLIB down** (W12, J11): the script also prints a command that restarts the server with `HTTPS_PROXY` pointing nowhere, so online lyrics lookups fail. Run W12 and J11 last, after the D scenarios.
 - **From a Claude session:** start podman, the emulator and dbus with `env -u NOTIFY_SOCKET`.
 - **Afterwards:** stop the server and delete the work dir.
 
@@ -67,15 +68,24 @@ The MCP only writes inside the repo, so save screenshots under `.playwright-mcp/
 | W1 | Sign in | Sign in at `/login` as admin. A new server opens the setup wizard: tap "Skip All". The nav bar has "Music". |
 | W2 | Play an album | Music → Albums → Velox Test Album → Morning Light. The player bar shows it. Next → Evening Walk. Pause → the button turns into Play. After 3 s, Previous restarts the track; pressing it again goes to the previous track. |
 | W3 | Lyrics, up next | Open the full player. Under Lyrics, the synced lines highlight as the song plays ("Open up the window"). Up next lists Evening Walk and Night Drive. |
-| W4 | Playlist | Songs → the row's "more" button on Night Drive → Add to playlist → new "Web Mix". The toast reads "Added to Web Mix", and Playlists → Web Mix contains Night Drive. |
+| W4 | Playlist | Songs → the row's "more" button on Night Drive (it shows on hover) → Add to playlist → new "Web Mix". The toast reads "Added to Web Mix", and Playlists → Web Mix contains Night Drive. |
 | W5 | Add a library, watcher | Settings → Libraries → add "Web Music" (type Music) on an empty folder. Copy a song into the folder and don't scan. Within about 30 s the server lists it: open Songs again and it is there (an open list doesn't refresh by itself). |
 | W6 | Preferences | Settings → Preferences → tick Vietnamese (leave English to J08) → Save Changes → reload: it is still ticked. The page shows no message, so also check `GET /api/profile/preferences`. |
 | W7 | Video click | Needs the test movie. Open it → Play. A click in the middle of the video pauses it. Wait over 300 ms (a double click toggles fullscreen), then click again: it plays and the time moves. Two 404s for the trickplay manifest are expected. |
 | W8 | Real FLAC (optional) | Copy a real FLAC album into the Music folder. Tracks play without `?format=flac`, and Lyrics finds online (LRCLIB) lyrics. Delete the copy afterwards. |
 | W9 | Library access | Settings → Users → Add User "kid" → Edit: every library is ticked. Untick the music libraries (Music, and Web Music from W5) → Save → Edit again: they are unticked. Ticking Administrator hides the list. Signed in as kid: no Music tab, `GET /api/libraries` lists only Movies (so does Your Libraries on Home, which shows only while Home has no movies, so not after W7), and `GET /api/music/albums` returns `[]`. |
 | W10 | Error text by code | Sign out. Set the language to Vietnamese (`localStorage['velox-language'] = 'vi'`, reload). Sign in as admin with password "wrong": the form shows "Sai tên đăng nhập hoặc mật khẩu". The response is `401 {"error": "Invalid username or password", "errorCode": "AUTH:10001", "statusCode": 401}`. Set the language back to English. |
-| W11 | Paged list | Music → Songs: one `GET /api/music/tracks?limit=100` and no second page request. Its body has `"statusCode": 200` and `"pagination": {"page": 1, "pageSize": 100, "totalPages": 1, "total": 4}`. |
+| W11 | Paged list | Music → Songs: one `GET /api/music/tracks?sort=title&offset=0&limit=100` and no request for a second page. Its body has `"statusCode": 200` and `"pagination": {"page": 1, "pageSize": 100, "totalPages": 1, "total": 4}`. |
+| W12 | Lyrics lookup failed | Needs LRCLIB down (see Test server). The server looks a song's lyrics up online only once, and the right panel asks for them as soon as a song plays, so first forget AAC Song's lookup: `sqlite3 <work dir>/data/velox.db "UPDATE music_tracks SET lyrics_fetched_at = NULL WHERE title = 'AAC Song'"`. Second Album → AAC Song → open the full player. Lyrics reads "Lyrics could not be loaded. Try again later." above a Retry button, not "No lyrics for this song". `GET /api/music/tracks/{id}/lyrics` returns `502` with `"errorCode": "MUSIC:10012"`. The message takes about 7 s, because the page retries the request 3 times. Retry sends it again and the same message comes back. |
 | W13 | Reset a forgotten password | Settings → Users → Add User "forgetful" with password `oldpass123`. Edit it: New Password "short" → Save shows "Password must be at least 8 characters"; `newpass456` → Save closes the modal, and `PUT /api/users/{id}/password` returns 200. Edit on your own row has no New Password field. Sign out. On the sign-in page, type "forgetful" and click "Forgot password?": the help ends with `docker exec velox /app/velox reset-password forgetful`. `oldpass123` fails, `newpass456` signs in. Then on the host, `VELOX_DATA_DIR=<work dir>/data <work dir>/velox reset-password forgetful` prints "New password for forgetful: …", and that password signs in. Sign in as admin again. |
+| W14 | Quality filter | Music → Albums → "Lossless": only Velox Test Album is left. "Hi-Res": "Nothing matches your search." "Any format" brings every album back. Songs → "Lossless": only Morning Light. |
+| W15 | Format, signal path | Play Morning Light. Under the title in the right panel: a "Lossless" badge and "FLAC · 16-bit / 44.1 kHz". Its Signal path card: Source "FLAC · 16-bit · 44.1 kHz · Mono · 124 kbps", Stream "Original file", Processing "None", Output "Browser audio output". Clicking the format opens the full player on Sound, which ends with the same signal path. Evening Walk shows "MP3 · 64 kbps" with no badge. |
+| W16 | Sleep timer | Full player → the clock button → "15 minutes": the button counts down from 15:00. "Turn off timer" stops it. Then "End of this song" and seek to the last seconds: when the song ends, the next one is loaded but paused. |
+| W17 | Listening history | Music → History reads "Songs you listen to show up here." Play Night Drive for 90 s (half its length): it shows under "Recently played". Add older plays (the server drops a repeat of the same song within 30 s): `sqlite3 <work dir>/data/velox.db "INSERT INTO music_plays (user_id, track_id, played_at) VALUES (1, <AAC Song>, datetime('now','-2 hours')), (1, <AAC Song>, datetime('now','-3 hours')), (1, <AAC Song>, datetime('now','-4 hours')), (1, <Evening Walk>, datetime('now','-2 hours')), (1, <Evening Walk>, datetime('now','-3 hours'))"`, with the songs' track ids. "Most played" lists AAC Song "3 plays", then Evening Walk "2 plays", then Night Drive "1 play". "Clear history" → OK: the empty message is back. |
+| W18 | ReplayGain | `GET /api/music/tracks` gives every song a `replaygain.track_gain` (the server measures loudness after a scan; Morning Light +3.8). Play Morning Light → full player → Sound → ReplayGain "Track": "This song: +3.8 dB (Track)", and the signal path's Processing reads "ReplayGain +3.8 dB (Track)". Preamp +3 dB: both read +6.8 dB. Preamp back to 0, "Off": Processing "None" again. |
+| W19 | Audio Lab | Needs internet; run it before W12. Sound → Equalizer: switch it on and drag a band: Processing shows "EQ (10 bands)". Headphones → search "HD 650" → "Sennheiser HD 650 oratory1990": "Preamp −6.1 dB", "Measured by oratory1990", Processing "EQ (Sennheiser HD 650)". Crossfeed "Medium", Balance to the right and Mono add "Crossfeed (Medium), Mono, Balance (Right 30%)". Reload: all of it is still set. Then reset the bands, switch the EQ off, Crossfeed "Off", Balance center, Mono off: Processing "None". |
+| W20 | Crossfade | Sound → Crossfade 6 s. Songs → play AAC Song and seek to 2:50: at about 2:54 a second `<audio>` starts (Evening Walk fading in while AAC Song fades out) and the player bar moves on to Evening Walk; 6 s later only Evening Walk plays. Album Velox Test Album → Morning Light, seek to the end: Evening Walk starts only when it ends (songs of one album follow one another as they are). Set Crossfade back to Off. |
+| W21 | Music workspace | At 1440×900: Your library (left) lists playlists, then albums, then artists. The "Albums" chip keeps only albums, × clears it. Play Velox Test Album: its library row turns red with a speaker icon; the right panel shows Morning Light, its lyrics, About the artist and Next in queue: Evening Walk. The player bar's Queue button turns that panel into the queue. The All tab has Recently added, Your artists and Your playlists, and Most played once there are plays (`POST /api/music/tracks/{id}/plays` adds one). The album's table has a Plays column; Songs has Album and Date added. At 1100×800 the library shrinks to covers; at 390×844 there are no side panels and the mini player floats above the tab bar. |
 
 ## Android
 
@@ -100,7 +110,16 @@ The MCP only writes inside the repo, so save screenshots under `.playwright-mcp/
 | J08 | Save preferences | "English" subtitles not ticked yet |
 | J09 | Vietnamese reaches the music screens, the dialog and the toast | J05 |
 | J10 | A wrong current password shows "Mật khẩu hiện tại không đúng" (AUTH:10005) | J01 |
+| J11 | A failed online lyrics lookup shows "Lyrics could not be loaded" and Retry, not "No lyrics" (MUSIC:10012) | LRCLIB down and AAC Song's lookup forgotten (J18 plays it, see W12), run last |
 | J12 | "Forgot password?" shows the reset-password command; an admin sets a new password for "phoneuser" under Users → Edit, and it signs in | J01 |
+| J13 | The "Lossless" format filter keeps only Morning Light in Songs and Velox Test Album in Albums | J01 |
+| J14 | Morning Light shows a Lossless badge and "FLAC · 16-bit / 44.1 kHz"; its signal path lists the file, "Original file" and no processing | J01 |
+| J15 | Sleep timer: "15 min" counts down, "Turn off timer" stops it | J01 |
+| J16 | Listening history: "Clear history" empties it, a song played past half its length shows under "Recently played" | J01 |
+| J17 | Sound: ReplayGain "Track" shows the song's gain; the HD 650 headphone EQ loads | J01, internet |
+| J18 | Crossfade 6 s: seeking AAC Song near its end, the mini player moves on to the next song about 6 s early | J01 |
+| J19 | Download Velox Test Album; with the network off (adb), the app starts offline and plays it; then delete the download | J01 |
+| J20 | Downloads belong to the user who made them: "phoneuser" doesn't see the admin's | J12 |
 
 ## Desktop (Linux)
 

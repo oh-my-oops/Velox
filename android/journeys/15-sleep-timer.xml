@@ -1,0 +1,11 @@
+<journey name="Sleep timer">
+<description>
+Needs a signed-in user and the test Music library.
+</description>
+<actions>
+<action>Tap the "Music" tab in the bottom navigation bar, tap "Albums", tap "Velox Test Album", then tap "Morning Light". Tap the mini player to open the full-screen player</action>
+<action>Tap "Sleep timer", under the song's title, then tap "15 min" in the menu. Verify the button now shows the time left, just under 15:00 (such as "14:59")</action>
+<action>Wait 5 seconds. Verify the time left went down</action>
+<action>Tap the time left, then tap "Turn off timer". Verify the button reads "Sleep timer" again and a "Pause" button is still shown</action>
+</actions>
+</journey>

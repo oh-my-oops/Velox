@@ -1,0 +1,12 @@
+<journey name="Listening history">
+<description>
+A song counts as played once it has played for half its length: 90 seconds for the test songs.
+Needs a signed-in user and the test Music library. Clears the user's listening history.
+</description>
+<actions>
+<action>Tap the "Music" tab in the bottom navigation bar, tap the "Songs" tab, then tap "Night Drive". A mini player showing "Night Drive" should appear</action>
+<action>Wait 100 seconds while it plays</action>
+<action>Scroll the tabs at the top to the left and tap "History". Verify "Recently played" is selected and "Night Drive" is the first song listed</action>
+<action>Tap "Clear history", then tap "Delete" in the dialog. Verify the list is replaced by "Songs you listen to show up here."</action>
+</actions>
+</journey>
