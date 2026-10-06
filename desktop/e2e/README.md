@@ -4,7 +4,9 @@
 [tauri-driver](https://v2.tauri.app/develop/tests/webdriver/) (WebDriver on top of
 WebKitWebDriver). It signs in, opens an album, checks that music really plays (the
 `<audio>` clock moves and sound reaches the audio server), then lyrics, Next,
-moving on at the end of a track, playlists and preferences.
+moving on at the end of a track, playlists and preferences. Then music downloads:
+saving an album, playing it (also with the server stopped) and removing it, and
+the sound settings each audio output keeps.
 
 `run.sh` runs it against the AppImage inside a throwaway Ubuntu 22.04 container with
 a virtual display (Xvfb) and a PipeWire null sink, so nothing appears on your

@@ -8,9 +8,9 @@ When you add a scenario, add a row here.
 | Changed | Run |
 |---------|-----|
 | `backend/` | Backend checks, plus the W, J and D scenarios of the feature you touched |
-| `webapp/`, `packages/shared/` | Web checks and W1–W21, then a desktop build, the click check and D1–D8 (the desktop app embeds the webapp) |
+| `webapp/`, `packages/shared/` | Web checks and W1–W21, then a desktop build, the click check and D1–D13 (the desktop app embeds the webapp) |
 | `android/` | Android checks and J01–J20 |
-| `desktop/` | Desktop build, the click check and D1–D8 |
+| `desktop/` | Desktop build, `cargo test` in `desktop/src-tauri`, the click check and D1–D13 |
 
 Before reporting, list which scenarios passed, failed or were skipped, and why.
 
@@ -128,7 +128,8 @@ The MCP only writes inside the repo, so save screenshots under `.playwright-mcp/
 | ID | Scenario | Command |
 |----|----------|---------|
 | Click | The app survives clicks and typing | `CONTAINER_ENGINE=podman desktop/e2e/click-check.sh` → "app ALIVE" |
-| D1–D8 | See below | `CONTAINER_ENGINE=podman desktop/e2e/run.sh [d1 ...]`, with the test server running |
+| Rust | Unit tests (downloads, the server for downloaded songs, Range, `pactl` parsing) | `cd desktop/src-tauri && cargo test --lib` (needs the distro libmpv and webkit2gtk-4.1) |
+| D1–D13 | See below | `CONTAINER_ENGINE=podman desktop/e2e/run.sh [d1 ...]`, with the test server running |
 
 The D scenarios run in order and stop at the first failure (see `desktop/e2e/README.md`):
 
@@ -142,6 +143,11 @@ The D scenarios run in order and stop at the first failure (see `desktop/e2e/REA
 | D6 | When Evening Walk ends, Night Drive starts within 1.5 s |
 | D7 | Add to playlist "Desktop Mix" shows the toast |
 | D8 | Preferences save twice (checked through the API) |
+| D9 | Download Velox Test Album: 3 files in the app's music folder, every song marked, the Downloaded tab lists the album |
+| D10 | Morning Light plays from its downloaded copy (the app's server on 127.0.0.1), the signal path says "Downloaded copy", and with Mono on (Web Audio) the sink isn't silent |
+| D11 | Switching the default sink to a new one (Test-Phones) shows its name and default settings (Mono off); switching back brings Mono back |
+| D12 | With the server stopped (SIGSTOP), the app starts on the Downloaded tab with the offline line and plays Evening Walk; Retry goes home once the server is back |
+| D13 | "Remove download" in a song's menu deletes its file; the album button downloads it again, then removes all three |
 
 After the user has installed a build, replace `~/.local/bin/velox-desktop.AppImage` with the new one: copy to a temp name, then `mv`.
 
@@ -151,5 +157,6 @@ These have no scenario. Check them by hand when you change them:
 
 - **Compilation artists:** the Artists tab should list the singers of a "Various Artists" album, with "N songs" on their card. The test server has no compilation album.
 - **Android:** library access (Android has no admin UI for it) and Android Auto browsing.
-- **macOS and Windows desktop builds:** they are built and checked by hand.
+- **macOS and Windows desktop builds:** they are built and checked by hand. Music downloads and the per-output Audio Lab (CoreAudio, MMDevice) have only been checked on Linux.
+- **Desktop confirm dialogs:** the dialog plugin shows them natively, out of the driver's reach; D13 answers "yes" in the page instead.
 - **Other features:** Live TV, subtitles (search, download, upload), HLS/transcode fallback, Chromecast and cloud storage libraries.
