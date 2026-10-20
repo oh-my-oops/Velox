@@ -11,6 +11,7 @@ import (
 type ParsedMedia struct {
 	Title           string `json:"title"`
 	UnstrippedTitle string `json:"unstripped_title,omitempty"` // The title without number prefix stripping
+	AltTitle        string `json:"alt_title,omitempty"`        // Name to search when Title finds nothing ("X aka Y", "1.Title")
 	EpisodeTitle    string `json:"episode_title,omitempty"`    // Episode name (part after SxxExx)
 	Year            int    `json:"year"`
 	Season          int    `json:"season"`      // -1 if not a series
@@ -29,13 +30,15 @@ var (
 	seasonOnlyPattern     = regexp.MustCompile(`[Ss]eason\s*(\d{1,2})`)
 	episodeOnlyPattern    = regexp.MustCompile(`[Ee]pisode\s*(\d{1,4})`)
 	animeEpisodePattern   = regexp.MustCompile(`\s+-\s+(?:[Tt]ập\s*|[Ee]p(?:isode)?\s*)?(\d{1,4})(?:\s|\[|\(|$)`)
+	// Episode marker without a season: "Wild.China.E03.Tibet", "Show.2021.Ep004", "Show.2014.Tap29", "Show Tập 10"
+	bareEpisodePattern = regexp.MustCompile(`(?i)(?:^|[\s._-])(?:Ep?|Tập ?|Tap)(\d{2,4})(?:[\s._\-(\[]|$)`)
 
 	// Year pattern — matches (2000) or standalone 2000
 	yearPattern       = regexp.MustCompile(`\(?(19\d{2}|20\d{2})\)?`)
 	yearStrictPattern = regexp.MustCompile(`\b(19\d{2}|20\d{2})\b`)
 
 	// Quality patterns
-	qualityPattern = regexp.MustCompile(`(?i)\b(4K|2160p|1080p|720p|480p|360p|240p)\b`)
+	qualityPattern = regexp.MustCompile(`(?i)\b(4K|2160p|1080p|1080i|720p|480p|360p|240p)\b`)
 
 	// Codec patterns
 	codecPattern = regexp.MustCompile(`(?i)\b(x264|x265|HEVC|AVC|h\.?264|h\.?265|VP9|AV1|MPEG[24])\b`)
@@ -46,7 +49,17 @@ var (
 	subtitleTagPattern        = regexp.MustCompile(`(?i)\b(vietsub|sub\s*viet|sub\s*eng|thuyết\s*minh|thuyet\s*minh|lồng\s*tiếng|long\s*tieng)\b`)
 
 	// Junk words — source/encoding tags commonly found in release filenames
-	junkPattern = regexp.MustCompile(`(?i)\b(AMZN|NF|DSNP|HMAX|ATVP|PCOK|PMTP|WEB[-.]?DL|WEBRip|BluRay|BDRip|BRRip|HDRip|DVDRip|REMUX|PROPER|REPACK|INTERNAL|DTS|DDP?5\.?1|AAC|EAC3|AC3|FLAC|ATMOS|10bit|8bit|HDR|HDR10|DV|DoVi|SDR|Hybrid)\b`)
+	junkPattern = regexp.MustCompile(`(?i)\b(AMZN|NF|DSNP|HMAX|ATVP|PCOK|PMTP|WEB[-.]?DL|WEBRip|BluRay|BDRip|BRRip|HDRip|DVDRip|REMUX|UHD|PROPER|REPACK|INTERNAL|DTS|DDP?5\.?1|AAC|EAC3|AC3|FLAC|ATMOS|10bit|8bit|HDR|HDR10|DV|DoVi|SDR|Hybrid)\b`)
+
+	// Release tags that end a title even before the year: Vietnamese release tags (case-sensitive,
+	// so the French "Vie" stays) and edition names. "Batman Forever ViE 1995", "Avatar Extended Collectors Edition 2010"
+	releaseTagPattern = regexp.MustCompile(`\b(?:ViE|SubViE|mHD)\b|(?i:\b(?:Extended|Ext Edt|Unrated|(?:Special|Collectors?|Anniversary|International|Ultimate) Edition|Directors? Cut)\b)`)
+
+	// "Yip Man AKA Ip Man", "Cheeky aka Trasgredire"
+	akaPattern = regexp.MustCompile(`(?i)\s+aka\s+`)
+
+	// "1.Harry.Potter..." — a collection index, but "2.Guns" and "21.Jump.Street" are titles
+	indexPrefixPattern = regexp.MustCompile(`^(\d{1,2})\.[^\d\s.]`)
 
 	// Separators to split title
 	separatorPattern = regexp.MustCompile(`[._]+`)
@@ -147,16 +160,15 @@ func Parse(filename string) ParsedMedia {
 		if match[3] != "" {
 			result.EndEpisode, _ = strconv.Atoi(match[3])
 		}
-	} else if loc := seasonEpisodePattern2.FindStringIndex(base); loc != nil {
+	} else if loc := findSeasonEpisode2(base); loc != nil {
 		sePattern = seasonEpisodePattern2
 		beforeSE = base[:loc[0]]
 		afterSE = base[loc[1]:]
-		match := seasonEpisodePattern2.FindStringSubmatch(base)
 		result.MediaType = "episode"
-		result.Season, _ = strconv.Atoi(match[1])
-		result.Episode, _ = strconv.Atoi(match[2])
-		if match[3] != "" {
-			result.EndEpisode, _ = strconv.Atoi(match[3])
+		result.Season, _ = strconv.Atoi(base[loc[2]:loc[3]])
+		result.Episode, _ = strconv.Atoi(base[loc[4]:loc[5]])
+		if loc[6] >= 0 {
+			result.EndEpisode, _ = strconv.Atoi(base[loc[6]:loc[7]])
 		}
 	} else if loc := animeEpisodePattern.FindStringIndex(base); loc != nil {
 		sePattern = animeEpisodePattern
@@ -166,10 +178,21 @@ func Parse(filename string) ParsedMedia {
 		result.MediaType = "episode"
 		result.Season = 1 // Anime absolute format implies Season 1 usually
 		result.Episode, _ = strconv.Atoi(match[1])
+	} else if loc := findBareEpisode(base); loc != nil {
+		sePattern = bareEpisodePattern
+		beforeSE = base[:loc[0]]
+		afterSE = base[loc[3]:]
+		result.MediaType = "episode"
+		result.Season = 1 // No season marker: same as the anime format
+		result.Episode, _ = strconv.Atoi(base[loc[2]:loc[3]])
 	}
-	_ = sePattern
 
 	if result.MediaType == "episode" {
+		// "EP23_The Legend of the Condor Heroes 2017": the series name follows the marker
+		if sePattern == bareEpisodePattern && strings.TrimSpace(beforeSE) == "" {
+			beforeSE, afterSE = afterSE, ""
+		}
+
 		// Series title
 		result.Title = cleanSeriesTitle(beforeSE, true)
 		result.UnstrippedTitle = cleanSeriesTitle(beforeSE, false)
@@ -182,17 +205,70 @@ func Parse(filename string) ParsedMedia {
 			result.Year, _ = strconv.Atoi(match[1])
 		}
 	} else {
-		// Movie: extract year, then clean the whole thing
-		if match := yearStrictPattern.FindStringSubmatch(base); match != nil {
-			result.Year, _ = strconv.Atoi(match[1])
-		}
+		// Movie: title is everything before the release year or quality/codec/release tags
+		result.Title, result.Year = cleanMovieTitle(base, true)
+		result.UnstrippedTitle, _ = cleanMovieTitle(base, false)
+	}
 
-		// For movies, title is everything before year or quality/codec markers
-		result.Title = cleanMovieTitle(base, result.Year, true)
-		result.UnstrippedTitle = cleanMovieTitle(base, result.Year, false)
+	// "Yip Man AKA Ip Man": search the first name, keep the other one as a fallback
+	result.Title, result.AltTitle = splitAKA(result.Title)
+	result.UnstrippedTitle, _ = splitAKA(result.UnstrippedTitle)
+
+	// "1.Harry.Potter..." keeps the number in Title (it may be part of the title, as in "2.Guns")
+	// and offers the title without it as the fallback
+	if m := indexPrefixPattern.FindStringSubmatch(base); m != nil && result.AltTitle == "" {
+		if alt, ok := strings.CutPrefix(result.Title, m[1]+" "); ok {
+			result.AltTitle = alt
+		}
 	}
 
 	return result
+}
+
+// findSeasonEpisode2 returns the submatch indexes of the first "1x01" marker that is not
+// part of a number: "DD5.1x264" is an audio layout and a codec, "1920x1080" a resolution.
+func findSeasonEpisode2(s string) []int {
+	digit := func(i int) bool { return i >= 0 && s[i] >= '0' && s[i] <= '9' }
+	for _, loc := range seasonEpisodePattern2.FindAllStringSubmatchIndex(s, -1) {
+		i := loc[0]
+		if digit(i-1) || (i > 1 && s[i-1] == '.' && digit(i-2)) {
+			continue
+		}
+		return loc
+	}
+	return nil
+}
+
+// findBareEpisode returns the submatch indexes of the first episode marker without a season,
+// skipping a release group that looks like one ("1080p.BluRay.x264-E76").
+func findBareEpisode(s string) []int {
+	for _, loc := range bareEpisodePattern.FindAllStringSubmatchIndex(s, -1) {
+		if s[loc[0]] == '-' && firstIndex(s[:loc[0]], qualityPattern, codecPattern) < loc[0] {
+			continue
+		}
+		return loc
+	}
+	return nil
+}
+
+// splitAKA splits "Yip Man AKA Ip Man" into the first name and the other one.
+func splitAKA(title string) (string, string) {
+	parts := akaPattern.Split(title, 2)
+	if len(parts) == 2 && parts[0] != "" && parts[1] != "" {
+		return parts[0], parts[1]
+	}
+	return title, ""
+}
+
+// firstIndex returns where the earliest match of any pattern starts, or len(s).
+func firstIndex(s string, patterns ...*regexp.Regexp) int {
+	cutPos := len(s)
+	for _, pat := range patterns {
+		if loc := pat.FindStringIndex(s); loc != nil && loc[0] < cutPos {
+			cutPos = loc[0]
+		}
+	}
+	return cutPos
 }
 
 // ParseWithParents parses filename with parent folder context (for series)
@@ -228,6 +304,9 @@ func cleanSeriesTitle(s string, stripNumberPrefix bool) string {
 		s = leadingNumberPattern.ReplaceAllString(s, "")
 	}
 
+	// Cut at the first quality or release tag: "Fated Hearts 2025 ViE" → "Fated Hearts 2025"
+	s = s[:firstIndex(s, qualityPattern, releaseTagPattern)]
+
 	// Remove year with optional parens: (2000) or 2000
 	s = yearPattern.ReplaceAllString(s, "")
 
@@ -250,15 +329,8 @@ func extractEpisodeTitle(s string) string {
 	// Strip leading dashes/whitespace
 	s = strings.TrimLeft(s, " -–—")
 
-	// Remove everything from the first quality/codec/junk marker onward
-	// Find the earliest position of any junk marker
-	cutPos := len(s)
-	for _, pat := range []*regexp.Regexp{qualityPattern, codecPattern, junkPattern} {
-		if loc := pat.FindStringIndex(s); loc != nil && loc[0] < cutPos {
-			cutPos = loc[0]
-		}
-	}
-	s = s[:cutPos]
+	// Remove everything from the first quality/codec/junk/release tag or year onward
+	s = s[:firstIndex(s, qualityPattern, codecPattern, junkPattern, releaseTagPattern, yearStrictPattern)]
 
 	// Remove any remaining parenthesized content (leftover source tags)
 	s = regexp.MustCompile(`\([^)]*\)`).ReplaceAllString(s, "")
@@ -270,8 +342,10 @@ func extractEpisodeTitle(s string) string {
 	return s
 }
 
-// cleanMovieTitle extracts movie title, cutting before year or quality markers.
-func cleanMovieTitle(base string, year int, stripNumberPrefix bool) string {
+// cleanMovieTitle extracts the movie title and release year. The title ends at the release
+// year or at the first quality/codec/release tag. The release year is the last year that
+// follows some title text, so titles may start with a year: "1917 2019" → "1917" (2019).
+func cleanMovieTitle(base string, stripNumberPrefix bool) (string, int) {
 	s := separatorPattern.ReplaceAllString(base, " ")
 
 	// Strip leading parenthesized/bracketed tags: (Sub Viet), [Vietsub], etc.
@@ -282,28 +356,38 @@ func cleanMovieTitle(base string, year int, stripNumberPrefix bool) string {
 		s = leadingNumberPattern.ReplaceAllString(s, "")
 	}
 
-	// Cut at year position if found
-	if year > 0 {
-		yearStr := strconv.Itoa(year)
-		if idx := strings.Index(s, yearStr); idx > 0 {
-			s = s[:idx]
+	head := s[:firstIndex(s, qualityPattern, codecPattern, releaseTagPattern)]
+	years := yearStrictPattern.FindAllStringSubmatchIndex(head, -1)
+	pick := -1
+	for i := len(years) - 1; i >= 0; i-- {
+		if strings.TrimSpace(head[:years[i][0]]) != "" {
+			pick = i
+			break
 		}
-	} else {
-		// Cut at first quality/codec/junk marker
-		cutPos := len(s)
-		for _, pat := range []*regexp.Regexp{qualityPattern, codecPattern, junkPattern} {
-			if loc := pat.FindStringIndex(s); loc != nil && loc[0] < cutPos {
-				cutPos = loc[0]
-			}
-		}
-		s = s[:cutPos]
 	}
 
-	s = emptyBracketsPattern.ReplaceAllString(s, "")
-	s = strings.TrimRight(s, " -–—(")
-	s = strings.TrimSpace(s)
-	s = multiSpacePattern.ReplaceAllString(s, " ")
-	return s
+	title, year := "", 0
+	if pick >= 0 {
+		year, _ = strconv.Atoi(head[years[pick][2]:years[pick][3]])
+		title = head[:years[pick][0]]
+		// "2008.WALL-E.2008": a leading copy of the release year is not part of the title
+		if rest, ok := strings.CutPrefix(title, strconv.Itoa(year)+" "); ok && strings.TrimSpace(rest) != "" {
+			title = rest
+		}
+	} else {
+		// No year after the title: cut at the junk words too, and take the year
+		// from the tags ("Rango ViE 2011 Extended")
+		title = head[:firstIndex(head, junkPattern)]
+		if match := yearStrictPattern.FindStringSubmatch(s[len(head):]); match != nil {
+			year, _ = strconv.Atoi(match[1])
+		}
+	}
+
+	title = emptyBracketsPattern.ReplaceAllString(title, "")
+	title = strings.TrimRight(title, " -–—(")
+	title = strings.TrimSpace(title)
+	title = multiSpacePattern.ReplaceAllString(title, " ")
+	return title, year
 }
 
 // IsMultiEpisode returns true if this is a multi-episode file

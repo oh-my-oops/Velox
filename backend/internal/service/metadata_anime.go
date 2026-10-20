@@ -71,7 +71,7 @@ func (s *MetadataService) matchAnime(ctx context.Context, parsed nameparser.Pars
 		return nil, nil
 	}
 
-	queries := uniqueNonEmptyStrings(parsed.Title, parsed.UnstrippedTitle)
+	queries := uniqueNonEmptyStrings(parsed.Title, parsed.UnstrippedTitle, parsed.AltTitle)
 	var (
 		best      *anilist.Media
 		bestScore float64
@@ -267,7 +267,7 @@ func scoreAnimeCandidate(parsed nameparser.ParsedMedia, candidate *anilist.Media
 }
 
 func bestAnimeTitleScore(parsed nameparser.ParsedMedia, candidate *anilist.Media) float64 {
-	queryTitles := uniqueNonEmptyStrings(parsed.Title, parsed.UnstrippedTitle)
+	queryTitles := uniqueNonEmptyStrings(parsed.Title, parsed.UnstrippedTitle, parsed.AltTitle)
 	candidateTitles := uniqueNonEmptyStrings(
 		candidate.Title.UserPreferred,
 		candidate.Title.English,

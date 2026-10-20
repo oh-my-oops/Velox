@@ -112,13 +112,16 @@ func (m *Matcher) MatchMovie(ctx context.Context, parsed nameparser.ParsedMedia,
 	// Step 3: Find best match
 	bestMatch := m.findBestMovieMatch(results.Results, parsed)
 
-	// Step 3b: Fallback to unstripped title if no good match was found and titles differ
-	if bestMatch == nil && parsed.UnstrippedTitle != "" && parsed.UnstrippedTitle != parsed.Title {
-		fallbackResults, fallbackErr := m.tmdbClient.SearchMovies(ctx, parsed.UnstrippedTitle, parsed.Year, 1)
+	// Step 3b: Fallback to the unstripped title, then the alternative name, if no good match was found
+	for _, fallback := range []string{parsed.UnstrippedTitle, parsed.AltTitle} {
+		if bestMatch != nil || fallback == "" || fallback == parsed.Title {
+			continue
+		}
+		fallbackResults, fallbackErr := m.tmdbClient.SearchMovies(ctx, fallback, parsed.Year, 1)
 		if fallbackErr == nil && len(fallbackResults.Results) > 0 {
-			// Temporarily use UnstrippedTitle for scoring
+			// Temporarily use the fallback title for scoring
 			originalParsed := parsed
-			parsed.Title = parsed.UnstrippedTitle
+			parsed.Title = fallback
 			bestMatch = m.findBestMovieMatch(fallbackResults.Results, parsed)
 			if bestMatch == nil {
 				parsed = originalParsed // revert if still no match
@@ -184,12 +187,15 @@ func (m *Matcher) MatchTVShow(ctx context.Context, parsed nameparser.ParsedMedia
 	// Step 4: Find best series match
 	bestMatch := m.findBestTVMatch(results.Results, parsed)
 
-	// Step 4b: Fallback to unstripped title if no good match was found and titles differ
-	if bestMatch == nil && parsed.UnstrippedTitle != "" && parsed.UnstrippedTitle != parsed.Title {
-		fallbackResults, fallbackErr := m.tmdbClient.SearchTV(ctx, parsed.UnstrippedTitle, 0, 1)
+	// Step 4b: Fallback to the unstripped title, then the alternative name, if no good match was found
+	for _, fallback := range []string{parsed.UnstrippedTitle, parsed.AltTitle} {
+		if bestMatch != nil || fallback == "" || fallback == parsed.Title {
+			continue
+		}
+		fallbackResults, fallbackErr := m.tmdbClient.SearchTV(ctx, fallback, 0, 1)
 		if fallbackErr == nil && len(fallbackResults.Results) > 0 {
 			originalParsed := parsed
-			parsed.Title = parsed.UnstrippedTitle
+			parsed.Title = fallback
 			bestMatch = m.findBestTVMatch(fallbackResults.Results, parsed)
 			if bestMatch == nil {
 				parsed = originalParsed

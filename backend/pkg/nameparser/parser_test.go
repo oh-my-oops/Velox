@@ -291,6 +291,224 @@ func TestParse(t *testing.T) {
 				ReleaseGroup: "Silence",
 			},
 		},
+		// Numbers that look like 1x01 episode markers
+		{
+			name:     "DD5.1x264 is audio and codec, not an episode",
+			filename: "The Hangover 2009 ViE mHD BluRay DD5.1x264-TRiM.mkv",
+			want: ParsedMedia{
+				Title:     "The Hangover",
+				Year:      2009,
+				MediaType: "movie",
+			},
+		},
+		{
+			name:     "1920x1080 is a resolution, not an episode",
+			filename: "Some.Movie.2019.1920x1080.mkv",
+			want: ParsedMedia{
+				Title:     "Some Movie",
+				Year:      2019,
+				MediaType: "movie",
+			},
+		},
+		// Titles that start with a year
+		{
+			name:     "Year title before the release year",
+			filename: "1917.2019.ViE.mHD.BluRay.DD5.1.x264-TRiM.mkv",
+			want: ParsedMedia{
+				Title:     "1917",
+				Year:      2019,
+				MediaType: "movie",
+				Codec:     "X264",
+			},
+		},
+		{
+			name:     "Title starting with a year",
+			filename: "2001.A.Space.Odyssey.1968.1080p.BluRay.x264-PRiME.mkv",
+			want: ParsedMedia{
+				Title:     "2001 A Space Odyssey",
+				Year:      1968,
+				MediaType: "movie",
+				Quality:   "1080p",
+				Codec:     "X264",
+			},
+		},
+		{
+			name:     "Release year repeated in front of the title",
+			filename: "2008.WALL-E 2008 2160p BluRay REMUX HEVC-TVS.mkv",
+			want: ParsedMedia{
+				Title:     "WALL-E",
+				Year:      2008,
+				MediaType: "movie",
+				Quality:   "2160p",
+				Codec:     "HEVC",
+			},
+		},
+		// Release tags before the year
+		{
+			name:     "ViE tag before the year",
+			filename: "Batman Forever ViE 1995 720p BluRay x264-ESiR.mkv",
+			want: ParsedMedia{
+				Title:     "Batman Forever",
+				Year:      1995,
+				MediaType: "movie",
+				Quality:   "720p",
+				Codec:     "X264",
+			},
+		},
+		{
+			name:     "Edition tags before the year",
+			filename: "Avatar.Extended.Collectors.Edition.2010.mHD.BluRay.x264-HDAT.mkv",
+			want: ParsedMedia{
+				Title:     "Avatar",
+				Year:      2010,
+				MediaType: "movie",
+				Codec:     "X264",
+			},
+		},
+		{
+			name:     "French Vie is part of the title",
+			filename: "La.Vie.en.Rose.2007.1080p.BluRay.mkv",
+			want: ParsedMedia{
+				Title:     "La Vie en Rose",
+				Year:      2007,
+				MediaType: "movie",
+				Quality:   "1080p",
+			},
+		},
+		{
+			name:     "Junk word before the year stays in the title",
+			filename: "Internal.Affairs.1990.1080p.BluRay.mkv",
+			want: ParsedMedia{
+				Title:     "Internal Affairs",
+				Year:      1990,
+				MediaType: "movie",
+				Quality:   "1080p",
+			},
+		},
+		// Alternative names
+		{
+			name:     "AKA name",
+			filename: "Yip.Man.AKA.Ip.Man.2008.1080p.BluRay.x264-RO.mkv",
+			want: ParsedMedia{
+				Title:     "Yip Man",
+				AltTitle:  "Ip Man",
+				Year:      2008,
+				MediaType: "movie",
+				Quality:   "1080p",
+				Codec:     "X264",
+			},
+		},
+		{
+			name:     "Index prefix without a space",
+			filename: "1.Harry.Potter.and.The.Sorcerers.Stone.2001.ViE.mHD.BluRay.x264-TRiM.mkv",
+			want: ParsedMedia{
+				Title:     "1 Harry Potter and The Sorcerers Stone",
+				AltTitle:  "Harry Potter and The Sorcerers Stone",
+				Year:      2001,
+				MediaType: "movie",
+				Codec:     "X264",
+			},
+		},
+		// Episodes without a season
+		{
+			name:     "E03 without a season",
+			filename: "Wild.China.E03.Tibet.1080i.BluRay.REMUX.AVC-EPSiLON.mkv",
+			want: ParsedMedia{
+				Title:        "Wild China",
+				EpisodeTitle: "Tibet",
+				Season:       1,
+				Episode:      3,
+				MediaType:    "episode",
+				Quality:      "1080i",
+				Codec:        "AVC",
+			},
+		},
+		{
+			name:     "Ep004 without a season",
+			filename: "Be My Dream Family.2021.Ep004.ViE.1080p.WEB-DL.AAC.H264-TK1.mkv",
+			want: ParsedMedia{
+				Title:     "Be My Dream Family",
+				Year:      2021,
+				Season:    1,
+				Episode:   4,
+				MediaType: "episode",
+				Quality:   "1080p",
+				Codec:     "H264",
+			},
+		},
+		{
+			name:     "Vietnamese Tap29",
+			filename: "[DK][1080p]Tan.Than.Dieu.Dai.Hiep.2014.Tap29.mkv",
+			want: ParsedMedia{
+				Title:        "Tan Than Dieu Dai Hiep",
+				Year:         2014,
+				Season:       1,
+				Episode:      29,
+				MediaType:    "episode",
+				Quality:      "1080p",
+				ReleaseGroup: "DK",
+			},
+		},
+		{
+			name:     "Episode marker before the series name",
+			filename: "EP23_The Legend of the Condor Heroes 2017_1080P.mkv",
+			want: ParsedMedia{
+				Title:     "The Legend of the Condor Heroes",
+				Season:    1,
+				Episode:   23,
+				MediaType: "episode",
+			},
+		},
+		{
+			name:     "Release group that looks like an episode",
+			filename: "Horns.2013.1080p.BluRay.DTS.x264-E76.mkv",
+			want: ParsedMedia{
+				Title:     "Horns",
+				Year:      2013,
+				MediaType: "movie",
+				Quality:   "1080p",
+				Codec:     "X264",
+			},
+		},
+		// Series titles and episode titles without release tags
+		{
+			name:     "ViE tag before SxxExx",
+			filename: "Fated.Hearts.2025.ViE.S01E09.1080p.WEB-DL-ANDY.mkv",
+			want: ParsedMedia{
+				Title:     "Fated Hearts",
+				Year:      2025,
+				Season:    1,
+				Episode:   9,
+				MediaType: "episode",
+				Quality:   "1080p",
+			},
+		},
+		{
+			name:     "AKA series name",
+			filename: "My Lucky Star 2007 aka Soi Day Chuyen Dinh Menh 2007 S01E02 ViE 1080p WEB-DL AAC x264-nhl.mkv",
+			want: ParsedMedia{
+				Title:     "My Lucky Star",
+				AltTitle:  "Soi Day Chuyen Dinh Menh",
+				Year:      2007,
+				Season:    1,
+				Episode:   2,
+				MediaType: "episode",
+				Quality:   "1080p",
+				Codec:     "X264",
+			},
+		},
+		{
+			name:     "Year after the episode title",
+			filename: "Love.in.Pavilion.S01E36.End.2025.ViE.1080p.WEB-DL.mkv",
+			want: ParsedMedia{
+				Title:        "Love in Pavilion",
+				EpisodeTitle: "End",
+				Season:       1,
+				Episode:      36,
+				MediaType:    "episode",
+				Quality:      "1080p",
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -299,6 +517,9 @@ func TestParse(t *testing.T) {
 
 			if got.Title != tt.want.Title {
 				t.Errorf("Title = %q, want %q", got.Title, tt.want.Title)
+			}
+			if got.AltTitle != tt.want.AltTitle {
+				t.Errorf("AltTitle = %q, want %q", got.AltTitle, tt.want.AltTitle)
 			}
 			if got.EpisodeTitle != tt.want.EpisodeTitle {
 				t.Errorf("EpisodeTitle = %q, want %q", got.EpisodeTitle, tt.want.EpisodeTitle)
