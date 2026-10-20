@@ -2,16 +2,10 @@
 // scheduled tasks and marker detection.
 package adminerr
 
-import (
-	"net/http"
+import "github.com/thawng/velox/internal/apperror"
 
-	"github.com/thawng/velox/internal/apperror"
-)
-
-// OphimUnavailable — 10001 501: the server runs without the Ophim scanner.
-func OphimUnavailable() apperror.AppError {
-	return apperror.New("ADMIN:10001", http.StatusNotImplemented, "Ophim sync is not available")
-}
+// 10001 was OphimUnavailable (Ophim sync, removed with the Ophim source). Old
+// servers may still send it, so it is never reused.
 
 // TaskNotFound — 10002 404: no scheduled task with that name.
 func TaskNotFound() apperror.AppError {

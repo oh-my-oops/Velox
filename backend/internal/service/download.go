@@ -77,7 +77,7 @@ func (s *DownloadService) Enqueue(ctx context.Context, mediaID int64) (*model.Do
 	}
 
 	// Make sure it's actually a cloud file
-	if !strings.HasPrefix(mediaFile.FilePath, "ophim://") && !scanner.IsCloudPath(mediaFile.FilePath) {
+	if !scanner.IsCloudPath(mediaFile.FilePath) {
 		return nil, downloaderr.AlreadyLocal()
 	}
 
@@ -141,14 +141,14 @@ func (s *DownloadService) processTask(task *model.DownloadTask) {
 	// Prepare output path
 	cleanTitle := strings.ReplaceAll(task.Title, "/", "-")
 	ext := ".mkv"
-	if strings.HasPrefix(mediaFile.FilePath, "ophim://") || strings.HasSuffix(rawURL, ".m3u8") {
+	if strings.HasSuffix(rawURL, ".m3u8") {
 		ext = ".mp4"
 	}
 	outputFile := filepath.Join(s.outputDir, fmt.Sprintf("%s - %d%s", cleanTitle, task.MediaID, ext))
 
 	log.Printf("Starting download for Media %d: %s -> %s", task.MediaID, rawURL, outputFile)
 
-	if strings.HasSuffix(rawURL, ".m3u8") || strings.HasPrefix(mediaFile.FilePath, "ophim://") {
+	if strings.HasSuffix(rawURL, ".m3u8") {
 		err = s.downloadM3U8(ctx, rawURL, outputFile, task.ID)
 	} else {
 		err = s.downloadHTTP(ctx, rawURL, outputFile, task.ID)

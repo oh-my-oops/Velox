@@ -114,7 +114,6 @@ fun TvSeriesDetailScreen(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     val sourceName = when {
-                        firstEpisode?.filePath?.startsWith("ophim://", ignoreCase = true) == true -> "OPhim"
                         firstEpisode?.filePath?.startsWith("fshare://", ignoreCase = true) == true -> "Fshare"
                         firstEpisode != null -> "Local"
                         else -> "Unknown"

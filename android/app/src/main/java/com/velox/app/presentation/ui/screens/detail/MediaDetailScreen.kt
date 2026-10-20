@@ -553,7 +553,6 @@ private fun MediaDetailInfo(
             }
 
             val sourceName = when {
-                primaryFile.filePath.startsWith("ophim://", ignoreCase = true) -> "OPhim"
                 primaryFile.filePath.startsWith("fshare://", ignoreCase = true) -> "Fshare"
                 else -> "Local"
             }

@@ -503,7 +503,6 @@ fun SeriesDetailContent(
 
                             val firstEpisode = uiState.episodes.firstOrNull()
                             val topLevelSourceName = when {
-                                firstEpisode?.filePath?.startsWith("ophim://", ignoreCase = true) == true -> "OPhim"
                                 firstEpisode?.filePath?.startsWith("fshare://", ignoreCase = true) == true -> "Fshare"
                                 firstEpisode != null -> "Local"
                                 else -> "Unknown"
@@ -913,7 +912,6 @@ fun EpisodeCard(
 
                 Spacer(modifier = Modifier.height(4.dp))
                 val sourceName = when {
-                    episode.filePath?.startsWith("ophim://", ignoreCase = true) == true -> "OPhim"
                     episode.filePath?.startsWith("fshare://", ignoreCase = true) == true -> "Fshare"
                     else -> "Local"
                 }

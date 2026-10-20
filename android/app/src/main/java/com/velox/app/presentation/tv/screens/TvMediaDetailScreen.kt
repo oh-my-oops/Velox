@@ -118,7 +118,6 @@ fun TvMediaDetailScreen(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     val sourceName = when {
-                        uiState.primaryFile?.filePath?.startsWith("ophim://", ignoreCase = true) == true -> "OPhim"
                         uiState.primaryFile?.filePath?.startsWith("fshare://", ignoreCase = true) == true -> "Fshare"
                         else -> "Local"
                     }

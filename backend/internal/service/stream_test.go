@@ -324,13 +324,6 @@ func TestStreamService_ResolveFilePath(t *testing.T) {
 		_, err := svc.ResolveFilePath(ctx, 1, mf)
 		assert.Error(t, err)
 	})
-
-	t.Run("ophim_path_resolved", func(t *testing.T) {
-		// ophim resolution requires network call - tested separately via integration tests
-		// We can test the slug parsing logic here by verifying ophim:// prefix handling
-		svc := NewStreamService(mediaFileRepo, nil, nil)
-		_ = svc // avoid unused variable warning
-	})
 }
 
 func TestStreamService_GetAudioTrackForMediaFile(t *testing.T) {

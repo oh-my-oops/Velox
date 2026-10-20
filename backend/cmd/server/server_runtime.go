@@ -236,29 +236,6 @@ func (app *serverApp) registerScheduledTasks() {
 		return nil
 	})
 
-	app.services.scheduler.Register("ophim-metadata-sync", 24*time.Hour, func(ctx context.Context) error {
-		var libraryID int64 = 1
-		if libs, err := app.repos.library.List(ctx); err == nil && len(libs) > 0 {
-			libraryID = libs[0].ID
-			for _, lib := range libs {
-				if strings.Contains(strings.ToLower(lib.Name), "ophim") {
-					libraryID = lib.ID
-					break
-				}
-			}
-		}
-
-		ophimScanner := scanner.NewOphimScanner(app.db, app.repos.media, app.repos.mediaFile, app.repos.series, app.repos.season, app.repos.episode)
-		ophimScanner.SetMetadataMatcher(app.services.metadata)
-		// Default to dynamic LibraryID and sync pages 1 to 5
-		added, err := ophimScanner.SyncRange(ctx, libraryID, 1, 5)
-		if err != nil {
-			return fmt.Errorf("ophim sync failed: %w", err)
-		}
-		log.Printf("ophim-metadata-sync completed: %d items added", added)
-		return nil
-	})
-
 	// Cloud provider session refresh (Plan W). fshare TTL is ~30min; refresh
 	// tick every 5min to catch providers in the "expiring within 5min" window.
 	if app.cloudRegistry != nil {

@@ -538,14 +538,7 @@ func (app *serverApp) initHandlers() {
 	app.handlers.cinema = handler.NewCinemaHandler(services.cinema)
 	app.handlers.activity = handler.NewActivityHandler(services.activity)
 	app.handlers.activity.SetMediaService(services.media)
-	ophimScannerAdmin := scanner.NewOphimScanner(app.db, app.repos.media, app.repos.mediaFile, app.repos.series, app.repos.season, app.repos.episode)
-	ophimScannerAdmin.SetMetadataMatcher(services.metadata)
-
-	app.handlers.admin = handler.NewAdminHandler(
-		services.admin,
-		ophimScannerAdmin,
-		app.repos.library,
-	)
+	app.handlers.admin = handler.NewAdminHandler(services.admin)
 	app.handlers.webhook = handler.NewWebhookHandler(services.webhook)
 	app.handlers.markerAdmin = handler.NewMarkerAdminHandler(services.marker)
 	app.handlers.notification = handler.NewNotificationHandler(services.notification)
