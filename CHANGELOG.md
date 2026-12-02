@@ -1,5 +1,49 @@
 # Changelog
 
+## v0.3.0 [2026-12-02]
+
+9 commits since v0.2.0. Highlights: find your server on the local network and sign in in two steps, playback that keeps your place when you change quality or audio track, and a much better Google TV app. **Read "Before you update" first: the Android and desktop apps get new package names.** Optional Android update.
+
+### Before you update
+
+- **Android:** the app is now `org.ohmyoops.velox` (was `com.velox.app`). Android installs it as a new app next to the old one. Uninstall the old Velox, then sign in again in the new one. Offline downloads from the old app are not carried over.
+- **Desktop:** the app's data folder changed (`org.ohmyoops.velox.desktop`), so you sign in again and set your preferences again. Downloaded songs from the old version are not carried over.
+- **macOS:** Apple Silicon only. The app isn't notarized: on first launch, open System Settings → Privacy & Security and click "Open Anyway" (Homebrew `brew install --cask velox` does this for you).
+- The project moved to [github.com/oh-my-oops/Velox](https://github.com/oh-my-oops/Velox). The Docker image is now also on GitHub: `ghcr.io/oh-my-oops/velox` (same image as `doublefeel/velox`, which keeps getting updates).
+
+### Added
+
+- **Scan local network:** the sign-in screen on Android, desktop and web lists the Velox servers on your Wi-Fi with their version. Pick one instead of typing an address.
+- **Two-step sign-in:** choose the server first, then sign in to your account. "Change" takes you back to the server step.
+- **Google TV:**
+  - Posters and backdrops everywhere; cards without a picture show their title.
+  - Press Down in the player for a menu with Subtitles, Audio and Quality.
+  - Series page fits on one screen, with a season picker and episode cards.
+  - Continue Watching shows a progress bar, "N min remaining" and the episode ("S1E1 · Series").
+  - Coming back to Home keeps the focus on the card you opened.
+
+### Changed
+
+- Changing quality or audio track, or seeking far ahead, now carries on from where you were instead of jumping back to the start (Android, desktop, web).
+- When you prefer another audio language, Android and desktop play the original file and switch the track in the player, instead of converting the video on the server.
+- Better movie and episode matching from file names: titles with "ViE", "SubViE", edition tags, two years ("Blade Runner 2049 2017"), "aka" names and episodes without a season ("E03", "Tap29") are now recognised.
+
+### Fixed
+
+- Videos no longer freeze or loop when you resume near the end, and players now see the real end of the movie.
+- Movies with "DD5.1x264" in the file name were matched as episode 264 of a series.
+- On desktop, resuming a converted (HLS) video started up to 5 seconds late.
+- Google TV: Back no longer traps you in the player (it hides the controls first, then leaves), the clock in the player moves again, progress is saved while you watch, and the focused button on the sign-in screen is no longer cut off.
+- New music in a folder whose name starts like another library's folder (`/media3` next to `/media`) could be added to the wrong library.
+
+### Removed
+
+- The Ophim source: its website has shut down, so its movies could no longer play.
+
+### Notes
+
+- Server: update the server to get the playback fixes and the server version in "Scan local network". Older apps keep working with the new server.
+
 ## v0.2.0 [2026-10-06]
 
 32 commits since v0.1.9 (`a04b434` … `8eed7a0`) — 582 files, ~42.9k lines added, ~1.6k removed. Highlights: a Music library on the server, web, Android and desktop (synced lyrics, lossless playback, Audio Lab, offline downloads), one response envelope with module error codes shown in the app language, per-user library access, password reset, and one Movies & TV tab on phones. **Mandatory Android update.**
