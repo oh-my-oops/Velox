@@ -9,8 +9,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/thawng/velox/internal/cloudstorage"
-	pkgfshare "github.com/thawng/velox/pkg/fshare"
+	"github.com/oh-my-oops/velox/internal/cloudstorage"
+	pkgfshare "github.com/oh-my-oops/velox/pkg/fshare"
 )
 
 // sessionLifetime is how long a freshly-issued fshare session is treated as

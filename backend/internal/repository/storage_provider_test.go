@@ -8,7 +8,7 @@ import (
 	"time"
 
 	_ "github.com/mattn/go-sqlite3"
-	"github.com/thawng/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/model"
 )
 
 func setupStorageProviderTestDB(t *testing.T) (*sql.DB, *StorageProviderRepo) {

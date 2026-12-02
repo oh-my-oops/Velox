@@ -16,10 +16,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/thawng/velox/internal/apperror"
-	"github.com/thawng/velox/internal/apperror/livetverr"
-	"github.com/thawng/velox/internal/auth"
-	"github.com/thawng/velox/internal/repository"
+	"github.com/oh-my-oops/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/apperror/livetverr"
+	"github.com/oh-my-oops/velox/internal/auth"
+	"github.com/oh-my-oops/velox/internal/repository"
 )
 
 const (

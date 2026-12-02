@@ -6,9 +6,9 @@ import (
 	"io"
 	"net/http"
 
-	"github.com/thawng/velox/internal/apperror"
-	"github.com/thawng/velox/internal/apperror/cinemaerr"
-	"github.com/thawng/velox/internal/service"
+	"github.com/oh-my-oops/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/apperror/cinemaerr"
+	"github.com/oh-my-oops/velox/internal/service"
 )
 
 type CinemaHandler struct {

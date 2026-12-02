@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/playback"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/playback"
 )
 
 func normalizeCapabilityValues(values []string) []string {

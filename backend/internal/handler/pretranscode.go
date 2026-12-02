@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/thawng/velox/internal/apperror"
-	"github.com/thawng/velox/internal/service"
+	"github.com/oh-my-oops/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/service"
 )
 
 // PretranscodeHandler handles admin pre-transcode endpoints.

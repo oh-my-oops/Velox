@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/oh-my-oops/velox/pkg/thetvdb"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/thawng/velox/pkg/thetvdb"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)

@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/thawng/velox/pkg/ffmpegbin"
+	"github.com/oh-my-oops/velox/pkg/ffmpegbin"
 )
 
 // ProbeResult contains basic media file metadata

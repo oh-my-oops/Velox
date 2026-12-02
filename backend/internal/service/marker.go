@@ -6,12 +6,12 @@ import (
 	"log/slog"
 	"sync/atomic"
 
-	"github.com/thawng/velox/internal/apperror/adminerr"
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/repository"
-	"github.com/thawng/velox/internal/scanner"
-	ws "github.com/thawng/velox/internal/websocket"
-	"github.com/thawng/velox/pkg/ffprobe"
+	"github.com/oh-my-oops/velox/internal/apperror/adminerr"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/repository"
+	"github.com/oh-my-oops/velox/internal/scanner"
+	ws "github.com/oh-my-oops/velox/internal/websocket"
+	"github.com/oh-my-oops/velox/pkg/ffprobe"
 )
 
 // MarkerDetectionProgress is sent via WebSocket to admin clients during detection.

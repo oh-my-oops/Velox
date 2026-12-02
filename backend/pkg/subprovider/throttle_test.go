@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/oh-my-oops/velox/pkg/subprovider"
 	"github.com/stretchr/testify/assert"
-	"github.com/thawng/velox/pkg/subprovider"
 )
 
 func TestNewThrottle(t *testing.T) {

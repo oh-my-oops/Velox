@@ -8,7 +8,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/thawng/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/model"
 )
 
 // BrowseFolderItem represents a subfolder in browse results

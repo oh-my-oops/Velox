@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/oh-my-oops/velox/pkg/omdb"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/thawng/velox/pkg/omdb"
 )
 
 func TestClient_New(t *testing.T) {

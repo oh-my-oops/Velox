@@ -6,14 +6,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/thawng/velox/internal/apperror"
-	"github.com/thawng/velox/internal/apperror/mediaerr"
-	"github.com/thawng/velox/internal/apperror/musicerr"
-	"github.com/thawng/velox/internal/apperror/serieserr"
-	"github.com/thawng/velox/internal/apperror/subtitleerr"
-	"github.com/thawng/velox/internal/handler"
-	"github.com/thawng/velox/internal/middleware"
-	"github.com/thawng/velox/internal/repository"
+	"github.com/oh-my-oops/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/apperror/mediaerr"
+	"github.com/oh-my-oops/velox/internal/apperror/musicerr"
+	"github.com/oh-my-oops/velox/internal/apperror/serieserr"
+	"github.com/oh-my-oops/velox/internal/apperror/subtitleerr"
+	"github.com/oh-my-oops/velox/internal/handler"
+	"github.com/oh-my-oops/velox/internal/middleware"
+	"github.com/oh-my-oops/velox/internal/repository"
 )
 
 var authSkipPaths = []string{

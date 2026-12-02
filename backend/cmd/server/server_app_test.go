@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/thawng/velox/internal/config"
-	"github.com/thawng/velox/internal/database"
-	"github.com/thawng/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/config"
+	"github.com/oh-my-oops/velox/internal/database"
+	"github.com/oh-my-oops/velox/internal/model"
 )
 
 func openServerTestDB(t *testing.T) *sql.DB {

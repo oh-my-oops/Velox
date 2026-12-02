@@ -11,11 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/thawng/velox/pkg/bsplayer"
-	"github.com/thawng/velox/pkg/podnapisi"
-	"github.com/thawng/velox/pkg/subdl"
-	"github.com/thawng/velox/pkg/subprovider"
-	"github.com/thawng/velox/pkg/subscene"
+	"github.com/oh-my-oops/velox/pkg/bsplayer"
+	"github.com/oh-my-oops/velox/pkg/podnapisi"
+	"github.com/oh-my-oops/velox/pkg/subdl"
+	"github.com/oh-my-oops/velox/pkg/subprovider"
+	"github.com/oh-my-oops/velox/pkg/subscene"
 )
 
 func main() {

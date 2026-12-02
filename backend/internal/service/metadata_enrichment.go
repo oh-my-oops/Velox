@@ -4,10 +4,10 @@ import (
 	"context"
 	"log"
 
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/pkg/fanart"
-	"github.com/thawng/velox/pkg/thetvdb"
-	"github.com/thawng/velox/pkg/tvmaze"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/pkg/fanart"
+	"github.com/oh-my-oops/velox/pkg/thetvdb"
+	"github.com/oh-my-oops/velox/pkg/tvmaze"
 )
 
 // enrichOMDbRatings fetches IMDb/RT/Metacritic ratings from OMDb and updates media.

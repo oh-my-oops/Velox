@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"github.com/thawng/velox/internal/repository"
-	"github.com/thawng/velox/pkg/tmdb"
+	"github.com/oh-my-oops/velox/internal/repository"
+	"github.com/oh-my-oops/velox/pkg/tmdb"
 )
 
 const (

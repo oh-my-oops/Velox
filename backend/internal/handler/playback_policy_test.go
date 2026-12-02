@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/thawng/velox/internal/playback"
+	"github.com/oh-my-oops/velox/internal/playback"
 )
 
 func TestApplyAdminPlaybackPolicyUsesTranscodeAudioForBrowserAudioMismatch(t *testing.T) {

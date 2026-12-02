@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/thawng/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/model"
 )
 
 func GenerateMasterPlaylist(audioTracks []model.AudioTrack, prefix string, videoBandwidth int) string {

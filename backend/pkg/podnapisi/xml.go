@@ -3,7 +3,7 @@ package podnapisi
 import (
 	"encoding/xml"
 
-	"github.com/thawng/velox/pkg/subprovider"
+	"github.com/oh-my-oops/velox/pkg/subprovider"
 )
 
 // XML response types for Podnapisi sXML=1 endpoint

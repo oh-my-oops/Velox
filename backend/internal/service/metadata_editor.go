@@ -7,10 +7,10 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/thawng/velox/internal/apperror/metadataerr"
-	"github.com/thawng/velox/internal/metadata"
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/pkg/nameparser"
+	"github.com/oh-my-oops/velox/internal/apperror/metadataerr"
+	"github.com/oh-my-oops/velox/internal/metadata"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/pkg/nameparser"
 )
 
 // IdentifyByTmdbID manually identifies a media item with a specific TMDb ID.

@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"github.com/thawng/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/model"
 )
 
 const (

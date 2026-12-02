@@ -2,7 +2,7 @@
 // media to local storage and removing those copies.
 package downloaderr
 
-import "github.com/thawng/velox/internal/apperror"
+import "github.com/oh-my-oops/velox/internal/apperror"
 
 // AlreadyLocal — 10001 500: the media's primary file is already local, so
 // there is nothing to download.

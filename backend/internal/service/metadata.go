@@ -8,17 +8,17 @@ import (
 	"log"
 	"sync"
 
-	"github.com/thawng/velox/internal/apperror/metadataerr"
-	"github.com/thawng/velox/internal/metadata"
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/repository"
-	"github.com/thawng/velox/pkg/anilist"
-	"github.com/thawng/velox/pkg/fanart"
-	"github.com/thawng/velox/pkg/nameparser"
-	"github.com/thawng/velox/pkg/omdb"
-	"github.com/thawng/velox/pkg/thetvdb"
-	"github.com/thawng/velox/pkg/tmdb"
-	"github.com/thawng/velox/pkg/tvmaze"
+	"github.com/oh-my-oops/velox/internal/apperror/metadataerr"
+	"github.com/oh-my-oops/velox/internal/metadata"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/repository"
+	"github.com/oh-my-oops/velox/pkg/anilist"
+	"github.com/oh-my-oops/velox/pkg/fanart"
+	"github.com/oh-my-oops/velox/pkg/nameparser"
+	"github.com/oh-my-oops/velox/pkg/omdb"
+	"github.com/oh-my-oops/velox/pkg/thetvdb"
+	"github.com/oh-my-oops/velox/pkg/tmdb"
+	"github.com/oh-my-oops/velox/pkg/tvmaze"
 )
 
 // MetadataService orchestrates metadata matching and persistence.

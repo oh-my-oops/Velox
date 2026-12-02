@@ -2,7 +2,7 @@
 // their folders and picking server folders for them.
 package libraryerr
 
-import "github.com/thawng/velox/internal/apperror"
+import "github.com/oh-my-oops/velox/internal/apperror"
 
 // NotFound — 10001 404: no library with that ID.
 func NotFound() apperror.AppError {

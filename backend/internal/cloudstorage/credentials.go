@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/thawng/velox/pkg/crypto"
+	"github.com/oh-my-oops/velox/pkg/crypto"
 )
 
 // EncryptCredentials serializes creds to JSON then AES-256-GCM encrypts with key.

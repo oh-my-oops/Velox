@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/thawng/velox/internal/config"
-	"github.com/thawng/velox/internal/database"
-	"github.com/thawng/velox/internal/repository"
-	"github.com/thawng/velox/internal/service/imagemeta"
-	"github.com/thawng/velox/internal/storage"
+	"github.com/oh-my-oops/velox/internal/config"
+	"github.com/oh-my-oops/velox/internal/database"
+	"github.com/oh-my-oops/velox/internal/repository"
+	"github.com/oh-my-oops/velox/internal/service/imagemeta"
+	"github.com/oh-my-oops/velox/internal/storage"
 	"golang.org/x/time/rate"
 )
 

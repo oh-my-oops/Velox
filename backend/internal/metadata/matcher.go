@@ -8,9 +8,9 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/thawng/velox/pkg/nameparser"
-	"github.com/thawng/velox/pkg/nfo"
-	"github.com/thawng/velox/pkg/tmdb"
+	"github.com/oh-my-oops/velox/pkg/nameparser"
+	"github.com/oh-my-oops/velox/pkg/nfo"
+	"github.com/oh-my-oops/velox/pkg/tmdb"
 )
 
 // Matcher handles metadata matching between local files and TMDb

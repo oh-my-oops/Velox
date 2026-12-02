@@ -3,7 +3,7 @@ package scanner
 import (
 	"context"
 
-	"github.com/thawng/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/model"
 )
 
 // MarkerDetector is the interface for different marker detection strategies

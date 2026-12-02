@@ -2,7 +2,7 @@
 // intro video.
 package cinemaerr
 
-import "github.com/thawng/velox/internal/apperror"
+import "github.com/oh-my-oops/velox/internal/apperror"
 
 // IntroNotFound — 10001 404: no cinema intro has been uploaded.
 func IntroNotFound() apperror.AppError {

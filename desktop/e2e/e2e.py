@@ -28,7 +28,7 @@ APP = '/opt/velox/AppRun'  # inside the container, see setup.sh
 SERVER = 'http://127.0.0.1:18099'
 ALBUM = 'Velox Test Album'
 PLAYLIST = 'Desktop Mix'
-MUSIC_DIR = '/tmp/data/com.velox.desktop/music'  # downloads, see setup.sh
+MUSIC_DIR = '/tmp/data/org.ohmyoops.velox.desktop/music'  # downloads, see setup.sh
 
 
 def call(method, path, body=None):

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/thawng/velox/internal/hls"
+	"github.com/oh-my-oops/velox/internal/hls"
 )
 
 func TestHlsPrefixIncludesSeekOffset(t *testing.T) {

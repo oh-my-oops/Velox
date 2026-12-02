@@ -5,8 +5,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/thawng/velox/internal/apperror"
-	"github.com/thawng/velox/internal/service"
+	"github.com/oh-my-oops/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/service"
 )
 
 // SchedulerHandler handles scheduled task endpoints.

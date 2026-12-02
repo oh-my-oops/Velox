@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/thawng/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/model"
 )
 
 // MusicRepo owns the music_artists / music_albums / music_tracks aggregate.

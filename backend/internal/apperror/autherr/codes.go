@@ -2,7 +2,7 @@
 // the access checks of the auth middleware.
 package autherr
 
-import "github.com/thawng/velox/internal/apperror"
+import "github.com/oh-my-oops/velox/internal/apperror"
 
 // InvalidCredentials — 10001 401: wrong username or password.
 func InvalidCredentials() apperror.AppError {

@@ -4,9 +4,9 @@ import (
 	"context"
 	"testing"
 
+	"github.com/oh-my-oops/velox/internal/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/thawng/velox/internal/model"
 )
 
 // The total of the activity log counts the entries the list holds, whatever

@@ -3,9 +3,9 @@ package handler
 import (
 	"strings"
 
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/scanner"
-	"github.com/thawng/velox/pkg/ffprobe"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/scanner"
+	"github.com/oh-my-oops/velox/pkg/ffprobe"
 )
 
 // resolveIsHDR returns whether a media file is HDR.

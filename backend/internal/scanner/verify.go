@@ -6,7 +6,7 @@ import (
 	"log"
 	"os"
 
-	"github.com/thawng/velox/internal/repository"
+	"github.com/oh-my-oops/velox/internal/repository"
 )
 
 const verifyBatchSize = 500

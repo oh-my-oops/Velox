@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/thawng/velox/internal/cloudstorage"
+	"github.com/oh-my-oops/velox/internal/cloudstorage"
 )
 
 // Supported URL shapes:

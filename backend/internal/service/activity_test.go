@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/oh-my-oops/velox/internal/repository"
 	"github.com/stretchr/testify/assert"
-	"github.com/thawng/velox/internal/repository"
 )
 
 func TestActivityConstants(t *testing.T) {

@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/thawng/velox/pkg/crypto"
+	"github.com/oh-my-oops/velox/pkg/crypto"
 )
 
 type Config struct {

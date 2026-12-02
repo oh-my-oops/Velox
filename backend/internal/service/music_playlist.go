@@ -8,9 +8,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/thawng/velox/internal/apperror/musicerr"
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/repository"
+	"github.com/oh-my-oops/velox/internal/apperror/musicerr"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/repository"
 )
 
 // MusicPlaylistService manages user playlists. Every method takes the caller's

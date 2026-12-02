@@ -5,7 +5,7 @@ package livetverr
 import (
 	"net/http"
 
-	"github.com/thawng/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/apperror"
 )
 
 // ChannelNotFound — 10001 404: no active, visible channel with that ID.

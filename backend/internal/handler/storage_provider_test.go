@@ -16,13 +16,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/thawng/velox/internal/apperror"
-	"github.com/thawng/velox/internal/auth"
-	"github.com/thawng/velox/internal/cloudstorage"
-	"github.com/thawng/velox/internal/cloudstorage/drivers/fshare"
-	"github.com/thawng/velox/internal/database"
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/repository"
+	"github.com/oh-my-oops/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/auth"
+	"github.com/oh-my-oops/velox/internal/cloudstorage"
+	"github.com/oh-my-oops/velox/internal/cloudstorage/drivers/fshare"
+	"github.com/oh-my-oops/velox/internal/database"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/repository"
 )
 
 // cloudTestKey encrypts the credentials of the test storage providers.

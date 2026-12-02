@@ -18,13 +18,13 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/thawng/velox/internal/apperror"
-	"github.com/thawng/velox/internal/database"
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/repository"
-	"github.com/thawng/velox/internal/service"
-	"github.com/thawng/velox/internal/storage"
-	"github.com/thawng/velox/pkg/tmdb"
+	"github.com/oh-my-oops/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/database"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/repository"
+	"github.com/oh-my-oops/velox/internal/service"
+	"github.com/oh-my-oops/velox/internal/storage"
+	"github.com/oh-my-oops/velox/pkg/tmdb"
 )
 
 // tmdbDown answers every TMDb request with a 503, as when TMDb is down.

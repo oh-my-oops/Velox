@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/thawng/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/model"
 )
 
 // RefreshTokenRepo handles refresh token database operations

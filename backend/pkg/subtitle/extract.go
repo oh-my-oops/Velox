@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"github.com/thawng/velox/pkg/ffmpegbin"
+	"github.com/oh-my-oops/velox/pkg/ffmpegbin"
 )
 
 // ExtractSubtitle extracts an embedded subtitle stream from a video file and

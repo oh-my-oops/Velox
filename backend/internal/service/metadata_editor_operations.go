@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/repository"
-	"github.com/thawng/velox/pkg/nfo"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/repository"
+	"github.com/oh-my-oops/velox/pkg/nfo"
 )
 
 // EditMediaMetadata performs a partial metadata update for a media item.

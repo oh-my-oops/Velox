@@ -5,7 +5,7 @@ package subtitleerr
 import (
 	"net/http"
 
-	"github.com/thawng/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/apperror"
 )
 
 // NotFound — 10001 404: no subtitle with that ID, or the user may not see it.

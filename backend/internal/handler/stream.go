@@ -15,15 +15,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/thawng/velox/internal/apperror"
-	"github.com/thawng/velox/internal/apperror/mediaerr"
-	"github.com/thawng/velox/internal/apperror/streamerr"
-	"github.com/thawng/velox/internal/hls"
-	"github.com/thawng/velox/internal/logger"
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/playback"
-	"github.com/thawng/velox/internal/service"
-	"github.com/thawng/velox/internal/transcoder"
+	"github.com/oh-my-oops/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/apperror/mediaerr"
+	"github.com/oh-my-oops/velox/internal/apperror/streamerr"
+	"github.com/oh-my-oops/velox/internal/hls"
+	"github.com/oh-my-oops/velox/internal/logger"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/playback"
+	"github.com/oh-my-oops/velox/internal/service"
+	"github.com/oh-my-oops/velox/internal/transcoder"
 )
 
 type StreamHandler struct {

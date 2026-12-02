@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/thawng/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/apperror"
 )
 
 // envelope is the body of every successful JSON response, the shape of

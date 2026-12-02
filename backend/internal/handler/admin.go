@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/thawng/velox/internal/service"
+	"github.com/oh-my-oops/velox/internal/service"
 )
 
 // AdminHandler handles admin dashboard endpoints.

@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/oh-my-oops/velox/internal/storage"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/thawng/velox/internal/storage"
 )
 
 // minimalValidPNG returns a valid 1x1 transparent PNG

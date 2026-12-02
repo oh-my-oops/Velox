@@ -2,7 +2,7 @@
 // refreshing metadata from TMDb and AniList, and custom poster/backdrop images.
 package metadataerr
 
-import "github.com/thawng/velox/internal/apperror"
+import "github.com/oh-my-oops/velox/internal/apperror"
 
 // TMDbNotConfigured — 10001 500: identify needs TMDb, and no TMDb API key is set.
 func TMDbNotConfigured() apperror.AppError {

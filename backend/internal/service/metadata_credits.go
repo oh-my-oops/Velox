@@ -4,8 +4,8 @@ import (
 	"context"
 	"log"
 
-	"github.com/thawng/velox/internal/metadata"
-	"github.com/thawng/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/metadata"
+	"github.com/oh-my-oops/velox/internal/model"
 )
 
 // syncMediaGenres replaces all genres for a media item.

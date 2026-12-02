@@ -8,12 +8,12 @@ import (
 	"path/filepath"
 	"regexp"
 
-	"github.com/thawng/velox/internal/apperror"
-	"github.com/thawng/velox/internal/apperror/mediaerr"
-	"github.com/thawng/velox/internal/apperror/trickplayerr"
-	"github.com/thawng/velox/internal/scanner"
-	"github.com/thawng/velox/internal/service"
-	"github.com/thawng/velox/internal/trickplay"
+	"github.com/oh-my-oops/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/apperror/mediaerr"
+	"github.com/oh-my-oops/velox/internal/apperror/trickplayerr"
+	"github.com/oh-my-oops/velox/internal/scanner"
+	"github.com/oh-my-oops/velox/internal/service"
+	"github.com/oh-my-oops/velox/internal/trickplay"
 )
 
 // validSpriteName matches exactly "sprite_N.jpg" where N is one or more digits.

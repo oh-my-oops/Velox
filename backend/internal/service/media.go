@@ -4,8 +4,8 @@ import (
 	"context"
 	"errors"
 
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/repository"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/repository"
 )
 
 type MediaService struct {

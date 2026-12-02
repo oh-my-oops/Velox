@@ -2,7 +2,7 @@
 // settings of providers and playback.
 package settingserr
 
-import "github.com/thawng/velox/internal/apperror"
+import "github.com/oh-my-oops/velox/internal/apperror"
 
 // AIKeyRequired — 10001 400: an AI translation provider is selected without an API key.
 func AIKeyRequired() apperror.AppError {

@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/thawng/velox/internal/apperror"
-	"github.com/thawng/velox/internal/apperror/setuperr"
-	"github.com/thawng/velox/internal/service"
+	"github.com/oh-my-oops/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/apperror/setuperr"
+	"github.com/oh-my-oops/velox/internal/service"
 )
 
 type SetupHandler struct {

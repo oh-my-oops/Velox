@@ -7,8 +7,8 @@ import (
 	"net/url"
 	"sort"
 
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/playback"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/playback"
 )
 
 // QualityOption represents an available quality for the frontend quality selector

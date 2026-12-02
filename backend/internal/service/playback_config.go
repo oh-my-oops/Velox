@@ -3,8 +3,8 @@ package service
 import (
 	"context"
 
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/repository"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/repository"
 )
 
 // PlaybackConfigService provides preference and playback-policy config for playback decisions.

@@ -12,8 +12,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/thawng/velox/pkg/ffmpegbin"
-	"github.com/thawng/velox/pkg/ffprobe"
+	"github.com/oh-my-oops/velox/pkg/ffmpegbin"
+	"github.com/oh-my-oops/velox/pkg/ffprobe"
 )
 
 const (

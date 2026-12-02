@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/thawng/velox/internal/apperror"
-	"github.com/thawng/velox/internal/apperror/usererr"
-	"github.com/thawng/velox/internal/auth"
-	"github.com/thawng/velox/internal/service"
+	"github.com/oh-my-oops/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/apperror/usererr"
+	"github.com/oh-my-oops/velox/internal/auth"
+	"github.com/oh-my-oops/velox/internal/service"
 )
 
 type UserHandler struct {

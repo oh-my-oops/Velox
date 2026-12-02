@@ -7,12 +7,12 @@ import (
 	"os"
 	"time"
 
-	"github.com/thawng/velox/internal/apperror"
-	"github.com/thawng/velox/internal/apperror/autherr"
-	"github.com/thawng/velox/internal/apperror/musicerr"
-	"github.com/thawng/velox/internal/auth"
-	"github.com/thawng/velox/internal/repository"
-	"github.com/thawng/velox/internal/service"
+	"github.com/oh-my-oops/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/apperror/autherr"
+	"github.com/oh-my-oops/velox/internal/apperror/musicerr"
+	"github.com/oh-my-oops/velox/internal/auth"
+	"github.com/oh-my-oops/velox/internal/repository"
+	"github.com/oh-my-oops/velox/internal/service"
 )
 
 // musicStreamKeyTTL is how long a web player's api_key lasts. <audio> can't

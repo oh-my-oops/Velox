@@ -5,7 +5,7 @@ package clouderr
 import (
 	"net/http"
 
-	"github.com/thawng/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/apperror"
 )
 
 // Disabled — 10001 503: cloud storage is turned off (VELOX_CLOUD_SOURCES_ENABLED=false).

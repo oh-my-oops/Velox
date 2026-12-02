@@ -14,8 +14,8 @@ import (
 	"time"
 
 	_ "github.com/mattn/go-sqlite3"
-	"github.com/thawng/velox/internal/repository"
-	"github.com/thawng/velox/internal/storage"
+	"github.com/oh-my-oops/velox/internal/repository"
+	"github.com/oh-my-oops/velox/internal/storage"
 	"golang.org/x/time/rate"
 )
 

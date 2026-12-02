@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/repository"
-	"github.com/thawng/velox/pkg/ffmpegbin"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/repository"
+	"github.com/oh-my-oops/velox/pkg/ffmpegbin"
 )
 
 // AdminService provides admin dashboard functionality.

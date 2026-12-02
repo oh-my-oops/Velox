@@ -7,16 +7,16 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/thawng/velox/internal/apperror"
-	"github.com/thawng/velox/internal/apperror/autherr"
-	"github.com/thawng/velox/internal/apperror/clouderr"
-	"github.com/thawng/velox/internal/apperror/mediaerr"
-	"github.com/thawng/velox/internal/auth"
-	"github.com/thawng/velox/internal/cloudstorage"
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/repository"
-	"github.com/thawng/velox/internal/scanner"
-	"github.com/thawng/velox/internal/service"
+	"github.com/oh-my-oops/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/apperror/autherr"
+	"github.com/oh-my-oops/velox/internal/apperror/clouderr"
+	"github.com/oh-my-oops/velox/internal/apperror/mediaerr"
+	"github.com/oh-my-oops/velox/internal/auth"
+	"github.com/oh-my-oops/velox/internal/cloudstorage"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/repository"
+	"github.com/oh-my-oops/velox/internal/scanner"
+	"github.com/oh-my-oops/velox/internal/service"
 )
 
 // cloudStreamTTL is the conservative lifetime reported to clients for cloud

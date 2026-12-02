@@ -7,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/oh-my-oops/velox/pkg/opensubs"
+	"github.com/oh-my-oops/velox/pkg/subprovider"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/thawng/velox/pkg/opensubs"
-	"github.com/thawng/velox/pkg/subprovider"
 )
 
 func TestClient_Configured(t *testing.T) {

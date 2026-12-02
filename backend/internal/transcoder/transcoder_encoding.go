@@ -5,9 +5,9 @@ import (
 	"os/exec"
 	"strings"
 
-	"github.com/thawng/velox/internal/playback"
-	"github.com/thawng/velox/pkg/ffmpegbin"
-	"github.com/thawng/velox/pkg/ffprobe"
+	"github.com/oh-my-oops/velox/internal/playback"
+	"github.com/oh-my-oops/velox/pkg/ffmpegbin"
+	"github.com/oh-my-oops/velox/pkg/ffprobe"
 )
 
 // hasSubtitlesFilter is set once at init — true when FFmpeg was built with libass.

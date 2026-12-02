@@ -14,12 +14,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/thawng/velox/internal/logger"
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/repository"
-	"github.com/thawng/velox/internal/scanner"
-	"github.com/thawng/velox/internal/transcoder"
-	"github.com/thawng/velox/pkg/ffprobe"
+	"github.com/oh-my-oops/velox/internal/logger"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/repository"
+	"github.com/oh-my-oops/velox/internal/scanner"
+	"github.com/oh-my-oops/velox/internal/transcoder"
+	"github.com/oh-my-oops/velox/pkg/ffprobe"
 )
 
 // hlsCacheEntry caches PrepareHLS results so subsequent playlist polls

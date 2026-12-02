@@ -13,13 +13,13 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/thawng/velox/internal/apperror"
-	"github.com/thawng/velox/internal/apperror/autherr"
-	"github.com/thawng/velox/internal/apperror/mediaerr"
-	"github.com/thawng/velox/internal/auth"
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/playback"
-	"github.com/thawng/velox/internal/service"
+	"github.com/oh-my-oops/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/apperror/autherr"
+	"github.com/oh-my-oops/velox/internal/apperror/mediaerr"
+	"github.com/oh-my-oops/velox/internal/auth"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/playback"
+	"github.com/oh-my-oops/velox/internal/service"
 )
 
 // GetPlaybackInfo returns playback decision for a media item

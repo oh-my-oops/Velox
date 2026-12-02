@@ -2,7 +2,7 @@
 // scheduled tasks and marker detection.
 package adminerr
 
-import "github.com/thawng/velox/internal/apperror"
+import "github.com/oh-my-oops/velox/internal/apperror"
 
 // 10001 was OphimUnavailable (Ophim sync, removed with the Ophim source). Old
 // servers may still send it, so it is never reused.

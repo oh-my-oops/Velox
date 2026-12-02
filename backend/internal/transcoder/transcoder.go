@@ -15,8 +15,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/thawng/velox/internal/logger"
-	"github.com/thawng/velox/pkg/ffmpegbin"
+	"github.com/oh-my-oops/velox/internal/logger"
+	"github.com/oh-my-oops/velox/pkg/ffmpegbin"
 )
 
 // transcodeJob tracks a background FFmpeg transcode.

@@ -1,4 +1,4 @@
-module github.com/thawng/velox
+module github.com/oh-my-oops/velox
 
 go 1.26.1
 

@@ -5,7 +5,7 @@ package imageerr
 import (
 	"net/http"
 
-	"github.com/thawng/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/apperror"
 )
 
 // FetchFailed — 10001 502: TMDb couldn't be reached.

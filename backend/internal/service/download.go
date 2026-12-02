@@ -13,11 +13,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/thawng/velox/internal/apperror/downloaderr"
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/repository"
-	"github.com/thawng/velox/internal/scanner"
-	"github.com/thawng/velox/pkg/ffmpegbin"
+	"github.com/oh-my-oops/velox/internal/apperror/downloaderr"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/repository"
+	"github.com/oh-my-oops/velox/internal/scanner"
+	"github.com/oh-my-oops/velox/pkg/ffmpegbin"
 )
 
 type DownloadService struct {

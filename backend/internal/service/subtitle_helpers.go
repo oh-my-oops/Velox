@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/playback"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/playback"
 )
 
 var subtitleCuePattern = regexp.MustCompile(`(?m)(\d{2}:\d{2}:\d{2}[,.]\d{3})\s*-->\s*(\d{2}:\d{2}:\d{2}[,.]\d{3})`)

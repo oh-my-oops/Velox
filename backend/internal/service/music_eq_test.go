@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/oh-my-oops/velox/internal/apperror/musicerr"
+	"github.com/oh-my-oops/velox/pkg/autoeq"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/thawng/velox/internal/apperror/musicerr"
-	"github.com/thawng/velox/pkg/autoeq"
 )
 
 type fakeHeadphoneEQ struct {

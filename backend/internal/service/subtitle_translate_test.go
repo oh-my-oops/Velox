@@ -8,10 +8,10 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/pkg/translate"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/pkg/translate"
 )
 
 // fakeAIConfig points the translator at a local OpenAI-compatible stub that

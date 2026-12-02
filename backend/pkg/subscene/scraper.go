@@ -11,7 +11,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/thawng/velox/pkg/subprovider"
+	"github.com/oh-my-oops/velox/pkg/subprovider"
 )
 
 // Scraper is a Subscene subtitle scraper that delegates to a Python script

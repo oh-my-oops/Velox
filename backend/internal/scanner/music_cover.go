@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/pkg/ffmpegbin"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/pkg/ffmpegbin"
 )
 
 // coverNames are the folder image names used as album art, best first.

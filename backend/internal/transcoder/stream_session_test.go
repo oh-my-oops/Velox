@@ -9,8 +9,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/thawng/velox/internal/hls"
-	"github.com/thawng/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/hls"
+	"github.com/oh-my-oops/velox/internal/model"
 )
 
 var errRestarted = errors.New("restarted")

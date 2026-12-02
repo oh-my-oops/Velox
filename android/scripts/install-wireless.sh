@@ -87,7 +87,7 @@ for serial in $(devices); do
         echo "If it says UPDATE_INCOMPATIBLE, a debug build from another computer is installed." >&2
         echo "To keep its data, copy that computer's ~/.android/debug.keystore here and run with --build." >&2
         echo "Otherwise remove it, then run this again:" >&2
-        echo "  $ADB -s $serial uninstall com.velox.app.debug" >&2
+        echo "  $ADB -s $serial uninstall org.ohmyoops.velox.debug" >&2
         exit 1
     }
 done

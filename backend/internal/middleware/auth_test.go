@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/thawng/velox/internal/apperror/mediaerr"
-	"github.com/thawng/velox/internal/auth"
+	"github.com/oh-my-oops/velox/internal/apperror/mediaerr"
+	"github.com/oh-my-oops/velox/internal/auth"
 )
 
 func TestWithOptionalJWTContextAddsUserAndSession(t *testing.T) {

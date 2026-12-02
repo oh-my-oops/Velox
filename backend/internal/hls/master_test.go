@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/thawng/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/model"
 )
 
 func TestGenerateMasterPlaylist(t *testing.T) {

@@ -113,7 +113,7 @@ Open a movie from its page (Resume or Play): Chrome blocks sound autoplay on a `
 **Scenarios:** the Journeys in `android/journeys/`. Setup and run steps are in its README.
 
 - Run headless with `-memory 4096`.
-- Reset the app before J01: `adb shell pm clear com.velox.app.debug` and grant notifications.
+- Reset the app before J01: `adb shell pm clear org.ohmyoops.velox.debug` and grant notifications.
 - Afterwards, run `pm clear` again and stop the emulator.
 
 | ID | Scenario | Depends on |
@@ -150,7 +150,7 @@ their D-pad keys move the focus. These scenarios use a fake remote instead.
 
 **Setup:**
 - **Emulator:** the `Velox_GoogleTV` AVD (`system-images;android-34;google-tv;x86`, device `tv_1080p`) on port 5558, started like the phone one, with `-memory 4096`. Skip its setup wizard once: `adb -s emulator-5558 shell settings put global device_provisioned 1`, then `settings put secure user_setup_complete 1` and `settings put secure tv_user_setup_complete 1`.
-- **App:** install the debug build, reset it with `pm clear com.velox.app.debug`, and open it with `adb -s emulator-5558 shell am start -n com.velox.app.debug/com.velox.app.TvMainActivity`. The launcher can't open it (no Google account), and it can come back on top after the remote starts: run `am start` again.
+- **App:** install the debug build, reset it with `pm clear org.ohmyoops.velox.debug`, and open it with `adb -s emulator-5558 shell am start -n org.ohmyoops.velox.debug/com.velox.app.TvMainActivity`. The launcher can't open it (no Google account), and it can come back on top after the remote starts: run `am start` again.
 - **Server:** `android/journeys/tv/test-server.sh <work dir>` starts one on `127.0.0.1:18098`: Big Buck Bunny (two audio tracks, two untitled subtitle tracks), Sintel, and two seasons of Breaking Bad. It needs `VELOX_TMDB_API_KEY` in the repo's `.env`.
 - **Scan:** forward the host's port 8098 to it for T01, and keep it for the whole run (the app keeps the scanned address): `socat TCP-LISTEN:8098,bind=127.0.0.1,reuseaddr,fork TCP:127.0.0.1:18098`.
 - **Remote:** `android/journeys/tv/remote.sh start`, then `remote.sh right ok back …` to press keys, and `remote.sh stop` at the end.

@@ -8,9 +8,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
-	"github.com/thawng/velox/internal/apperror"
-	"github.com/thawng/velox/internal/repository"
-	"github.com/thawng/velox/internal/service"
+	"github.com/oh-my-oops/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/repository"
+	"github.com/oh-my-oops/velox/internal/service"
 )
 
 func TestMarkerAdminHandler_Errors(t *testing.T) {

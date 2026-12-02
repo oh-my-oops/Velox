@@ -11,8 +11,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/thawng/velox/internal/hls"
-	"github.com/thawng/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/hls"
+	"github.com/oh-my-oops/velox/internal/model"
 )
 
 // Session manages a single viewer's HLS V2 streaming session.

@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/thawng/velox/internal/cloudstorage"
-	pkgfshare "github.com/thawng/velox/pkg/fshare"
+	"github.com/oh-my-oops/velox/internal/cloudstorage"
+	pkgfshare "github.com/oh-my-oops/velox/pkg/fshare"
 )
 
 // provider wraps a pkg/fshare.Client, exposing the cloudstorage.Provider

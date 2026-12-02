@@ -7,7 +7,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/thawng/velox/pkg/ffmpegbin"
+	"github.com/oh-my-oops/velox/pkg/ffmpegbin"
 )
 
 // hwAccelPriority defines the preference order for hardware accelerators.

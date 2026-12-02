@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/oh-my-oops/velox/pkg/fanart"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/thawng/velox/pkg/fanart"
 )
 
 func TestClient_New(t *testing.T) {

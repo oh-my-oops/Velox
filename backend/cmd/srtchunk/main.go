@@ -24,7 +24,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/thawng/velox/pkg/translate"
+	"github.com/oh-my-oops/velox/pkg/translate"
 )
 
 type recordedCall struct {

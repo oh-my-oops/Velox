@@ -2,7 +2,7 @@
 // notifications.
 package notificationerr
 
-import "github.com/thawng/velox/internal/apperror"
+import "github.com/oh-my-oops/velox/internal/apperror"
 
 // NotFound — 10001 404: none of the given notifications belong to the user.
 func NotFound() apperror.AppError {

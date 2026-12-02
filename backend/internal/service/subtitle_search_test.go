@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/pkg/subprovider"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/pkg/subprovider"
 )
 
 func TestFilterAndRankSubtitleSearchResultsKeepsOnlyExactEpisodeMatches(t *testing.T) {

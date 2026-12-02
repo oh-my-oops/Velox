@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/thawng/velox/internal/auth"
+	"github.com/oh-my-oops/velox/internal/auth"
 )
 
 func TestWebSocketHandler_Unauthorized(t *testing.T) {

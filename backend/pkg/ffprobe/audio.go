@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/thawng/velox/pkg/ffmpegbin"
+	"github.com/oh-my-oops/velox/pkg/ffmpegbin"
 )
 
 // AudioProbeResult is what the music scanner reads from one audio file.

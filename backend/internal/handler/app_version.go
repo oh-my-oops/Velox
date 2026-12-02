@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/thawng/velox/internal/apperror"
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/repository"
+	"github.com/oh-my-oops/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/repository"
 )
 
 type AppVersionHandler struct {
@@ -44,7 +44,7 @@ func (h *AppVersionHandler) GetLatest(w http.ResponseWriter, r *http.Request) {
 
 	downloadUrl := ""
 	if platform == "android" {
-		githubResp, err := http.Get("https://api.github.com/repos/thangho98/Velox/releases/latest")
+		githubResp, err := http.Get("https://api.github.com/repos/oh-my-oops/Velox/releases/latest")
 		if err == nil {
 			defer githubResp.Body.Close()
 			if githubResp.StatusCode == 200 {

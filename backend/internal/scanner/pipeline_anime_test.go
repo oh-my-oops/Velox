@@ -7,11 +7,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/thawng/velox/internal/database"
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/repository"
-	"github.com/thawng/velox/pkg/ffprobe"
-	"github.com/thawng/velox/pkg/nameparser"
+	"github.com/oh-my-oops/velox/internal/database"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/repository"
+	"github.com/oh-my-oops/velox/pkg/ffprobe"
+	"github.com/oh-my-oops/velox/pkg/nameparser"
 )
 
 type metadataMatcherSpy struct {

@@ -1,10 +1,10 @@
 package handler
 
 import (
-	"github.com/thawng/velox/internal/auth"
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/service"
-	"github.com/thawng/velox/internal/transcoder"
+	"github.com/oh-my-oops/velox/internal/auth"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/service"
+	"github.com/oh-my-oops/velox/internal/transcoder"
 )
 
 var supportsSubtitleBurnIn = transcoder.SupportsSubtitleBurnIn

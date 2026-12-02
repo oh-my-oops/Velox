@@ -12,7 +12,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/thawng/velox/pkg/subprovider"
+	"github.com/oh-my-oops/velox/pkg/subprovider"
 )
 
 const (

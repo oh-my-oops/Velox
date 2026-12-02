@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/thawng/velox/pkg/translate"
+	"github.com/oh-my-oops/velox/pkg/translate"
 )
 
 func main() {

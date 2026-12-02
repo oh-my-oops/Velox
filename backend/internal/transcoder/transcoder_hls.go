@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/thawng/velox/internal/logger"
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/pkg/ffmpegbin"
+	"github.com/oh-my-oops/velox/internal/logger"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/pkg/ffmpegbin"
 )
 
 // AudioVariant represents an audio track variant for HLS.

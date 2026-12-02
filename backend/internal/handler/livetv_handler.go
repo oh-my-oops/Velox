@@ -13,14 +13,14 @@ import (
 	"sync"
 	"time"
 
-	"github.com/thawng/velox/internal/apperror"
-	"github.com/thawng/velox/internal/apperror/autherr"
-	"github.com/thawng/velox/internal/apperror/livetverr"
-	"github.com/thawng/velox/internal/auth"
-	"github.com/thawng/velox/internal/middleware"
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/repository"
-	"github.com/thawng/velox/internal/service"
+	"github.com/oh-my-oops/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/apperror/autherr"
+	"github.com/oh-my-oops/velox/internal/apperror/livetverr"
+	"github.com/oh-my-oops/velox/internal/auth"
+	"github.com/oh-my-oops/velox/internal/middleware"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/repository"
+	"github.com/oh-my-oops/velox/internal/service"
 )
 
 // watchMarkCooldown limits DB writes when the player re-fetches the manifest

@@ -2,7 +2,7 @@
 // episodes.
 package serieserr
 
-import "github.com/thawng/velox/internal/apperror"
+import "github.com/oh-my-oops/velox/internal/apperror"
 
 // NotFound — 10001 404: no series with that ID, or the user may not see it.
 func NotFound() apperror.AppError {

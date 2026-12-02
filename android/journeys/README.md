@@ -18,14 +18,14 @@ Google's Android CLI: an AI agent reads each `<action>`, drives the emulator wit
    that restarts the server with LRCLIB blocked, for 11.
 4. Reset the app and grant notifications, so 01 starts from the connect screen:
    ```sh
-   adb shell pm clear com.velox.app.debug
-   adb shell pm grant com.velox.app.debug android.permission.POST_NOTIFICATIONS
+   adb shell pm clear org.ohmyoops.velox.debug
+   adb shell pm grant org.ohmyoops.velox.debug android.permission.POST_NOTIFICATIONS
    ```
 
 ## Run
 
 Ask the agent, for example: "Use the android-cli skill to run the journeys in
-android/journeys in order, with 11 last. Relaunch com.velox.app.debug before each one."
+android/journeys in order, with 11 last. Relaunch org.ohmyoops.velox.debug before each one."
 
 The files are numbered because later journeys build on earlier ones: 01 signs in,
 05 creates the "Road Trip" playlist that 09 uses, 07 follows 06, 12 creates the

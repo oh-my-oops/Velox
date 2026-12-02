@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/thawng/velox/pkg/ffprobe"
+	"github.com/oh-my-oops/velox/pkg/ffprobe"
 )
 
 // Compiled regex patterns for chapter classification (Jellyfin-compatible)

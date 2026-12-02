@@ -13,10 +13,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/thawng/velox/internal/apperror"
-	"github.com/thawng/velox/internal/apperror/subtitleerr"
-	"github.com/thawng/velox/internal/model"
-	subtitlepkg "github.com/thawng/velox/pkg/subtitle"
+	"github.com/oh-my-oops/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/apperror/subtitleerr"
+	"github.com/oh-my-oops/velox/internal/model"
+	subtitlepkg "github.com/oh-my-oops/velox/pkg/subtitle"
 )
 
 // MaxSubtitleUploadBytes caps an uploaded subtitle. Real .srt files are well

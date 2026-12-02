@@ -5,9 +5,9 @@ import (
 	"net/http"
 
 	"github.com/gorilla/websocket"
-	"github.com/thawng/velox/internal/apperror/autherr"
-	"github.com/thawng/velox/internal/auth"
-	ws "github.com/thawng/velox/internal/websocket"
+	"github.com/oh-my-oops/velox/internal/apperror/autherr"
+	"github.com/oh-my-oops/velox/internal/auth"
+	ws "github.com/oh-my-oops/velox/internal/websocket"
 )
 
 var upgrader = websocket.Upgrader{

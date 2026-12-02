@@ -10,12 +10,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/oh-my-oops/velox/internal/apperror/musicerr"
+	"github.com/oh-my-oops/velox/internal/database"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/repository"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/thawng/velox/internal/apperror/musicerr"
-	"github.com/thawng/velox/internal/database"
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/repository"
 )
 
 type musicTestEnv struct {

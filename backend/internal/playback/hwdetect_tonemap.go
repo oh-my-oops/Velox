@@ -5,7 +5,7 @@ import (
 	"os/exec"
 	"sync/atomic"
 
-	"github.com/thawng/velox/pkg/ffmpegbin"
+	"github.com/oh-my-oops/velox/pkg/ffmpegbin"
 )
 
 var (

@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/thawng/velox/pkg/subprovider"
+	"github.com/oh-my-oops/velox/pkg/subprovider"
 )
 
 var subtitleSearchTokenSplitter = regexp.MustCompile(`[^a-z0-9]+`)

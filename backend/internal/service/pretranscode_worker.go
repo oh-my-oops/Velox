@@ -12,11 +12,11 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/scanner"
-	"github.com/thawng/velox/internal/transcoder"
-	"github.com/thawng/velox/pkg/ffmpegbin"
-	"github.com/thawng/velox/pkg/ffprobe"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/scanner"
+	"github.com/oh-my-oops/velox/internal/transcoder"
+	"github.com/oh-my-oops/velox/pkg/ffmpegbin"
+	"github.com/oh-my-oops/velox/pkg/ffprobe"
 )
 
 // pickAudioRemuxJob picks the next queued job for the audio-remux profile (video_codec='copy').

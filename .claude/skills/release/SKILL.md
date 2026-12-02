@@ -208,7 +208,7 @@ Print the user a short status block:
 ✅ Docker:   doublefeel/velox:X.Y.Z + :latest (linux/amd64, linux/arm64)
 ✅ APK:      velox-vX.Y.Z.apk  <SIZE>  versionCode=CODE versionName=X.Y.Z
 ✅ Notes:    CHANGELOG vX.Y.Z section pushed to GitHub Release body
-🔗 https://github.com/thangho98/Velox/releases/tag/vX.Y.Z
+🔗 https://github.com/oh-my-oops/Velox/releases/tag/vX.Y.Z
 ```
 
 Then offer one concrete follow-up if applicable: deploy to NAS, smoke-test the new APK on a device, monitor docker hub for pull errors. Don't stack offers.

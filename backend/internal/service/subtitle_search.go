@@ -9,16 +9,16 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/thawng/velox/internal/apperror"
-	"github.com/thawng/velox/internal/apperror/subtitleerr"
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/repository"
-	"github.com/thawng/velox/pkg/bsplayer"
-	"github.com/thawng/velox/pkg/opensubs"
-	"github.com/thawng/velox/pkg/opensubslegacy"
-	"github.com/thawng/velox/pkg/podnapisi"
-	"github.com/thawng/velox/pkg/subprovider"
-	"github.com/thawng/velox/pkg/subscene"
+	"github.com/oh-my-oops/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/apperror/subtitleerr"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/repository"
+	"github.com/oh-my-oops/velox/pkg/bsplayer"
+	"github.com/oh-my-oops/velox/pkg/opensubs"
+	"github.com/oh-my-oops/velox/pkg/opensubslegacy"
+	"github.com/oh-my-oops/velox/pkg/podnapisi"
+	"github.com/oh-my-oops/velox/pkg/subprovider"
+	"github.com/oh-my-oops/velox/pkg/subscene"
 )
 
 // SubtitleSearchService orchestrates subtitle search across external providers.

@@ -3,9 +3,9 @@ package service
 import (
 	"context"
 
-	"github.com/thawng/velox/internal/apperror/profileerr"
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/repository"
+	"github.com/oh-my-oops/velox/internal/apperror/profileerr"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/repository"
 )
 
 // ProfileService orchestrates profile, preferences, and user-media state.

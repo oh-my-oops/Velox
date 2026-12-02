@@ -10,13 +10,13 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/thawng/velox/internal/apperror"
-	"github.com/thawng/velox/internal/apperror/mediaerr"
-	"github.com/thawng/velox/internal/apperror/metadataerr"
-	"github.com/thawng/velox/internal/apperror/serieserr"
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/service"
-	"github.com/thawng/velox/internal/storage"
+	"github.com/oh-my-oops/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/apperror/mediaerr"
+	"github.com/oh-my-oops/velox/internal/apperror/metadataerr"
+	"github.com/oh-my-oops/velox/internal/apperror/serieserr"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/service"
+	"github.com/oh-my-oops/velox/internal/storage"
 )
 
 // MetadataHandler handles metadata identify/refresh/edit/image endpoints.

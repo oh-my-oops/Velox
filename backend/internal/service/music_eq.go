@@ -9,8 +9,8 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/thawng/velox/internal/apperror/musicerr"
-	"github.com/thawng/velox/pkg/autoeq"
+	"github.com/oh-my-oops/velox/internal/apperror/musicerr"
+	"github.com/oh-my-oops/velox/pkg/autoeq"
 )
 
 const (

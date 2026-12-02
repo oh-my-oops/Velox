@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/thawng/velox/pkg/nameparser"
+	"github.com/oh-my-oops/velox/pkg/nameparser"
 )
 
 func main() {

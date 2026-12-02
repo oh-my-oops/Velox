@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/fsnotify/fsnotify"
-	"github.com/thawng/velox/internal/scanner"
+	"github.com/oh-my-oops/velox/internal/scanner"
 )
 
 // Watcher monitors library paths for file changes and triggers scan callbacks.

@@ -7,11 +7,11 @@ import (
 	"testing"
 
 	_ "github.com/mattn/go-sqlite3"
-	"github.com/thawng/velox/internal/apperror/autherr"
-	"github.com/thawng/velox/internal/apperror/setuperr"
-	"github.com/thawng/velox/internal/apperror/usererr"
-	"github.com/thawng/velox/internal/auth"
-	"github.com/thawng/velox/internal/repository"
+	"github.com/oh-my-oops/velox/internal/apperror/autherr"
+	"github.com/oh-my-oops/velox/internal/apperror/setuperr"
+	"github.com/oh-my-oops/velox/internal/apperror/usererr"
+	"github.com/oh-my-oops/velox/internal/auth"
+	"github.com/oh-my-oops/velox/internal/repository"
 )
 
 func setupAuthTestDB(t *testing.T) (*sql.DB, *AuthService) {

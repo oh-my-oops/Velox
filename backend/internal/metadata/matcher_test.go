@@ -9,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/thawng/velox/pkg/nameparser"
-	"github.com/thawng/velox/pkg/tmdb"
+	"github.com/oh-my-oops/velox/pkg/nameparser"
+	"github.com/oh-my-oops/velox/pkg/tmdb"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)

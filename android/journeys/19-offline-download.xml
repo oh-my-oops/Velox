@@ -4,7 +4,7 @@ Needs a signed-in user, the test Music library and no downloads yet. Turns the e
 and on again with adb, and closes the app with adb:
   network off: adb shell svc wifi disable; adb shell svc data disable
   network on:  adb shell svc wifi enable; adb shell svc data enable
-  close:       adb shell am force-stop com.velox.app.debug
+  close:       adb shell am force-stop org.ohmyoops.velox.debug
 Deletes the download at the end.
 </description>
 <actions>

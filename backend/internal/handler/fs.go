@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"sort"
 
-	"github.com/thawng/velox/internal/apperror/libraryerr"
+	"github.com/oh-my-oops/velox/internal/apperror/libraryerr"
 )
 
 type fsDirEntry struct {

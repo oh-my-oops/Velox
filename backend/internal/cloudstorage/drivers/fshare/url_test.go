@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/thawng/velox/internal/cloudstorage"
+	"github.com/oh-my-oops/velox/internal/cloudstorage"
 )
 
 func TestParseFolderURL(t *testing.T) {

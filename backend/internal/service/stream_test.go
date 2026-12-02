@@ -7,10 +7,10 @@ import (
 	"testing"
 
 	_ "github.com/mattn/go-sqlite3"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/repository"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/repository"
 )
 
 func setupStreamTestDB(t *testing.T) (*sql.DB, *repository.MediaFileRepo, *repository.AudioTrackRepo, *repository.SubtitleRepo) {

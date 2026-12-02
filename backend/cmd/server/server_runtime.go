@@ -12,9 +12,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/thawng/velox/internal/scanner"
-	"github.com/thawng/velox/internal/service"
-	"github.com/thawng/velox/internal/watcher"
+	"github.com/oh-my-oops/velox/internal/scanner"
+	"github.com/oh-my-oops/velox/internal/service"
+	"github.com/oh-my-oops/velox/internal/watcher"
 )
 
 func (app *serverApp) startBackgroundServices() func() {

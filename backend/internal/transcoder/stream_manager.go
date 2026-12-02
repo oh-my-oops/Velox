@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/thawng/velox/internal/hls"
-	"github.com/thawng/velox/internal/logger"
-	"github.com/thawng/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/hls"
+	"github.com/oh-my-oops/velox/internal/logger"
+	"github.com/oh-my-oops/velox/internal/model"
 )
 
 // Manager manages per-viewer HLS V2 streaming sessions.

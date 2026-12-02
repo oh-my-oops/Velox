@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/service"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/service"
 )
 
 // ActivityHandler handles activity log and stats endpoints.

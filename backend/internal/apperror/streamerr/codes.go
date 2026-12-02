@@ -5,7 +5,7 @@ package streamerr
 import (
 	"net/http"
 
-	"github.com/thawng/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/apperror"
 )
 
 // SegmentNotFound — 10001 404: the HLS segment is not on disk and the

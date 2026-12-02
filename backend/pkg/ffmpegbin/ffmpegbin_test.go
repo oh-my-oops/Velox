@@ -4,8 +4,8 @@ import (
 	"os"
 	"testing"
 
+	"github.com/oh-my-oops/velox/pkg/ffmpegbin"
 	"github.com/stretchr/testify/assert"
-	"github.com/thawng/velox/pkg/ffmpegbin"
 )
 
 func TestFFmpeg_DefaultPath(t *testing.T) {

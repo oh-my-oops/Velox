@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/thawng/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/apperror"
 )
 
 func TestResolveTMDbSize(t *testing.T) {

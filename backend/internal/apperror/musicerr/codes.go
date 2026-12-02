@@ -5,7 +5,7 @@ package musicerr
 import (
 	"net/http"
 
-	"github.com/thawng/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/apperror"
 )
 
 // AlbumNotFound — 10001 404: no album with that ID, or the user may not see it.

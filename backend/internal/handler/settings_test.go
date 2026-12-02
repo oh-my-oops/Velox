@@ -10,12 +10,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/oh-my-oops/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/database"
+	"github.com/oh-my-oops/velox/internal/repository"
+	"github.com/oh-my-oops/velox/internal/service"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/thawng/velox/internal/apperror"
-	"github.com/thawng/velox/internal/database"
-	"github.com/thawng/velox/internal/repository"
-	"github.com/thawng/velox/internal/service"
 )
 
 // respWrapper is a generic wrapper for API responses.

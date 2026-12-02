@@ -3,7 +3,7 @@ package scanner
 import (
 	"testing"
 
-	"github.com/thawng/velox/pkg/ffprobe"
+	"github.com/oh-my-oops/velox/pkg/ffprobe"
 )
 
 func TestClassifyChapter(t *testing.T) {

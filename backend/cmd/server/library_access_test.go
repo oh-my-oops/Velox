@@ -12,10 +12,10 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/oh-my-oops/velox/internal/config"
+	"github.com/oh-my-oops/velox/internal/model"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"github.com/thawng/velox/internal/config"
-	"github.com/thawng/velox/internal/model"
 )
 
 // accessClient calls the server's real HTTP handler as one of its users.

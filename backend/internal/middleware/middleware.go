@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/thawng/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/apperror"
 )
 
 // CORS echoes the request's Origin header back when it matches one of the

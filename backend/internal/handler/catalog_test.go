@@ -3,7 +3,7 @@ package handler
 import (
 	"testing"
 
-	"github.com/thawng/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/apperror"
 )
 
 func TestCatalogHandler_Errors(t *testing.T) {

@@ -2,7 +2,7 @@
 // preview thumbnails.
 package trickplayerr
 
-import "github.com/thawng/velox/internal/apperror"
+import "github.com/oh-my-oops/velox/internal/apperror"
 
 // Disabled — 10001 404: trickplay is turned off on this server.
 func Disabled() apperror.AppError {

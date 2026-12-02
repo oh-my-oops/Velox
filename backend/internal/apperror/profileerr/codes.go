@@ -2,7 +2,7 @@
 // user's own profile.
 package profileerr
 
-import "github.com/thawng/velox/internal/apperror"
+import "github.com/oh-my-oops/velox/internal/apperror"
 
 // DisplayNameRequired — 10001 400: a profile update left the display name empty.
 func DisplayNameRequired() apperror.AppError {

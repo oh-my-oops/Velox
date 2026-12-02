@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/thawng/velox/internal/apperror/libraryerr"
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/repository"
+	"github.com/oh-my-oops/velox/internal/apperror/libraryerr"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/repository"
 )
 
 // BrowseService orchestrates library browsing and access checks.

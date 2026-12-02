@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/thawng/velox/internal/database/migrate"
+	"github.com/oh-my-oops/velox/internal/database/migrate"
 
 	_ "github.com/mattn/go-sqlite3"
 )

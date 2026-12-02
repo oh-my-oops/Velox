@@ -7,9 +7,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/thawng/velox/internal/apperror/adminerr"
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/repository"
+	"github.com/oh-my-oops/velox/internal/apperror/adminerr"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/repository"
 )
 
 // Task represents a scheduled job.

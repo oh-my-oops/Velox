@@ -7,10 +7,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/pkg/opensubs"
-	"github.com/thawng/velox/pkg/subdl"
-	"github.com/thawng/velox/pkg/subscene"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/pkg/opensubs"
+	"github.com/oh-my-oops/velox/pkg/subdl"
+	"github.com/oh-my-oops/velox/pkg/subscene"
 )
 
 // buildOpenSubsClient loads credentials from DB and creates a client.

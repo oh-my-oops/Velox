@@ -10,12 +10,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/thawng/velox/internal/apperror/autherr"
-	"github.com/thawng/velox/internal/apperror/setuperr"
-	"github.com/thawng/velox/internal/apperror/usererr"
-	"github.com/thawng/velox/internal/auth"
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/repository"
+	"github.com/oh-my-oops/velox/internal/apperror/autherr"
+	"github.com/oh-my-oops/velox/internal/apperror/setuperr"
+	"github.com/oh-my-oops/velox/internal/apperror/usererr"
+	"github.com/oh-my-oops/velox/internal/auth"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/repository"
 )
 
 // AuthService handles authentication and user management

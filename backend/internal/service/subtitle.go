@@ -12,13 +12,13 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/thawng/velox/internal/apperror/subtitleerr"
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/repository"
-	"github.com/thawng/velox/internal/scanner"
-	"github.com/thawng/velox/pkg/ffmpegbin"
-	subtitlepkg "github.com/thawng/velox/pkg/subtitle"
-	"github.com/thawng/velox/pkg/translate"
+	"github.com/oh-my-oops/velox/internal/apperror/subtitleerr"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/repository"
+	"github.com/oh-my-oops/velox/internal/scanner"
+	"github.com/oh-my-oops/velox/pkg/ffmpegbin"
+	subtitlepkg "github.com/oh-my-oops/velox/pkg/subtitle"
+	"github.com/oh-my-oops/velox/pkg/translate"
 )
 
 // SubtitleService handles subtitle business logic

@@ -9,10 +9,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/repository"
-	"github.com/thawng/velox/internal/storage"
-	"github.com/thawng/velox/pkg/theaudiodb"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/repository"
+	"github.com/oh-my-oops/velox/internal/storage"
+	"github.com/oh-my-oops/velox/pkg/theaudiodb"
 )
 
 // maxMusicImageBytes caps a downloaded artist photo or album cover.

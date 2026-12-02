@@ -11,9 +11,9 @@ import (
 	"strings"
 
 	"github.com/bbrks/go-blurhash"
-	"github.com/thawng/velox/internal/model"
-	"github.com/thawng/velox/internal/repository"
-	"github.com/thawng/velox/internal/storage"
+	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/repository"
+	"github.com/oh-my-oops/velox/internal/storage"
 	"golang.org/x/time/rate"
 
 	// Register image decoders

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/thawng/velox/pkg/ffmpegbin"
+	"github.com/oh-my-oops/velox/pkg/ffmpegbin"
 )
 
 // ABRVariant describes a single quality level for adaptive bitrate HLS.
