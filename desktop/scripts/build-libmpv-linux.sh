@@ -71,7 +71,8 @@ if [ ! -f "$PREFIX/lib/pkgconfig/wayland-client.pc" ]; then
 fi
 
 if [ ! -f "$PREFIX/share/pkgconfig/wayland-protocols.pc" ]; then
-    fetch "https://deb.debian.org/debian/pool/main/w/wayland-protocols/wayland-protocols_$WAYLAND_PROTOCOLS_VERSION.orig.tar.xz" \
+    # Upstream release: Debian's pool drops superseded versions.
+    fetch "https://gitlab.freedesktop.org/wayland/wayland-protocols/-/releases/$WAYLAND_PROTOCOLS_VERSION/downloads/wayland-protocols-$WAYLAND_PROTOCOLS_VERSION.tar.xz" \
         "wayland-protocols-$WAYLAND_PROTOCOLS_VERSION"
     meson_install "wayland-protocols-$WAYLAND_PROTOCOLS_VERSION" "$PREFIX" -Dtests=false
 fi
