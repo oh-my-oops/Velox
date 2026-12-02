@@ -408,6 +408,8 @@ func (h *StreamHandler) serveV2HLSMedia(w http.ResponseWriter, r *http.Request) 
 			_ = sess.RequestSegment(r.Context(), kind, startSeg)
 		}
 
+		// Read before the snapshot: a finished session has read ffmpeg's last segments.
+		finished := sess.Finished()
 		snapshot := sess.GetExtinfSnapshot(kind)
 		playlist := hls.RenderMediaPlaylist(hls.RenderOpts{
 			ExtinfMap:       snapshot,
@@ -416,6 +418,7 @@ func (h *StreamHandler) serveV2HLSMedia(w http.ResponseWriter, r *http.Request) 
 			SegLength:       sess.SegLength,
 			Prefix:          sess.Prefix(),
 			Kind:            kind,
+			Finished:        finished,
 		})
 
 		playlistBytes := rewriteHLSPlaylist([]byte(playlist), r.URL.Query())

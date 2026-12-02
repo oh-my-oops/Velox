@@ -135,6 +135,31 @@ func TestRenderMediaPlaylist_VODComplete(t *testing.T) {
 	}
 }
 
+func TestRenderMediaPlaylist_FinishedWithLongSegments(t *testing.T) {
+	// A copied video is cut at its keyframes: 10.4 s segments, fewer than 15.5 s / 6 s.
+	opts := RenderOpts{
+		ExtinfMap:       map[int]float64{0: 10.4, 1: 5.1},
+		SessionStartSeg: 0,
+		TotalDuration:   15.5,
+		SegLength:       6.0,
+		Prefix:          "pre_",
+		Kind:            "video",
+	}
+
+	if res := RenderMediaPlaylist(opts); strings.Contains(res, "#EXT-X-ENDLIST") {
+		t.Error("Should not have ENDLIST while ffmpeg may still add segments")
+	}
+
+	opts.Finished = true
+	res := RenderMediaPlaylist(opts)
+	if !strings.Contains(res, "#EXT-X-ENDLIST") {
+		t.Error("Missing ENDLIST once ffmpeg has finished")
+	}
+	if strings.Contains(res, "#EXT-X-PLAYLIST-TYPE:EVENT") {
+		t.Error("Should not have EVENT once ffmpeg has finished")
+	}
+}
+
 func TestRenderMediaPlaylist_GapAvoidance(t *testing.T) {
 	m := map[int]float64{
 		0: 6.0,

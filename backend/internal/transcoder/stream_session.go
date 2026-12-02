@@ -35,8 +35,10 @@ type Session struct {
 	cmdCancel    context.CancelFunc
 	cmdExited    chan struct{}
 	startSegment int
-	lastAccess   time.Time
-	log          *slog.Logger
+	// finished: ffmpeg exited by itself, after writing every segment from startSegment on.
+	finished   bool
+	lastAccess time.Time
+	log        *slog.Logger
 
 	extinfMu      sync.RWMutex
 	extinfMap     map[string]map[int]float64
@@ -89,6 +91,14 @@ func (s *Session) SessionStartSegment() int {
 	return s.startSegment
 }
 
+// Finished reports whether ffmpeg exited by itself after writing every segment
+// from the session start on.
+func (s *Session) Finished() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.finished
+}
+
 // GetExtinfSnapshot returns a copy of the EXTINF map for the given stream kind
 // ("video", "audio0", etc.) accumulated so far by monitorJob.
 func (s *Session) GetExtinfSnapshot(kind string) map[int]float64 {
@@ -126,6 +136,16 @@ func (s *Session) ingestPlaylistFile(kind string) error {
 	return nil
 }
 
+// ingestPlaylists reads the segments ffmpeg has listed so far, for every stream.
+func (s *Session) ingestPlaylists() {
+	if err := s.ingestPlaylistFile("video"); err != nil && !os.IsNotExist(err) {
+		s.log.Warn("ingest video playlist failed", "err", err)
+	}
+	for i := range s.AudioTracks {
+		_ = s.ingestPlaylistFile(fmt.Sprintf("audio%d", i))
+	}
+}
+
 func (s *Session) currentSegmentOnDisk(kind string) int {
 	s.extinfMu.RLock()
 	defer s.extinfMu.RUnlock()
@@ -141,8 +161,9 @@ func (s *Session) currentSegmentOnDisk(kind string) int {
 }
 
 // PrimeFromSegment ensures ffmpeg is running and positioned to decode segNum.
-// Restarts ffmpeg (with a seek) when: not running, or the requested segment is
-// behind the current start, or > 5 segments ahead of the encoded buffer.
+// Restarts ffmpeg (with a seek) when: not running (unless it finished and segNum
+// is on disk), or the requested segment is behind the current start, or > 5
+// segments ahead of the encoded buffer.
 func (s *Session) PrimeFromSegment(ctx context.Context, segNum int) error {
 	s.Touch()
 
@@ -156,7 +177,8 @@ func (s *Session) PrimeFromSegment(ctx context.Context, segNum int) error {
 
 	needRestart := false
 	if s.cmd == nil {
-		needRestart = true
+		// A finished ffmpeg left every segment from the start on: serve them.
+		needRestart = !s.finished || segNum < s.startSegment
 	} else if segNum < s.startSegment {
 		needRestart = true
 	} else {
@@ -197,6 +219,7 @@ func (s *Session) PrimeFromSegment(ctx context.Context, segNum int) error {
 
 func (s *Session) startFFmpegFrom(segNum int) error {
 	s.startSegment = segNum
+	s.finished = false
 
 	cmdCtx, cancel := context.WithCancel(context.Background())
 	s.cmdCancel = cancel
@@ -255,9 +278,14 @@ func (s *Session) monitorJob(ctx context.Context, cmd *exec.Cmd) {
 				exitCode = cmd.ProcessState.ExitCode()
 			}
 			s.log.Warn("ffmpeg exited", "err", err, "exit_code", exitCode)
+			if exitCode == 0 {
+				// It wrote its last segments after the ticker's last read.
+				s.ingestPlaylists()
+			}
 			s.mu.Lock()
 			if s.cmd == cmd {
 				s.cmd = nil
+				s.finished = exitCode == 0
 				if s.cmdCancel != nil {
 					s.cmdCancel()
 					s.cmdCancel = nil
@@ -268,12 +296,7 @@ func (s *Session) monitorJob(ctx context.Context, cmd *exec.Cmd) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			if err := s.ingestPlaylistFile("video"); err != nil && !os.IsNotExist(err) {
-				s.log.Warn("ingest video playlist failed", "err", err)
-			}
-			for i := range s.AudioTracks {
-				_ = s.ingestPlaylistFile(fmt.Sprintf("audio%d", i))
-			}
+			s.ingestPlaylists()
 
 			s.mu.Lock()
 			currentMax := s.currentSegmentOnDisk("video")

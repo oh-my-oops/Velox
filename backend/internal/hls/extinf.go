@@ -69,6 +69,9 @@ type RenderOpts struct {
 	SegLength       float64
 	Prefix          string
 	Kind            string
+	// Finished: ffmpeg has exited after writing every segment. A copied video is cut at
+	// its keyframes, so it may end with fewer segments than TotalDuration / SegLength.
+	Finished bool
 }
 
 // RenderMediaPlaylist generates an EVENT or VOD playlist depending on playback state.
@@ -117,7 +120,7 @@ func RenderMediaPlaylist(opts RenderOpts) string {
 	}
 
 	lastSegNum := int(math.Ceil(opts.TotalDuration/opts.SegLength)) - 1
-	isComplete := contiguousEnd >= lastSegNum
+	isComplete := opts.Finished || contiguousEnd >= lastSegNum
 
 	if isComplete {
 		sb.WriteString("#EXT-X-ENDLIST\n")
