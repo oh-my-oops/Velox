@@ -2,8 +2,10 @@ package com.velox.app.presentation.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.velox.app.data.api.LanServerScanner
 import com.velox.app.data.api.ServerPrefsManager
 import com.velox.app.data.api.VeloxApiProvider
+import com.velox.app.domain.model.DiscoveredServer
 import com.velox.app.domain.repository.AuthRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
@@ -34,11 +36,19 @@ data class ConnectionInfo(
     val errorMessage: String? = null,
 )
 
+/** The local network scan on the server step. [hasScanned] tells "nothing found" from "not run yet". */
+data class LanScanState(
+    val isScanning: Boolean = false,
+    val servers: List<DiscoveredServer> = emptyList(),
+    val hasScanned: Boolean = false,
+)
+
 @HiltViewModel
 class LoginViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val serverPrefsManager: ServerPrefsManager,
     private val apiProvider: VeloxApiProvider,
+    private val lanServerScanner: LanServerScanner,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<LoginUiState>(LoginUiState.Idle)
@@ -46,6 +56,9 @@ class LoginViewModel @Inject constructor(
 
     private val _connectionInfo = MutableStateFlow(ConnectionInfo())
     val connectionInfo: StateFlow<ConnectionInfo> = _connectionInfo.asStateFlow()
+
+    private val _lanScan = MutableStateFlow(LanScanState())
+    val lanScan: StateFlow<LanScanState> = _lanScan.asStateFlow()
 
     fun getSavedServerUrl(): String {
         return serverPrefsManager.getServerUrlSync()
@@ -107,6 +120,15 @@ class LoginViewModel @Inject constructor(
                     errorMessage = errorMessage,
                 )
             }
+        }
+    }
+
+    /** Look for Velox servers on the local network. */
+    fun scanLocalNetwork() {
+        if (_lanScan.value.isScanning) return
+        viewModelScope.launch {
+            _lanScan.value = LanScanState(isScanning = true)
+            _lanScan.value = LanScanState(servers = lanServerScanner.scan(), hasScanned = true)
         }
     }
 

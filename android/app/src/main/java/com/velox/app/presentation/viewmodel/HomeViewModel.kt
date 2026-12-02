@@ -14,6 +14,7 @@ import com.velox.app.domain.repository.AuthRepository
 import com.velox.app.domain.repository.MediaRepository
 import com.velox.app.domain.repository.livetv.LiveTvRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -58,8 +59,8 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    fun loadData(isRefresh: Boolean = false) {
-        viewModelScope.launch {
+    fun loadData(isRefresh: Boolean = false): Job {
+        return viewModelScope.launch {
             if (isRefresh) {
                 _uiState.update { it.copy(isRefreshing = true, error = null) }
             } else {
@@ -122,9 +123,8 @@ class HomeViewModel @Inject constructor(
         }
     }
 
-    fun refresh() {
-        loadData(isRefresh = true)
-    }
+    /** The TV home waits for the returned job before it puts the focus back on a card. */
+    fun refresh(): Job = loadData(isRefresh = true)
 
     fun dismissContinueWatching(mediaId: Int) {
         viewModelScope.launch {

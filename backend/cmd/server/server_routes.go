@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/thawng/velox/internal/apperror"
@@ -125,7 +126,7 @@ func (app *serverApp) registerDownloadRoutes(mux *http.ServeMux) {
 }
 
 func (app *serverApp) registerHealthRoutes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/health", handler.Health)
+	mux.HandleFunc("GET /api/health", handler.Health(strings.TrimPrefix(version, "velox v")))
 }
 
 func (app *serverApp) registerSetupRoutes(mux *http.ServeMux) {

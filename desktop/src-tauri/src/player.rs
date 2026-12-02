@@ -11,6 +11,10 @@ pub struct Player {
     // Set while a DV file waits for copy-back decoding before its reshape
     // filter goes in (Linux, see set_dv_reshape).
     dv_reshape_pending: bool,
+    // Where a Velox HLS session load goes once it plays (see load).
+    start_seek: Option<f64>,
+    // Set from such a load until that seek lands: mpv reports stray times meanwhile.
+    hide_time_pos: bool,
 }
 
 // tonemapx asserts on input pixfmt yuv420p10 for the DV reshape path.
@@ -65,18 +69,51 @@ impl Player {
         Ok(Self {
             inner: mpv,
             dv_reshape_pending: false,
+            start_seek: None,
+            hide_time_pos: false,
         })
     }
 
-    pub fn load(&mut self, path: &str, start_time: Option<f64>) -> Result<(), libmpv2::Error> {
+    /// `hls_session`: a Velox HLS session, which the server may start mid-movie.
+    pub fn load(
+        &mut self,
+        path: &str,
+        start_time: Option<f64>,
+        hls_session: bool,
+    ) -> Result<(), libmpv2::Error> {
+        let mut opts = Vec::new();
+        self.start_seek = None;
+        self.hide_time_pos = false;
         if let Some(t) = start_time {
+            if hls_session {
+                // In a session that starts mid-movie, this libmpv takes `start` on to the next
+                // keyframe, seconds late. An exact seek once it plays is precise.
+                self.start_seek = Some(t);
+                self.hide_time_pos = true;
+            } else {
+                opts.push(format!("start={}", t));
+            }
+        }
+        if hls_session {
+            // The session's segments carry the movie's timestamps: keep them, so seeks and
+            // time-pos are times in the movie (mpv counts from the session's first frame
+            // otherwise). The playlist is still growing, which makes it a live one, and those
+            // are read from near their end unless told otherwise.
+            opts.push("rebase-start-time=no".to_string());
+            opts.push("demuxer-lavf-o=live_start_index=0".to_string());
+            // Read ahead about as far as hls.js and ExoPlayer do. The server pauses its encoder
+            // once it is far enough ahead of the requests; mpv would ask for every segment as
+            // soon as it is listed, so the encoder would run to the end of the movie, and a
+            // finished session restarts and deletes its segments on the next request.
+            opts.push("cache-secs=60".to_string());
+        }
+        if opts.is_empty() {
+            self.inner.command("loadfile", &[path])
+        } else {
             // libmpv loadfile syntax: loadfile <url> [<flags>] [<options>]
             // options is a comma-separated key=value string.
-            let opts = format!("start={}", t);
             self.inner
-                .command("loadfile", &[path, "replace", "0", &opts])
-        } else {
-            self.inner.command("loadfile", &[path])
+                .command("loadfile", &[path, "replace", "0", &opts.join(",")])
         }
     }
 
@@ -93,6 +130,8 @@ impl Player {
     }
 
     pub fn seek(&mut self, seconds: f64) -> Result<(), libmpv2::Error> {
+        // The user's seek replaces the one a load is waiting to make.
+        self.start_seek = None;
         self.inner
             .command("seek", &[&seconds.to_string(), "absolute"])
     }
@@ -133,11 +172,15 @@ impl Player {
 
     /// Switch audio track by language. Walks the `track-list` and finds the
     /// audio track whose `lang` (or `title`) matches; activates by setting `aid`.
+    /// Of the tracks in that language, the one titled `name` wins.
     pub fn set_audio_track_by_lang(
         &mut self,
         lang: &str,
         name: Option<&str>,
     ) -> Result<(), libmpv2::Error> {
+        // Untitled tracks have an empty title, which an empty name would match.
+        let name = name.filter(|n| !n.is_empty());
+        let mut first = None;
         let count: i64 = self.inner.get_property("track-list/count").unwrap_or(0);
         for i in 0..count {
             let track_type: String = self
@@ -155,22 +198,28 @@ impl Player {
                 .inner
                 .get_property(&format!("track-list/{}/title", i))
                 .unwrap_or_default();
-            let matches = track_lang.eq_ignore_ascii_case(lang)
-                || name
-                    .map(|n| track_title.eq_ignore_ascii_case(n))
-                    .unwrap_or(false)
-                || track_title.eq_ignore_ascii_case(lang);
-            if matches {
-                let id: i64 = self
-                    .inner
-                    .get_property(&format!("track-list/{}/id", i))
-                    .unwrap_or(-1);
-                if id >= 0 {
-                    return self.inner.set_property("aid", id);
-                }
+            let by_lang = track_lang.eq_ignore_ascii_case(lang)
+                || (!track_title.is_empty() && track_title.eq_ignore_ascii_case(lang));
+            let by_name = name.is_some_and(|n| track_title.eq_ignore_ascii_case(n));
+            if !by_lang && !by_name {
+                continue;
             }
+            let id: i64 = self
+                .inner
+                .get_property(&format!("track-list/{}/id", i))
+                .unwrap_or(-1);
+            if id < 0 {
+                continue;
+            }
+            if by_lang && by_name {
+                return self.inner.set_property("aid", id);
+            }
+            first.get_or_insert(id);
         }
-        Ok(())
+        match first {
+            Some(id) => self.inner.set_property("aid", id),
+            None => Ok(()),
+        }
     }
 
     pub fn position(&self) -> Result<f64, libmpv2::Error> {
@@ -379,6 +428,22 @@ pub fn run_event_loop(player: Arc<Mutex<Player>>, handle: AppHandle) {
                 if let Some(payload) = payload {
                     if payload.kind == "shutdown" {
                         shutdown = true;
+                    }
+                    if payload.kind == "playback-restart" {
+                        match p.start_seek.take() {
+                            Some(t) => {
+                                if let Err(e) =
+                                    p.inner.command("seek", &[&t.to_string(), "absolute+exact"])
+                                {
+                                    eprintln!("[velox-desktop] start seek failed: {e}");
+                                    p.hide_time_pos = false;
+                                }
+                            }
+                            None => p.hide_time_pos = false,
+                        }
+                    }
+                    if payload.kind == "time-pos" && p.hide_time_pos {
+                        continue;
                     }
                     let file_loaded = payload.kind == "file-loaded";
                     batch.push(payload);

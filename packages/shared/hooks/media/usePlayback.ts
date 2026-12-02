@@ -66,6 +66,7 @@ export function useStreamUrls(mediaId: number, request: PlaybackInfoRequest = {}
         prefer: info.prefer,
         primary_file_id: info.primary_file_id,
         stream_session_id: info.stream_session_id,
+        position: info.position ?? 0,
       }
     },
     staleTime: 0,

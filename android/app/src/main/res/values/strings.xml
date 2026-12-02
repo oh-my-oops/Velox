@@ -27,6 +27,9 @@
     <string name="login_forgot_password">Forgot password?</string>
     <string name="login_forgot_ask_admin">Ask your server admin to set a new password for you in Settings → Users → Edit.</string>
     <string name="login_forgot_is_admin">Are you the admin? Run this on the server, then sign in with the password it prints:</string>
+    <string name="login_scan_network">Scan local network</string>
+    <string name="login_scanning_network">Scanning local network...</string>
+    <string name="login_scan_none">No Velox server found on this network.</string>
 
     <!-- Home Screen -->
     <string name="home_welcome_back">Welcome back</string>
@@ -73,6 +76,10 @@
     <string name="player_audio">Audio</string>
     <string name="player_stream">Stream</string>
     <string name="player_translate">Translate</string>
+    <string name="player_subtitles">Subtitles</string>
+    <string name="player_subtitles_off">Off</string>
+    <string name="tv_player_settings_hint">Press UP or DOWN for subtitles, audio and quality</string>
+    <string name="tv_season_number">Season %1$d</string>
 
     <!-- Settings -->
     <string name="settings_title_profile">Profile</string>

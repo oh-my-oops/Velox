@@ -1,7 +1,10 @@
 package com.velox.app.presentation.ui.screens.auth
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -40,6 +43,7 @@ import com.velox.app.R
 import com.velox.app.presentation.ui.components.LucideIcons
 import com.velox.app.presentation.viewmodel.ConnectionInfo
 import com.velox.app.presentation.viewmodel.ConnectionStatus
+import com.velox.app.presentation.viewmodel.LanScanState
 import com.velox.app.presentation.viewmodel.LoginUiState
 import com.velox.app.presentation.viewmodel.LoginViewModel
 import com.velox.app.ui.theme.NetflixBlack
@@ -58,10 +62,13 @@ fun LoginScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val connectionInfo by viewModel.connectionInfo.collectAsStateWithLifecycle()
+    val lanScan by viewModel.lanScan.collectAsStateWithLifecycle()
 
     LoginScreenContent(
         uiState = uiState,
         connectionInfo = connectionInfo,
+        lanScan = lanScan,
+        onScanLan = viewModel::scanLocalNetwork,
         initialServerUrl = remember { viewModel.getSavedServerUrl() },
         onVerifyServerUrl = { viewModel.verifyServerUrl(it) },
         onLogin = { username, password -> viewModel.login(username, password) },
@@ -76,6 +83,8 @@ fun LoginScreen(
 private fun LoginScreenContent(
     uiState: LoginUiState,
     connectionInfo: ConnectionInfo,
+    lanScan: LanScanState,
+    onScanLan: () -> Unit,
     initialServerUrl: String,
     onVerifyServerUrl: suspend (String) -> Boolean,
     onLogin: (String, String) -> Unit,
@@ -119,6 +128,36 @@ private fun LoginScreenContent(
         }
     }
 
+    BackHandler(enabled = currentStep == LoginStep.CREDENTIALS) {
+        currentStep = LoginStep.SERVER_URL
+    }
+
+    fun connect(url: String) {
+        if (url.isBlank()) {
+            serverUrlError = "Please enter server URL"
+            return
+        }
+
+        var requestUrl = url.trim()
+        if (!requestUrl.startsWith("http://") && !requestUrl.startsWith("https://")) {
+            requestUrl = "http://$requestUrl"
+        }
+        serverUrl = requestUrl
+
+        isVerifyingServer = true
+        serverUrlError = null
+
+        scope.launch {
+            val result = onVerifyServerUrl(requestUrl)
+            isVerifyingServer = false
+            if (result) {
+                currentStep = LoginStep.CREDENTIALS
+            } else {
+                serverUrlError = "Cannot connect to server. Please check the URL."
+            }
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -149,7 +188,9 @@ private fun LoginScreenContent(
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.widthIn(max = 400.dp),
+                modifier = Modifier
+                    .widthIn(max = 400.dp)
+                    .verticalScroll(rememberScrollState()),
             ) {
                 // Logo
                 val screenWidth = LocalConfiguration.current.screenWidthDp
@@ -174,31 +215,10 @@ private fun LoginScreenContent(
                             },
                             serverUrlError = serverUrlError,
                             isVerifying = isVerifyingServer,
-                            onContinue = {
-                                if (serverUrl.isBlank()) {
-                                    serverUrlError = "Please enter server URL"
-                                    return@ServerUrlStep
-                                }
-
-                                var requestUrl = serverUrl.trim()
-                                if (!requestUrl.startsWith("http://") && !requestUrl.startsWith("https://")) {
-                                    requestUrl = "http://$requestUrl"
-                                    serverUrl = requestUrl
-                                }
-
-                                isVerifyingServer = true
-                                serverUrlError = null
-
-                                scope.launch {
-                                    val result = onVerifyServerUrl(requestUrl)
-                                    isVerifyingServer = false
-                                    if (result) {
-                                        currentStep = LoginStep.CREDENTIALS
-                                    } else {
-                                        serverUrlError = "Cannot connect to server. Please check the URL."
-                                    }
-                                }
-                            },
+                            onContinue = { connect(serverUrl) },
+                            lanScan = lanScan,
+                            onScanLan = onScanLan,
+                            onPickServer = ::connect,
                         )
                     }
 
@@ -243,6 +263,9 @@ private fun ServerUrlStep(
     serverUrlError: String?,
     isVerifying: Boolean,
     onContinue: () -> Unit,
+    lanScan: LanScanState,
+    onScanLan: () -> Unit,
+    onPickServer: (String) -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
 
@@ -357,6 +380,10 @@ private fun ServerUrlStep(
             )
         }
     }
+
+    Spacer(modifier = Modifier.height(16.dp))
+
+    LanScanSection(scan = lanScan, onScan = onScanLan, onPickServer = onPickServer)
 
     Spacer(modifier = Modifier.height(32.dp))
 
@@ -717,6 +744,8 @@ fun LoginScreenServerUrlPreview() {
         LoginScreenContent(
             uiState = LoginUiState.Idle,
             connectionInfo = ConnectionInfo(),
+            lanScan = LanScanState(),
+            onScanLan = {},
             initialServerUrl = "http://192.168.1.100:8098",
             onVerifyServerUrl = { true },
             onLogin = { _, _ -> },
@@ -735,6 +764,8 @@ fun LoginScreenCredentialsPreview() {
         LoginScreenContent(
             uiState = LoginUiState.Idle,
             connectionInfo = ConnectionInfo(status = ConnectionStatus.CONNECTED, latencyMs = 45),
+            lanScan = LanScanState(),
+            onScanLan = {},
             initialServerUrl = "http://192.168.1.100:8098",
             onVerifyServerUrl = { true },
             onLogin = { _, _ -> },
@@ -754,6 +785,8 @@ fun LoginScreenLoadingPreview() {
         LoginScreenContent(
             uiState = LoginUiState.Loading,
             connectionInfo = ConnectionInfo(status = ConnectionStatus.CONNECTED, latencyMs = 45),
+            lanScan = LanScanState(),
+            onScanLan = {},
             initialServerUrl = "http://192.168.1.100:8098",
             onVerifyServerUrl = { true },
             onLogin = { _, _ -> },
@@ -773,6 +806,8 @@ fun LoginScreenErrorPreview() {
         LoginScreenContent(
             uiState = LoginUiState.Error("Invalid credentials"),
             connectionInfo = ConnectionInfo(status = ConnectionStatus.FAILED, errorMessage = "Cannot reach server"),
+            lanScan = LanScanState(),
+            onScanLan = {},
             initialServerUrl = "http://192.168.1.100:8098",
             onVerifyServerUrl = { true },
             onLogin = { _, _ -> },

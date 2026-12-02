@@ -17,21 +17,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
+import com.velox.app.R
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -46,19 +45,22 @@ fun TvPlayerOSD(
     onSeekBackward: () -> Unit,
     onShowSettings: () -> Unit, // For subtiles / audio
     onBack: () -> Unit,
+    isVisible: Boolean,
+    onVisibleChange: (Boolean) -> Unit,
+    isSettingsOpen: Boolean = false,
 ) {
-    var isVisible by remember { mutableStateOf(true) }
     val focusRequester = remember { FocusRequester() }
 
     LaunchedEffect(isVisible, isPlaying) {
         if (isVisible && isPlaying) {
             delay(3000)
-            isVisible = false
+            onVisibleChange(false)
         }
     }
 
-    LaunchedEffect(Unit) {
-        focusRequester.requestFocus()
+    // The settings panel takes the focus while open; take it back when it closes.
+    LaunchedEffect(isSettingsOpen) {
+        if (!isSettingsOpen) focusRequester.requestFocus()
     }
 
     Box(
@@ -68,7 +70,8 @@ fun TvPlayerOSD(
             .focusable()
             .onKeyEvent { keyEvent ->
                 if (keyEvent.nativeKeyEvent.action == KeyEvent.ACTION_DOWN) {
-                    isVisible = true
+                    val wasVisible = isVisible
+                    onVisibleChange(true)
                     when (keyEvent.nativeKeyEvent.keyCode) {
                         KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
                             onPlayPause()
@@ -86,14 +89,11 @@ fun TvPlayerOSD(
                             onShowSettings()
                             true
                         }
+                        // Back hides the OSD first; with the OSD already hidden it leaves the player.
                         KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> {
-                            if (isVisible) {
-                                isVisible = false
-                                true
-                            } else {
-                                onBack()
-                                true
-                            }
+                            onVisibleChange(false)
+                            if (!wasVisible) onBack()
+                            true
                         }
                         else -> false
                     }
@@ -178,7 +178,7 @@ fun TvPlayerOSD(
 
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "Press UP or DOWN for CC/Audio Settings",
+                        text = stringResource(R.string.tv_player_settings_hint),
                         color = Color.Gray,
                         fontSize = 14.sp,
                         modifier = Modifier.align(Alignment.CenterHorizontally)

@@ -27,6 +27,9 @@
     <string name="login_forgot_password">Quên mật khẩu?</string>
     <string name="login_forgot_ask_admin">Nhờ quản trị viên của server đặt mật khẩu mới cho bạn trong Cài đặt → Người dùng → Chỉnh sửa.</string>
     <string name="login_forgot_is_admin">Bạn là quản trị viên? Chạy lệnh này trên server rồi đăng nhập bằng mật khẩu mà lệnh in ra:</string>
+    <string name="login_scan_network">Tìm máy chủ trong mạng</string>
+    <string name="login_scanning_network">Đang tìm máy chủ trong mạng...</string>
+    <string name="login_scan_none">Không tìm thấy máy chủ Velox nào trong mạng này.</string>
 
     <!-- Home Screen -->
     <string name="home_welcome_back">Chào mừng trở lại</string>
@@ -73,6 +76,10 @@
     <string name="player_audio">Âm thanh</string>
     <string name="player_stream">Luồng stream</string>
     <string name="player_translate">Dịch</string>
+    <string name="player_subtitles">Phụ đề</string>
+    <string name="player_subtitles_off">Tắt</string>
+    <string name="tv_player_settings_hint">Nhấn LÊN hoặc XUỐNG để chọn phụ đề, âm thanh, chất lượng</string>
+    <string name="tv_season_number">Phần %1$d</string>
 
     <!-- Settings -->
     <string name="settings_title_profile">Hồ sơ</string>

@@ -6,7 +6,10 @@ WebKitWebDriver). It signs in, opens an album, checks that music really plays (t
 `<audio>` clock moves and sound reaches the audio server), then lyrics, Next,
 moving on at the end of a track, playlists and preferences. Then music downloads:
 saving an album, playing it (also with the server stopped) and removing it, and
-the sound settings each audio output keeps.
+the sound settings each audio output keeps. Last, two movies that ffmpeg makes on
+the host: one whose preferred audio track isn't its default (the app plays the file
+and picks the track) and one in MPEG-2 that plays as HLS. Both check the resume
+point, seeks and the saved progress.
 
 `run.sh` runs it against the AppImage inside a throwaway Ubuntu 22.04 container with
 a virtual display (Xvfb) and a PipeWire null sink, so nothing appears on your

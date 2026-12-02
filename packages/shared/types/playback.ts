@@ -12,6 +12,8 @@ export interface StreamUrls {
   prefer?: 'direct' | 'pretranscode' | 'hls'
   primary_file_id: number
   stream_session_id: string
+  /** Saved progress (seconds) from the same response. */
+  position: number
 }
 
 export interface StreamURLResponse {

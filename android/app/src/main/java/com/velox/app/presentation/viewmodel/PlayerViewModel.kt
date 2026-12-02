@@ -4,7 +4,6 @@ import timber.log.Timber
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.velox.app.domain.model.Episode as DomainEpisode
@@ -32,6 +31,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.Locale
 import javax.inject.Inject
 
 data class PlayerUiState(
@@ -271,6 +271,12 @@ interface PlayerActions {
     fun resetProgressAndNavigate(targetMediaId: Int, navigate: (Int) -> Unit)
 }
 
+// The server's HLS segment length.
+private const val HLS_SEGMENT_MS = 6_000L
+
+// As on the web: closer to the start than this, an HLS session starts at 0 and the player seeks in it.
+private const val HLS_SERVER_SEEK_MIN_MS = 5_000L
+
 @dagger.hilt.android.lifecycle.HiltViewModel
 class PlayerViewModel @Inject constructor(
     private val mediaRepository: MediaRepository,
@@ -292,6 +298,9 @@ class PlayerViewModel @Inject constructor(
     private var fallbackOrder: List<String> = emptyList()
     private var streamApiKey: String? = null
 
+    // The current source's URL as given to preparePlayer, without the HLS start.
+    private var currentSourceUrl: String? = null
+
     private val _nextMediaRequested = MutableSharedFlow<Int>(extraBufferCapacity = 1)
     val nextMediaRequested: SharedFlow<Int> = _nextMediaRequested.asSharedFlow()
 
@@ -310,7 +319,7 @@ class PlayerViewModel @Inject constructor(
                     _uiState.update { it.copy(isBuffering = true) }
                 }
                 Player.STATE_READY -> {
-                    _uiState.update { it.copy(isBuffering = false, duration = _player?.duration ?: 0L) }
+                    _uiState.update { it.copy(isBuffering = false, duration = playbackManager.movieDurationMs()) }
                 }
                 Player.STATE_ENDED -> {
                     _uiState.update { it.copy(isPlaying = false) }
@@ -327,7 +336,8 @@ class PlayerViewModel @Inject constructor(
             newPosition: Player.PositionInfo,
             reason: Int,
         ) {
-            _uiState.update { it.copy(currentPosition = newPosition.positionMs) }
+            val position = playbackManager.moviePositionMs ?: return
+            _uiState.update { it.copy(currentPosition = position) }
         }
 
         override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
@@ -379,13 +389,13 @@ class PlayerViewModel @Inject constructor(
             return
         }
 
-        val duration = player.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: _uiState.value.duration
+        val duration = playbackManager.movieDurationMs().takeIf { it > 0 } ?: _uiState.value.duration
         val videoSize = player.videoSize
         _uiState.update {
             it.copy(
                 isPlaying = player.isPlaying,
                 isBuffering = player.playbackState == Player.STATE_BUFFERING,
-                currentPosition = player.currentPosition.coerceAtLeast(0L),
+                currentPosition = playbackManager.moviePositionMs ?: 0L,
                 duration = duration,
                 videoWidth = videoSize.width.takeIf { width -> width > 0 } ?: it.videoWidth,
                 videoHeight = videoSize.height.takeIf { height -> height > 0 } ?: it.videoHeight,
@@ -449,6 +459,8 @@ class PlayerViewModel @Inject constructor(
                             audioTracks = info.audioTracks.mapIndexed { index, track ->
                                 AudioTrackUi(index, track.label, track.language, track.codec, track.channels, track.isDefault)
                             },
+                            // The server picks it from the user's audio language, and preparePlayer plays it.
+                            selectedAudioTrackIndex = info.audioTracks.indexOfFirst { it.selected }.coerceAtLeast(0),
                             subtitleTracks = listOf(
                                 SubtitleTrackUi(-1, -1, "Off", "", null),
                             ) + info.subtitleTracks
@@ -644,7 +656,7 @@ class PlayerViewModel @Inject constructor(
 
     private fun getUrlForTier(tier: String, info: DomainPlaybackInfo): String? {
         return when (tier) {
-            "direct" -> info.directUrl.takeIf { it.isNotEmpty() }
+            "direct" -> info.directUrl.takeIf { it.isNotEmpty() }?.let(::originalFileUrl)
             "pretranscode" -> info.pretranscodeUrl?.takeIf { it.isNotEmpty() }
             "hls" -> info.hlsUrl.takeIf { it.isNotEmpty() }
             else -> null
@@ -676,26 +688,77 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
-    private fun preparePlayer(url: String, info: DomainPlaybackInfo, maintainPosition: Boolean = false) {
+    /** [startAtMs] is where to start on the movie's timeline, instead of the current or saved position. */
+    private fun preparePlayer(
+        url: String,
+        info: DomainPlaybackInfo,
+        maintainPosition: Boolean = false,
+        startAtMs: Long? = null,
+    ) {
         _player?.let { player ->
             // Re-capture current position if we are falling back
-            val resumePosition = if (maintainPosition && player.currentPosition > 0) {
-                player.currentPosition
+            val resumePosition = startAtMs ?: if (
+                maintainPosition && playbackManager.currentMediaIdOrNull == mediaId && player.currentPosition > 0
+            ) {
+                playbackManager.moviePositionMs ?: 0L
             } else {
                 info.position?.let { (it * 1000).toLong() } ?: 0L
+            }
+            val isHls = currentPlaybackSource == "hls"
+            // A new HLS playlist only lists what the server has encoded so far, so the player can't
+            // seek far into it: it stalls, or reports a negative position. As on the web, the server
+            // starts the session at the resume point instead.
+            val hlsStartMs = if (isHls && resumePosition > HLS_SERVER_SEEK_MIN_MS) resumePosition else 0L
+            // The player counts from the start of the session's first segment, as hls.js does on the web.
+            // When the server copies the video, that segment starts at the keyframe before, so positions
+            // can be off by up to a keyframe interval there.
+            val offsetMs = hlsStartMs / HLS_SEGMENT_MS * HLS_SEGMENT_MS
+            currentSourceUrl = url
+            if (currentPlaybackSource == "direct") {
+                preferAudioTrack(player, info.audioTracks.firstOrNull { it.selected })
             }
 
             Timber.d("Preparing source=%s url=%s resumeMs=%s", currentPlaybackSource, url, resumePosition)
             playbackManager.prepare(
                 mediaId = mediaId,
-                url = url,
-                resumePosition = resumePosition,
+                url = if (hlsStartMs > 0) withHlsStart(url, hlsStartMs) else url,
+                resumePosition = resumePosition - offsetMs,
                 apiKey = streamApiKey,
                 metadata = buildPlaybackMetadata(),
+                positionOffsetMs = offsetMs,
+                durationMs = info.duration?.let { (it * 1000).toLong() } ?: 0L,
             )
 
             _uiState.update { it.copy(videoUrl = url) }
         }
+    }
+
+    // The server remuxes the file (DirectStream) to give a browser another audio track, and the player
+    // can't seek in that stream: resuming started over at 0. Play the file itself and pick the track
+    // in the player instead, as selectAudioTrack does.
+    private fun originalFileUrl(url: String): String {
+        if ("pm=directstream" !in url) return url
+        val path = url.substringBefore('?')
+        val query = url.substringAfter('?').split('&')
+            .filterNot { it.startsWith("at=") }
+            .map { if (it == "pm=directstream") "pm=direct" else it }
+        return "$path?${query.joinToString("&")}"
+    }
+
+    private fun preferAudioTrack(player: Player, track: DomainAudioTrack?) {
+        player.trackSelectionParameters = player.trackSelectionParameters
+            .buildUpon()
+            .setPreferredAudioLanguage(track?.language?.takeIf { it.isNotBlank() })
+            .build()
+    }
+
+    private fun withHlsStart(url: String, startMs: Long): String =
+        url + (if ('?' in url) "&" else "?") + "start=" + String.format(Locale.US, "%.3f", startMs / 1000.0)
+
+    private fun restartHlsAt(positionMs: Long) {
+        val info = _uiState.value.playbackInfo ?: return
+        val url = currentSourceUrl ?: return
+        preparePlayer(url, info, startAtMs = positionMs)
     }
 
     private fun buildPlaybackMetadata(): PlaybackMetadata {
@@ -740,27 +803,34 @@ class PlayerViewModel @Inject constructor(
         }
     }
 
+    // Positions here are on the movie's timeline, which an HLS session started mid-movie doesn't share
+    // with the player (see PlaybackManager.moviePositionMs).
     override fun seekTo(positionMs: Long) {
-        _player?.seekTo(positionMs)
-        _uiState.update { it.copy(currentPosition = positionMs) }
+        if (_player == null) return
+        val duration = _uiState.value.effectiveDuration
+        val target = if (duration > 0) positionMs.coerceIn(0L, duration) else positionMs.coerceAtLeast(0L)
+        val seekable = playbackManager.seekableMovieRange()
+        if (currentPlaybackSource == "hls" && (seekable == null || target !in seekable)) {
+            // Not in what this HLS session has encoded: start a new one there, as the web does.
+            restartHlsAt(target)
+        } else {
+            playbackManager.seekToMovie(target)
+        }
+        _uiState.update { it.copy(currentPosition = target) }
     }
 
     override fun seekForward(seconds: Int) {
-        _player?.let { player ->
-            val newPosition = (player.currentPosition + seconds * 1000).coerceAtMost(player.duration)
-            player.seekTo(newPosition)
-        }
+        val position = playbackManager.moviePositionMs ?: return
+        seekTo(position + seconds * 1000)
     }
 
     override fun seekBackward(seconds: Int) {
-        _player?.let { player ->
-            val newPosition = (player.currentPosition - seconds * 1000).coerceAtLeast(0)
-            player.seekTo(newPosition)
-        }
+        val position = playbackManager.moviePositionMs ?: return
+        seekTo(position - seconds * 1000)
     }
 
     override fun skipSegment(segment: SkipSegmentUi) {
-        _player?.seekTo(segment.end)
+        seekTo(segment.end)
     }
 
     override fun selectAudioTrack(trackIndex: Int) {
@@ -779,10 +849,7 @@ class PlayerViewModel @Inject constructor(
                         preparePlayer(newUrl, info, maintainPosition = true)
                     }
                 } else {
-                    player.trackSelectionParameters = player.trackSelectionParameters
-                        .buildUpon()
-                        .setPreferredAudioLanguage(track.language)
-                        .build()
+                    preferAudioTrack(player, track)
                 }
             }
         }
@@ -1098,9 +1165,9 @@ class PlayerViewModel @Inject constructor(
     private var lastProgressSaveTime = 0L
 
     override fun updatePosition() {
-        _player?.let { player ->
-            val pos = player.currentPosition
-            val dur = player.duration.takeIf { it > 0 } ?: return@let
+        _player?.let {
+            val pos = playbackManager.moviePositionMs ?: return@let
+            val dur = _uiState.value.effectiveDuration.takeIf { it > 0 } ?: return@let
             _uiState.update { it.copy(currentPosition = pos) }
 
             // Auto-save progress to server every 10 seconds (like webapp)
@@ -1126,9 +1193,10 @@ class PlayerViewModel @Inject constructor(
     }
 
     override fun saveProgress(completed: Boolean) {
+        // Read now, on the main thread, as ExoPlayer requires.
+        val position = (playbackManager.moviePositionMs ?: return) / 1000f
+        val duration = _uiState.value.effectiveDuration / 1000f
         viewModelScope.launch {
-            val position = (_player?.currentPosition ?: 0L) / 1000f
-            val duration = (_player?.duration ?: 0L) / 1000f
             val isCompleted = completed || (duration > 0 && position / duration >= 0.95f)
             mediaRepository.updateProgress(mediaId, position, isCompleted)
         }

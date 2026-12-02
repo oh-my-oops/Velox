@@ -25,6 +25,10 @@ export interface PlayerLoadOptions {
   /** Force-flag the URL as HLS so the WebPlayer routes through hls.js even
    *  when canPlayType('application/vnd.apple.mpegurl') is true. */
   isHls?: boolean
+  /** Desktop: the URL is a Velox HLS session, which the server may start mid-movie.
+   *  mpv then reads it from its first segment and keeps the movie's timestamps, so
+   *  `startTime` and the reported positions are times in the movie. */
+  hlsSession?: boolean
 }
 
 export interface PlayerSubtitleTrack {

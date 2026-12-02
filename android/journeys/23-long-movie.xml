@@ -1,0 +1,17 @@
+<journey name="Resume, audio track, seeks and quality in a long movie">
+<description>
+Checks playback of a movie whose preferred audio track isn't its default one. The server offers a remux of it (DirectStream) that can't seek, so the app plays the file itself and picks the track in the player. Then a lower quality, which the server encodes as HLS from where the movie is.
+Needs a signed-in admin (admin / secret123) and the long test movie from docs/automation-tests.md ("Long Movie", ten minutes, English mono and Vietnamese stereo at 48 kHz). The picture's top-left corner shows the movie's time. Before starting, on the host:
+curl -X PUT http://127.0.0.1:18099/api/profile/preferences -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"audio_language":"vie"}'
+curl -X PUT http://127.0.0.1:18099/api/profile/progress/$ID -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"position":60}'
+where $ID is the movie's id and $TOKEN an admin token (POST /api/auth/login). Afterwards set "audio_language" back to "".
+</description>
+<actions>
+<action>Open the Movies &amp; TV tab and tap "Long Movie", then "Resume". The player should start at about 1:00: the time under the seek bar and the picture's clock read 1:00 to 1:10</action>
+<action>Run `adb shell dumpsys media.audio_flinger`: the active track should have the channel mask 00000003 and 48000 Hz (the Vietnamese track). Tap the music note button: "Vietnamese" should be ticked, and no track reads "(HLS)"</action>
+<action>Tap the middle of the video to pause. Tap the forward-5 button: the picture's clock should move exactly 5 s ahead. Tap the rewind-5 button twice: it should be 5 s before where it was paused</action>
+<action>Tap play, then the gear button, then "Quality" and "480p". Within about 10 s the movie should go on from about where it was, not from 0 and never with a negative time</action>
+<action>Tap the seek bar near its left end (about 0:30). The movie should play from there within about 10 s, and the time under the seek bar should match the picture's clock</action>
+<action>Wait 15 s, then tap "Back". `GET /api/profile/progress/$ID` should give a position within a few seconds of the last time shown</action>
+</actions>
+</journey>

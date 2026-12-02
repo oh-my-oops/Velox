@@ -1,5 +1,6 @@
 mod audio_output;
 mod hls_prewarm;
+mod lan_scan;
 mod music_files;
 mod player;
 mod secure_storage;
@@ -54,7 +55,12 @@ fn get_versions(state: State<AppState>) -> Result<VersionInfo, String> {
 // `async` runs this off the main thread: the HLS prewarm below can block for
 // up to a minute, which froze the whole window when it ran on the main thread.
 #[tauri::command(async)]
-fn player_load(url: String, start_time: Option<f64>, state: State<AppState>) -> Result<(), String> {
+fn player_load(
+    url: String,
+    start_time: Option<f64>,
+    hls_session: Option<bool>,
+    state: State<AppState>,
+) -> Result<(), String> {
     let generation = state.load_generation.fetch_add(1, Ordering::SeqCst) + 1;
     if hls_prewarm::looks_like_hls(&url) {
         eprintln!("[player_load] pre-warming HLS playlist for {}", url);
@@ -70,7 +76,9 @@ fn player_load(url: String, start_time: Option<f64>, state: State<AppState>) -> 
     if state.load_generation.load(Ordering::SeqCst) != generation {
         return Ok(());
     }
-    player.load(&url, start_time).map_err(|e| e.to_string())
+    player
+        .load(&url, start_time, hls_session.unwrap_or(false))
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -280,6 +288,7 @@ pub fn run() {
             music_files::music_files_delete,
             music_files::music_files_url,
             audio_output::audio_output,
+            lan_scan::scan_lan_servers,
         ])
         .setup(|app| {
             let handle = app.handle().clone();

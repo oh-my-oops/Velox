@@ -33,8 +33,8 @@ dbus-run-session -- bash -c '
   /tmp/velox.AppImage > /out/app.log 2>&1 & pid=$!
   sleep 12
   import -window root /out/before.png
-  # Click the Username field of the connect page and type into it, then click empty space.
-  xdotool mousemove 550 421 click 1; sleep 1; xdotool type --delay 50 clicktest; sleep 1
+  # Click the server URL field of the connect page and type into it, then click empty space.
+  xdotool mousemove 550 353 click 1; sleep 1; xdotool type --delay 50 clicktest; sleep 1
   xdotool mousemove 640 700 click 1; sleep 2
   import -window root /out/after.png
   kill -0 $pid 2>/dev/null && echo "RESULT: app ALIVE after clicks" || echo "RESULT: app DIED after click"

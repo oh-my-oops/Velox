@@ -1,13 +1,18 @@
 package com.velox.app.presentation.tv.screens
 
+import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -15,133 +20,148 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.Button
-import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
 import com.velox.app.R
-import com.velox.app.presentation.ui.screens.auth.ForgotPasswordHelp
 import com.velox.app.presentation.viewmodel.LoginUiState
 import com.velox.app.presentation.viewmodel.LoginViewModel
+import com.velox.app.ui.theme.NetflixBlack
+import com.velox.app.ui.theme.NetflixLightGray
+import com.velox.app.ui.theme.NetflixRed
+import com.velox.app.ui.theme.NetflixWhite
+import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalTvMaterial3Api::class)
+private enum class TvLoginStep { SERVER_URL, CREDENTIALS }
+
+/**
+ * TV sign-in, in the phone's two steps: the server (typed or found by the local
+ * network scan), then the account. The remote's Back goes from the account step
+ * back to the server step.
+ */
 @Composable
 fun TvLoginScreen(
     onLoginSuccess: () -> Unit,
     viewModel: LoginViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val connectionInfo by viewModel.connectionInfo.collectAsStateWithLifecycle()
+    val lanScan by viewModel.lanScan.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
 
+    var step by remember { mutableStateOf(TvLoginStep.SERVER_URL) }
     var serverUrl by remember { mutableStateOf(viewModel.getSavedServerUrl()) }
+    var serverUrlError by remember { mutableStateOf<Int?>(null) }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var showForgotPassword by remember { mutableStateOf(false) }
-    val coroutineScope = rememberCoroutineScope()
 
-    LaunchedEffect(uiState) {
-        if (uiState is LoginUiState.Success) {
-            onLoginSuccess()
+    LaunchedEffect(step) {
+        if (step == TvLoginStep.CREDENTIALS) {
+            viewModel.saveServerUrl(serverUrl)
+            viewModel.checkServerConnection()
         }
     }
 
-    Box(
-        modifier = Modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
+    LaunchedEffect(uiState) {
+        if (uiState is LoginUiState.Success) onLoginSuccess()
+    }
+
+    BackHandler(enabled = step == TvLoginStep.CREDENTIALS) {
+        step = TvLoginStep.SERVER_URL
+    }
+
+    fun connect(url: String) {
+        if (url.isBlank()) {
+            serverUrlError = R.string.login_error_empty_url
+            return
+        }
+        val requestUrl = url.trim().let { if (it.startsWith("http://") || it.startsWith("https://")) it else "http://$it" }
+        serverUrl = requestUrl
+        serverUrlError = null
+        scope.launch {
+            val ok = viewModel.verifyServerUrl(requestUrl)
+            if (ok) step = TvLoginStep.CREDENTIALS else serverUrlError = R.string.login_error_invalid_url
+        }
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(NetflixBlack)
+            .padding(horizontal = 64.dp, vertical = 40.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        TvLoginHeading(
+            title = if (step == TvLoginStep.SERVER_URL) R.string.login_title_connect else R.string.login_sign_in,
+            subtitle = if (step == TvLoginStep.SERVER_URL) R.string.login_subtitle_connect else null,
+            footer = if (step == TvLoginStep.SERVER_URL) R.string.login_contact_admin else R.string.login_questions_contact_admin,
+            modifier = Modifier.weight(1f),
+        )
+
+        Spacer(modifier = Modifier.width(64.dp))
+
         Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                // Room for a focused button's scale-up, which the scroll would clip.
+                .padding(vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(
-                text = "VELOX",
-                fontSize = 48.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.Red
-            )
-
-            Text(
-                text = "Sign in to your server",
-                fontSize = 18.sp,
-                color = Color.LightGray
-            )
-
-            // We use standard material3 OutlinedTextField since tv material3 lacks it.
-            // It correctly handles focus routing for D-Pad.
-            OutlinedTextField(
-                value = serverUrl,
-                onValueChange = { serverUrl = it },
-                label = { androidx.compose.material3.Text("Server URL") },
-                singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White
+            when (step) {
+                TvLoginStep.SERVER_URL -> TvServerStep(
+                    serverUrl = serverUrl,
+                    onServerUrlChange = {
+                        serverUrl = it
+                        serverUrlError = null
+                    },
+                    serverUrlError = serverUrlError?.let { stringResource(it) },
+                    onContinue = { connect(serverUrl) },
+                    lanScan = lanScan,
+                    onScan = viewModel::scanLocalNetwork,
+                    onPickServer = ::connect,
                 )
-            )
 
-            OutlinedTextField(
-                value = username,
-                onValueChange = { username = it },
-                label = { androidx.compose.material3.Text("Username") },
-                singleLine = true,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White
+                TvLoginStep.CREDENTIALS -> TvCredentialsStep(
+                    serverUrl = serverUrl,
+                    onChangeServer = { step = TvLoginStep.SERVER_URL },
+                    connectionInfo = connectionInfo,
+                    onRetryConnection = viewModel::checkServerConnection,
+                    username = username,
+                    onUsernameChange = { username = it },
+                    password = password,
+                    onPasswordChange = { password = it },
+                    isLoading = uiState is LoginUiState.Loading,
+                    errorMessage = (uiState as? LoginUiState.Error)?.message,
+                    onSignIn = { viewModel.login(username, password) },
                 )
-            )
-
-            OutlinedTextField(
-                value = password,
-                onValueChange = { password = it },
-                label = { androidx.compose.material3.Text("Password") },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password,
-                    imeAction = ImeAction.Done
-                ),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White
-                )
-            )
-
-            if (uiState is LoginUiState.Error) {
-                Text(
-                    text = (uiState as LoginUiState.Error).message,
-                    color = Color.Red
-                )
-            }
-
-            Button(
-                onClick = {
-                    val url = if (!serverUrl.startsWith("http")) "http://$serverUrl" else serverUrl
-                    coroutineScope.launch {
-                        viewModel.saveServerUrl(url)
-                        viewModel.login(username, password)
-                    }
-                }
-            ) {
-                Text(if (uiState is LoginUiState.Loading) "Connecting..." else "Sign In")
-            }
-
-            Button(onClick = { showForgotPassword = !showForgotPassword }) {
-                Text(stringResource(R.string.login_forgot_password))
-            }
-            if (showForgotPassword) {
-                ForgotPasswordHelp(username = username, modifier = Modifier.widthIn(max = 480.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun TvLoginHeading(
+    @StringRes title: Int,
+    @StringRes subtitle: Int?,
+    @StringRes footer: Int,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier) {
+        Text(text = "VELOX", fontSize = 48.sp, fontWeight = FontWeight.Bold, color = NetflixRed)
+        Spacer(modifier = Modifier.height(32.dp))
+        Text(text = stringResource(title), fontSize = 32.sp, fontWeight = FontWeight.SemiBold, color = NetflixWhite)
+        if (subtitle != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(text = stringResource(subtitle), fontSize = 18.sp, color = NetflixLightGray)
+        }
+        Spacer(modifier = Modifier.height(32.dp))
+        Text(text = stringResource(footer), fontSize = 14.sp, color = NetflixLightGray)
     }
 }

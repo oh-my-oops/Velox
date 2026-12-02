@@ -9,6 +9,7 @@ import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -61,6 +62,12 @@ class PlaybackManager @Inject constructor(
     private val uiListeners = mutableSetOf<Player.Listener>()
     private var currentMediaId: Int? = null
     private var nextMediaHandler: (() -> Unit)? = null
+    private var durationMs = 0L
+    private val window = Timeline.Window()
+
+    // Where the player's 0 sits on the movie's timeline (ms). Not 0 for an HLS session the server
+    // started mid-movie: the player counts from the session's start.
+    private var positionOffsetMs = 0L
 
     private val runtimeListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -200,12 +207,18 @@ class PlaybackManager @Inject constructor(
         releaseIfUnused()
     }
 
+    /**
+     * [resumePosition] is a player position. [positionOffsetMs] places the player's 0 on the
+     * movie's timeline, and [durationMs] is the movie's length, for the progress saved here.
+     */
     fun prepare(
         mediaId: Int,
         url: String,
         resumePosition: Long = 0L,
         apiKey: String? = null,
         metadata: PlaybackMetadata? = null,
+        positionOffsetMs: Long = 0L,
+        durationMs: Long = 0L,
     ) {
         val previousMediaId = currentMediaId
         if (previousMediaId != null && previousMediaId != mediaId) {
@@ -214,6 +227,8 @@ class PlaybackManager @Inject constructor(
 
         val player = ensurePlayer()
         currentMediaId = mediaId
+        this.positionOffsetMs = positionOffsetMs
+        this.durationMs = durationMs
         val authenticatedUrl = appendApiKey(url, apiKey)
         player.setMediaSource(buildMediaSource(mediaId, authenticatedUrl, metadata))
         if (resumePosition > 0) {
@@ -236,12 +251,8 @@ class PlaybackManager @Inject constructor(
 
     fun persistCurrentProgress(completed: Boolean = false) {
         val mediaId = currentMediaId ?: return
-        val player = playerInternal ?: return
-        val position = player.currentPosition / 1000f
-        val duration = player.duration
-            .takeIf { it > 0 }
-            ?.div(1000f)
-            ?: 0f
+        val position = (moviePositionMs ?: return) / 1000f
+        val duration = movieDurationMs() / 1000f
         val isCompleted = completed || (duration > 0f && position / duration >= 0.95f)
 
         managerScope.launch {
@@ -250,6 +261,41 @@ class PlaybackManager @Inject constructor(
                     Timber.e(error, "Failed to persist playback progress for mediaId=%s", mediaId)
                 }
         }
+    }
+
+    /**
+     * The player's position on the movie's timeline (ms). Null without a player, or while the
+     * player puts itself before its 0, which a changed HLS playlist can do.
+     */
+    val moviePositionMs: Long?
+        get() {
+            val player = playerInternal ?: return null
+            val position = windowStartMs(player) + player.currentPosition
+            return if (position < 0) null else positionOffsetMs + position
+        }
+
+    /** The movie's length (ms): the known one, or how far the player has loaded if that is more. */
+    fun movieDurationMs(): Long = maxOf(durationMs, seekableMovieRange()?.last ?: 0L)
+
+    /** The part of the movie the player can seek in (ms), or null while it doesn't know yet. */
+    fun seekableMovieRange(): LongRange? {
+        val player = playerInternal ?: return null
+        if (player.duration == C.TIME_UNSET) return null
+        val start = positionOffsetMs + windowStartMs(player)
+        return start..start + player.duration
+    }
+
+    fun seekToMovie(positionMs: Long) {
+        val player = playerInternal ?: return
+        player.seekTo((positionMs - positionOffsetMs - windowStartMs(player)).coerceAtLeast(0L))
+    }
+
+    // Where the window starts in its period. Not 0 once an HLS playlist dropped its first segments,
+    // which happens when the server restarts its encoder: the period still counts from the start.
+    private fun windowStartMs(player: Player): Long {
+        val timeline = player.currentTimeline
+        if (timeline.isEmpty) return 0L
+        return timeline.getWindow(player.currentMediaItemIndex, window).positionInFirstPeriodMs
     }
 
     fun releaseIfUnused(force: Boolean = false) {
@@ -269,6 +315,8 @@ class PlaybackManager @Inject constructor(
         nextMediaHandler = null
         uiListeners.clear()
         currentMediaId = null
+        positionOffsetMs = 0L
+        durationMs = 0L
         _state.value = PlaybackRuntimeState()
         stopPlaybackService()
     }

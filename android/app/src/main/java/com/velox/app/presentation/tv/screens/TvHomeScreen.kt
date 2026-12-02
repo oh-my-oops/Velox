@@ -8,8 +8,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -21,8 +29,10 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
+import com.velox.app.domain.model.ContinueWatchingItem
 import com.velox.app.presentation.tv.components.TvMediaCard
 import com.velox.app.presentation.viewmodel.HomeViewModel
+import kotlin.math.ceil
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -34,11 +44,29 @@ fun TvHomeScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
+    // Coming back to Home lands on the card focused last instead of on the drawer, the first
+    // thing in the focus order. The card is saved with the screen; focusCard isn't, so the focus
+    // moves once per return and is dropped as soon as a card has it.
+    var lastFocusedCard by rememberSaveable { mutableStateOf<String?>(null) }
+    var focusCard by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        val card = lastFocusedCard ?: return@LaunchedEffect
+        // Reload first, as the web does: Continue Watching gets the progress just saved, and its
+        // order may change with it.
+        viewModel.refresh().join()
+        focusCard = card
+    }
+    val onCardFocused: (String) -> Unit = {
+        lastFocusedCard = it
+        focusCard = null
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 32.dp)
     ) {
-        item {
+        // Keyed, so a row that shows up after the reload doesn't take another row's scroll.
+        item(key = "header") {
             Column(modifier = Modifier.padding(start = 32.dp, top = 32.dp, bottom = 16.dp)) {
                 Text(
                     text = "VELOX",
@@ -50,20 +78,26 @@ fun TvHomeScreen(
         }
 
         if (uiState.continueWatching.isNotEmpty()) {
-            item {
+            item(key = "continue") {
                 TvCarouselSection(
                     title = "Continue Watching",
                     items = uiState.continueWatching,
+                    itemKey = { it.mediaId },
+                    focusCard = focusCard,
+                    onCardFocused = onCardFocused,
                     onItemClick = { onNavigateToMedia(it.mediaId) }
                 )
             }
         }
 
         if (uiState.recentChannels.isNotEmpty()) {
-            item {
+            item(key = "channels") {
                 TvCarouselSection(
                     title = "Recently Watched Channels",
                     items = uiState.recentChannels,
+                    itemKey = { it.id },
+                    focusCard = focusCard,
+                    onCardFocused = onCardFocused,
                     onItemClick = { onNavigateToChannel(it.id) },
                     isLandscape = true
                 )
@@ -71,20 +105,26 @@ fun TvHomeScreen(
         }
 
         if (uiState.recentlyAddedMovies.isNotEmpty()) {
-            item {
+            item(key = "movies") {
                 TvCarouselSection(
                     title = "Recently Added Movies",
                     items = uiState.recentlyAddedMovies,
+                    itemKey = { it.id },
+                    focusCard = focusCard,
+                    onCardFocused = onCardFocused,
                     onItemClick = { onNavigateToMedia(it.id) }
                 )
             }
         }
 
         if (uiState.recentlyAddedSeries.isNotEmpty()) {
-            item {
+            item(key = "series") {
                 TvCarouselSection(
                     title = "Recently Added Series",
                     items = uiState.recentlyAddedSeries,
+                    itemKey = { it.id },
+                    focusCard = focusCard,
+                    onCardFocused = onCardFocused,
                     onItemClick = { onNavigateToSeries(it.id) },
                     isLandscape = false
                 )
@@ -98,6 +138,9 @@ fun TvHomeScreen(
 private fun <T> TvCarouselSection(
     title: String,
     items: List<T>,
+    itemKey: (T) -> Any,
+    focusCard: String?,
+    onCardFocused: (String) -> Unit,
     onItemClick: (T) -> Unit,
     isLandscape: Boolean = true
 ) {
@@ -114,21 +157,29 @@ private fun <T> TvCarouselSection(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(items) { item ->
+                val key = "$title/${itemKey(item)}"
+                val focusRequester = remember { FocusRequester() }
+                if (key == focusCard) {
+                    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+                }
+                val cardModifier = Modifier
+                    .focusRequester(focusRequester)
+                    .onFocusChanged { if (it.isFocused) onCardFocused(key) }
                 when (item) {
                     is com.velox.app.domain.model.ContinueWatchingItem -> {
-                        val progress = if (item.duration != null && item.duration > 0) item.position / item.duration else 0f
-                        TvMediaCard(
-                            title = item.seriesTitle ?: item.title,
-                            posterPath = item.backdropPath ?: item.posterPath,
+                        TvContinueWatchingCard(
+                            item = item,
                             onClick = { onItemClick(item as T) },
-                            isLandscape = true
+                            modifier = cardModifier
                         )
                     }
                     is com.velox.app.domain.model.MediaItem -> {
                         TvMediaCard(
                             title = item.title,
                             posterPath = item.backdropPath ?: item.posterPath,
+                            image = item.backdrop ?: item.poster,
                             onClick = { onItemClick(item as T) },
+                            modifier = cardModifier,
                             isLandscape = isLandscape
                         )
                     }
@@ -136,7 +187,9 @@ private fun <T> TvCarouselSection(
                         TvMediaCard(
                             title = item.title,
                             posterPath = item.posterPath,
+                            image = item.poster,
                             onClick = { onItemClick(item as T) },
+                            modifier = cardModifier,
                             isLandscape = false
                         )
                     }
@@ -145,6 +198,7 @@ private fun <T> TvCarouselSection(
                             title = item.name,
                             posterPath = item.logo,
                             onClick = { onItemClick(item as T) },
+                            modifier = cardModifier,
                             isLandscape = true
                         )
                     }
@@ -152,4 +206,29 @@ private fun <T> TvCarouselSection(
             }
         }
     }
+}
+
+/** The web's and the phone's Continue Watching card: "S1E2 · Series" for an episode, the time left, a red bar. */
+@Composable
+private fun TvContinueWatchingCard(
+    item: ContinueWatchingItem,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val duration = item.duration?.takeIf { it > 0f }
+    val remainingMinutes = duration?.let { ceil((it - item.position) / 60).toInt() } ?: 0
+    TvMediaCard(
+        title = if (item.mediaType == "episode" && item.seriesTitle != null) {
+            "S${item.seasonNumber}E${item.episodeNumber} · ${item.seriesTitle}"
+        } else {
+            item.title
+        },
+        posterPath = item.backdropPath ?: item.posterPath,
+        image = item.backdrop ?: item.poster,
+        onClick = onClick,
+        modifier = modifier,
+        isLandscape = true,
+        subtitle = if (remainingMinutes > 0) "${remainingMinutes}m remaining" else null,
+        progress = duration?.let { item.position / it } ?: 0f
+    )
 }

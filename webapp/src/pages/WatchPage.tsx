@@ -74,11 +74,39 @@ import {
   getWallClock,
   languageMatches,
 } from '@/components/watch/watchHelpers'
-import type { PlaybackSubtitleTrack } from '@/types/api'
+import type { PlaybackSubtitleTrack, StreamUrls } from '@/types/api'
 
 const SEEK_STEP = 5
 const VOLUME_STEP = 0.1
 type DetailPanel = 'none' | 'info' | 'season'
+
+/**
+ * DirectStream is the server remuxing the file to give the player another audio track (`at`),
+ * and mpv can't seek in that stream: resuming started over at 0. Returns the file itself
+ * instead, with the audio track to pick in mpv (0 when the URL isn't a DirectStream).
+ */
+function originalFile(url: string): { url: string; audioTrackId: number } {
+  const [path, query = ''] = url.split('?')
+  const params = new URLSearchParams(query)
+  if (params.get('pm') !== 'directstream') return { url, audioTrackId: 0 }
+  const audioTrackId = Number(params.get('at') ?? 0)
+  params.set('pm', 'direct')
+  params.delete('at')
+  return { url: `${path}?${params}`, audioTrackId }
+}
+
+// The browser can't seek in a DirectStream either, nor pick the file's audio track itself
+// (Chrome has no audioTracks): it plays the HLS tier, which carries the track too (`at`).
+function isDirectStream(url: string): boolean {
+  return new URLSearchParams(url.split('?')[1] ?? '').get('pm') === 'directstream'
+}
+
+// mpv's HTTP fetcher doesn't carry the app's headers, so the token rides in the URL (the
+// backend accepts `?token=`).
+function withStreamToken(url: string): string {
+  const token = useAuthStore.getState().accessToken
+  return token ? url + (url.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(token) : url
+}
 
 import type { QualityOption } from '@/types/api'
 
@@ -248,7 +276,11 @@ export default function WatchPage() {
       isDesktop,
     ],
   )
-  const { data: streamUrls, isLoading: streamLoading } = useStreamUrls(mediaId, streamRequestKey)
+  const {
+    data: fetchedStreamUrls,
+    isLoading: streamLoading,
+    isFetching: streamUrlsFetching,
+  } = useStreamUrls(mediaId, streamRequestKey)
 
   // 3-tier fallback chain owned by the client:
   //   direct → pretranscode → hls
@@ -256,30 +288,51 @@ export default function WatchPage() {
   // chain on playback failure (network error, audio decode failure, etc.).
   type PlaybackSource = 'direct' | 'pretranscode' | 'hls'
   const [playbackSource, setPlaybackSource] = useState<PlaybackSource | null>(null)
+  // The URLs playback uses. Each set the server sends (a quality or audio track change asks
+  // for one) is taken together with its tier and HLS start, so the players never load new
+  // URLs with the old tier.
+  const [streamUrls, setStreamUrls] = useState<StreamUrls | null>(null)
+  // Whether the start of the current HLS tier is set (see the fallback effect below).
+  const hlsResumeApplied = useRef(false)
 
-  // Initialize source from backend hint as soon as URLs are available.
+  // Pick the tier from the backend hint for each new set of URLs.
   // Skip a tier when its URL is missing (e.g. no pretranscode → direct → hls).
   useEffect(() => {
-    if (!streamUrls) return
-    if (playbackSource !== null) return
+    // While fetching, the URLs are the previous request's, or a cached earlier visit's.
+    if (!fetchedStreamUrls || streamUrlsFetching || fetchedStreamUrls === streamUrls) return
     const pickFirstAvailable = (): PlaybackSource => {
       const order: PlaybackSource[] =
-        streamUrls.prefer === 'pretranscode'
+        fetchedStreamUrls.prefer === 'pretranscode'
           ? ['pretranscode', 'direct', 'hls']
-          : streamUrls.prefer === 'hls'
+          : fetchedStreamUrls.prefer === 'hls'
             ? ['hls', 'pretranscode', 'direct']
             : ['direct', 'pretranscode', 'hls']
       for (const tier of order) {
-        if (tier === 'direct' && streamUrls.direct) return tier
-        if (tier === 'pretranscode' && streamUrls.pretranscode) return tier
-        if (tier === 'hls' && streamUrls.hls) return tier
+        if (
+          tier === 'direct' &&
+          fetchedStreamUrls.direct &&
+          (isDesktop || !isDirectStream(fetchedStreamUrls.direct))
+        )
+          return tier
+        if (tier === 'pretranscode' && fetchedStreamUrls.pretranscode) return tier
+        if (tier === 'hls' && fetchedStreamUrls.hls) return tier
       }
       return 'hls'
     }
     const picked = pickFirstAvailable()
-    log.info(`[Playback Source] Init: preferred=${streamUrls.prefer}, chosen=${picked}`)
+    // The first URLs resume the movie: server progress is cross-device, the local one may be
+    // further on this device. Later ones go on from where it is.
+    const localPos = usePlayerStore.getState().lastPositions[mediaId] ?? 0
+    const startAt = streamUrls ? localPos : Math.max(fetchedStreamUrls.position, localPos)
+    log.info(
+      `[Playback Source] Init: preferred=${fetchedStreamUrls.prefer}, chosen=${picked}, start=${startAt.toFixed(2)}s`,
+    )
+    hlsResumeApplied.current = picked === 'hls'
+    setStreamUrls(fetchedStreamUrls)
     setPlaybackSource(picked)
-  }, [streamUrls, playbackSource])
+    // The server starts the HLS session there.
+    setHlsStartOffset(picked === 'hls' && startAt > 5 ? startAt : null)
+  }, [fetchedStreamUrls, streamUrlsFetching, streamUrls, isDesktop, mediaId])
 
   // advanceFallback moves to the next tier when current source fails.
   const advanceFallback = useCallback(
@@ -616,6 +669,7 @@ export default function WatchPage() {
 
   useEffect(() => {
     setPlaybackSource(null)
+    setStreamUrls(null)
     setHlsStartOffset(null)
     setBufferedRange({ start: 0, end: 0 })
     streamSourceOffsetRef.current = 0
@@ -669,21 +723,21 @@ export default function WatchPage() {
     return () => clearInterval(interval)
   }, [playbackSource, advanceFallback, isDesktop])
 
-  // On initial HLS load, use server-side seek for resume position.
-  // startPosition alone doesn't work with EVENT playlists (segments don't exist yet).
-  const hlsResumeApplied = useRef(false)
+  // When the chain falls back to HLS, the server starts the session at the resume point
+  // (the tier pick sets it for the HLS it picks). startPosition alone doesn't work with
+  // EVENT playlists (segments don't exist yet).
   useEffect(() => {
     if (!isHlsPlayback || hlsResumeApplied.current) return
     hlsResumeApplied.current = true
     // Server progress is the cross-device source of truth; local store may be
     // more recent on the same device. Take whichever is further ahead.
-    const serverPos = playbackInfo?.position ?? 0
+    const serverPos = streamUrls?.position ?? 0
     const localPos = usePlayerStore.getState().lastPositions[mediaId] ?? 0
     const resumePos = Math.max(serverPos, localPos)
     if (resumePos > 5) {
       setHlsStartOffset(resumePos)
     }
-  }, [isHlsPlayback, mediaId, playbackInfo?.position])
+  }, [isHlsPlayback, mediaId, streamUrls?.position])
 
   // Seek feedback
   const [seekFeedback, setSeekFeedback] = useState<{ dir: 'back' | 'fwd'; n: number } | null>(null)
@@ -874,7 +928,20 @@ export default function WatchPage() {
   const applySeek = (targetTime: number) => {
     if (isDesktop) {
       const clamped = clampSeekTarget(targetTime, null)
-      player.seek(clamped)
+      if (isHlsPlayback && streamUrls?.hls) {
+        // mpv can't seek reliably past what a growing HLS playlist lists: start a new session
+        // at the target, as the web does when the target is outside the current one.
+        setIsBuffering(true)
+        void player
+          .load({
+            url: withStreamToken(buildHlsSessionUrl(streamUrls.hls, clamped, forceFullTranscode)),
+            startTime: clamped,
+            hlsSession: true,
+          })
+          .catch((err) => setError(`Playback failed: ${err}`))
+      } else {
+        player.seek(clamped)
+      }
       setCurrentTime(clamped)
       setLastPosition(mediaId, clamped)
       return clamped
@@ -931,7 +998,12 @@ export default function WatchPage() {
 
     if (seekExecuteTimeoutRef.current) clearTimeout(seekExecuteTimeoutRef.current)
     seekExecuteTimeoutRef.current = setTimeout(() => {
-      applySeek((videoRef.current?.currentTime ?? 0) + seekAccumulatorRef.current)
+      // The <video> is hidden and idle on desktop, and on the web it counts from the start of an
+      // HLS session that the server began mid-movie.
+      const now = isDesktop
+        ? player.currentTime()
+        : streamSourceOffsetRef.current + (videoRef.current?.currentTime ?? 0)
+      applySeek(now + seekAccumulatorRef.current)
       seekAccumulatorRef.current = 0
       setSeekFeedback(null)
     }, 800)
@@ -1293,7 +1365,7 @@ export default function WatchPage() {
       video.src = streamUrl
       // Resume: take whichever is further ahead (server = cross-device, local = same device)
       const seekToGlobal = Math.max(
-        playbackInfo?.position ?? 0,
+        streamUrls.position,
         usePlayerStore.getState().lastPositions[mediaId] ?? 0,
       )
       if (seekToGlobal > 0) {
@@ -1304,7 +1376,14 @@ export default function WatchPage() {
           knownDurationRef.current,
           playbackInfo?.duration ?? 0,
         )
-        const seekCeiling = effectiveDuration > 0.25 ? effectiveDuration - 0.25 : effectiveDuration
+        // No duration yet (playback info is another request, the file is still loading):
+        // don't clamp the resume to 0, the element keeps it within the file itself.
+        const seekCeiling =
+          effectiveDuration === 0
+            ? seekToGlobal
+            : effectiveDuration > 0.25
+              ? effectiveDuration - 0.25
+              : effectiveDuration
         video.currentTime = Math.max(0, Math.min(seekCeiling, seekToGlobal))
       }
       video.play().catch(() => {})
@@ -1334,6 +1413,12 @@ export default function WatchPage() {
     forceFullTranscode,
   ])
 
+  // Picks in mpv the audio track that a DirectStream URL asked for (see originalFile).
+  const selectDesktopAudioTrack = useEffectEvent((trackId: number) => {
+    const track = audioTracks.find((t) => t.id === trackId)
+    if (track) player.setAudioTrackByLang(track.language, track.label)
+  })
+
   // ── Desktop (libmpv) playback ───────────────────────────────────────────────
   // Mirrors the HLS effect's URL selection but hands off to mpv via the
   // DesktopPlayer adapter. Subtitles still render through DualSubtitleOverlay,
@@ -1343,33 +1428,35 @@ export default function WatchPage() {
     if (!isDesktop) return
     if (!streamUrls || !playbackSource) return
 
-    const tierUrl =
-      playbackSource === 'direct'
-        ? streamUrls.direct
-        : playbackSource === 'pretranscode'
-          ? streamUrls.pretranscode
-          : streamUrls.hls
-    if (!tierUrl) return
-    const resolvedUrl = resolveStreamUrl(tierUrl)
-
-    // Backend supports `?token=…` for stream auth (see auth middleware). We
-    // attach it inline since mpv's HTTP fetcher does not carry app headers.
-    const token = useAuthStore.getState().accessToken
-    const authedUrl = token
-      ? resolvedUrl + (resolvedUrl.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(token)
-      : resolvedUrl
-
+    // The saved progress comes with the URLs: playbackInfo is another request, which may
+    // not have arrived yet.
     const resumePos = Math.max(
-      playbackInfo?.position ?? 0,
+      streamUrls.position,
       usePlayerStore.getState().lastPositions[mediaId] ?? 0,
     )
+    const direct = streamUrls.direct ? originalFile(streamUrls.direct) : null
+    const tierUrl =
+      playbackSource === 'direct'
+        ? direct?.url
+        : playbackSource === 'pretranscode'
+          ? streamUrls.pretranscode
+          : // As on the web, the server starts the session at the resume point: mpv can't
+            // seek far into a playlist that the server is still filling.
+            streamUrls.hls &&
+            buildHlsSessionUrl(streamUrls.hls, resumePos > 5 ? resumePos : 0, forceFullTranscode)
+    if (!tierUrl) return
+    const authedUrl = withStreamToken(resolveStreamUrl(tierUrl))
 
     log.info(
       `[Desktop] load — source=${playbackSource}, resume=${resumePos.toFixed(2)}s, url=${authedUrl.substring(0, 100)}`,
     )
     setIsBuffering(true)
     void player
-      .load({ url: authedUrl, startTime: resumePos > 1 ? resumePos : undefined })
+      .load({
+        url: authedUrl,
+        startTime: resumePos > 1 ? resumePos : undefined,
+        hlsSession: playbackSource === 'hls',
+      })
       .catch((err) => {
         log.error(`[Desktop] load failed: ${err}`)
         if (playbackSource !== 'hls') advanceFallback(`mpv load failed (${err})`)
@@ -1402,6 +1489,9 @@ export default function WatchPage() {
         setDuration((prev) => Math.max(prev, duration, knownDurationRef.current))
       }
       setIsBuffering(false)
+      if (playbackSource === 'direct' && direct?.audioTrackId) {
+        selectDesktopAudioTrack(direct.audioTrackId)
+      }
     })
     const offWaiting = player.on('waiting', () => setIsBuffering(true))
     const offPlaying = player.on('playing', () => setIsBuffering(false))

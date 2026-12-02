@@ -8,9 +8,9 @@ When you add a scenario, add a row here.
 | Changed | Run |
 |---------|-----|
 | `backend/` | Backend checks, plus the W, J and D scenarios of the feature you touched |
-| `webapp/`, `packages/shared/` | Web checks and W1–W22, then a desktop build, the click check and D1–D13 (the desktop app embeds the webapp) |
-| `android/` | Android checks and J01–J21 |
-| `desktop/` | Desktop build, `cargo test` in `desktop/src-tauri`, the click check and D1–D13 |
+| `webapp/`, `packages/shared/` | Web checks and W1–W24, then a desktop build, the click check and D1–D15 (the desktop app embeds the webapp) |
+| `android/` | Android checks, J01–J23 and T01–T10 |
+| `desktop/` | Desktop build, `cargo test` in `desktop/src-tauri`, the click check and D1–D15 |
 
 Before reporting, list which scenarios passed, failed or were skipped, and why.
 
@@ -41,6 +41,20 @@ ffmpeg -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=30:duration=60 -f
 
 Then scan the Movies library: Settings → Libraries → Scan, or `POST /api/libraries/{id}/scan`.
 
+**Long test movie**, needed by W23, W24 and J23. Add it after J02 as well. Ten minutes with two audio
+tracks: English (mono, the default) and Vietnamese (stereo, 48 kHz), so
+`adb shell dumpsys media.audio_flinger` tells which one an Android player plays. The picture's
+top-left corner shows its time. TMDb may rename it "Crayon Shin-chan the Movie: Our Dinosaur Diary".
+
+```sh
+D="<work dir>/media/movies/Long Movie (2024)"; mkdir -p "$D"
+ffmpeg -loglevel error -f lavfi -i testsrc2=size=1280x720:rate=24:duration=600 \
+  -f lavfi -i sine=frequency=440:duration=600 -f lavfi -i sine=frequency=660:duration=600:sample_rate=48000 \
+  -map 0:v -map 1:a -map 2:a -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac -ac:a:1 2 \
+  -metadata:s:a:0 language=eng -metadata:s:a:0 title=English \
+  -metadata:s:a:1 language=vie -metadata:s:a:1 title=Vietnamese "$D/Long Movie (2024).mkv"
+```
+
 ## Backend
 
 | Check | Command |
@@ -62,6 +76,7 @@ Notable tests:
 **Scenarios:** there is no runner. Drive the browser with Playwright MCP against the dev server:
 `cd webapp && VITE_API_URL=http://127.0.0.1:18099 npx vite --port 3000 --host 127.0.0.1`.
 The MCP only writes inside the repo, so save screenshots under `.playwright-mcp/` and delete them afterwards.
+Open a movie from its page (Resume or Play): Chrome blocks sound autoplay on a `/watch/{id}` opened by URL with no click first, and the video waits paused.
 
 | ID | Scenario | Steps and expected result |
 |----|----------|---------------------------|
@@ -87,6 +102,8 @@ The MCP only writes inside the repo, so save screenshots under `.playwright-mcp/
 | W20 | Crossfade | Sound → Crossfade 6 s. Songs → play AAC Song and seek to 2:50: at about 2:54 a second `<audio>` starts (Evening Walk fading in while AAC Song fades out) and the player bar moves on to Evening Walk; 6 s later only Evening Walk plays. Album Velox Test Album → Morning Light, seek to the end: Evening Walk starts only when it ends (songs of one album follow one another as they are). Set Crossfade back to Off. |
 | W21 | Music workspace | At 1440×900: Your library (left) lists playlists, then albums, then artists. The "Albums" chip keeps only albums, × clears it. Play Velox Test Album: its library row turns red with a speaker icon; the right panel shows Morning Light, its lyrics, About the artist and Next in queue: Evening Walk. The player bar's Queue button turns that panel into the queue. The All tab has Recently added, Your artists and Your playlists, and Most played once there are plays (`POST /api/music/tracks/{id}/plays` adds one). The album's table has a Plays column; Songs has Album and Date added. At 1100×800 the library shrinks to covers; at 390×844 there are no side panels and the mini player floats above the tab bar. |
 | W22 | Movies & TV tab | At 390×844 the tab bar reads Home, Movies & TV, Music, Live TV, Browse. Movies & TV opens `/movies`, whose header shows the pills "Movies" (white) and "Series" instead of the title. Series → `/series`, and the tab stays lit. Home → Movies & TV opens `/series` again. At 1440×900 the nav bar still has Movies and Series, and the page shows its "Movies" title, no pills. With `localStorage['velox-language'] = 'vi'` (reload) at 390×844, the tab reads "Phim" and the pills "Phim lẻ" and "Phim bộ". Set the language back to English. |
+| W23 | Seek in an HLS session that starts mid-movie | Needs the long test movie. Play it, seek to about 4:00 and pick Quality → 480p in the player settings: without a reload, the console logs `player init — source=hls, sessionOffset=…` with about where it was (the server started the session there). Press → twice, quickly: 0.8 s later the time is about 10 s ahead, not back near 0:10. Quality → Original plays the file again from the same time. |
+| W24 | Audio track in the browser | Needs the long test movie, Vietnamese preferred (`PUT /api/profile/preferences` `{"audio_language":"vie"}`) and its progress at 1:00, with nothing saved for it in this browser (delete its entry in `lastPositions` of localStorage's `velox-player`: the app resumes at the further of the two). Play it: the console logs `[Playback Source] Init: preferred=direct, chosen=hls, start=60.00s` (the browser can't seek in the server's remux of the file, so it plays HLS, which carries the track) and the sound is 660 Hz. To measure it, connect the `<video>` to an `AnalyserNode` (`smoothingTimeConstant = 0`) through `createMediaElementSource` and take the loudest bin. → moves about 5 s. Audio → English: it goes on from where it was at 440 Hz; Vietnamese again: HLS from there, 660 Hz. Reload the page: it resumes where it was. Then the end: progress at 9:00 and nothing saved locally, play it: it reaches the end and the video fires `ended`; the server log has that session's `ffmpeg exited … exit_code=0` and no `Restarting FFmpeg to seek timeline` after it, and its video playlist ends with `#EXT-X-ENDLIST`. Set the language back to `""` afterwards. |
 
 ## Android
 
@@ -122,6 +139,38 @@ The MCP only writes inside the repo, so save screenshots under `.playwright-mcp/
 | J19 | Download Velox Test Album; with the network off (adb), the app starts offline and plays it; then delete the download | J01 |
 | J20 | Downloads belong to the user who made them: "phoneuser" doesn't see the admin's | J12 |
 | J21 | Movies and Series share the "Movies & TV" tab: its switch keeps the last choice, and Home's Movies and Series buttons open the right one | J01 |
+| J22 | "Scan local network" on the sign-in screen finds the test server at 10.0.2.2:8098; picking it opens the Sign In step, "Connected" | J01, the test server forwarded to the host's port 8098 (see the journey) |
+| J23 | Long movie with Vietnamese preferred: it resumes at the saved 1:00 from the file itself with the Vietnamese track, the Audio menu ticks Vietnamese with no "(HLS)", ±5 s land exactly, Quality 480p goes on at the same time, seeking before that HLS session's start plays from there, and the saved progress matches the time shown | J01, the long test movie |
+
+## Google TV
+
+The same APK opens `TvMainActivity` on a TV. The Journeys can't drive it: keys sent with
+`adb shell input keyevent` come from a virtual keyboard, and Compose text fields don't let
+their D-pad keys move the focus. These scenarios use a fake remote instead.
+
+**Setup:**
+- **Emulator:** the `Velox_GoogleTV` AVD (`system-images;android-34;google-tv;x86`, device `tv_1080p`) on port 5558, started like the phone one, with `-memory 4096`. Skip its setup wizard once: `adb -s emulator-5558 shell settings put global device_provisioned 1`, then `settings put secure user_setup_complete 1` and `settings put secure tv_user_setup_complete 1`.
+- **App:** install the debug build, reset it with `pm clear com.velox.app.debug`, and open it with `adb -s emulator-5558 shell am start -n com.velox.app.debug/com.velox.app.TvMainActivity`. The launcher can't open it (no Google account), and it can come back on top after the remote starts: run `am start` again.
+- **Server:** `android/journeys/tv/test-server.sh <work dir>` starts one on `127.0.0.1:18098`: Big Buck Bunny (two audio tracks, two untitled subtitle tracks), Sintel, and two seasons of Breaking Bad. It needs `VELOX_TMDB_API_KEY` in the repo's `.env`.
+- **Scan:** forward the host's port 8098 to it for T01, and keep it for the whole run (the app keeps the scanned address): `socat TCP-LISTEN:8098,bind=127.0.0.1,reuseaddr,fork TCP:127.0.0.1:18098`.
+- **Remote:** `android/journeys/tv/remote.sh start`, then `remote.sh right ok back …` to press keys, and `remote.sh stop` at the end.
+- **Typing:** move the focus to a text field (the keyboard opens), `adb -s emulator-5558 shell input text …`, then press back on the remote to close the keyboard.
+- **Focus:** the first key on a new page may only show the focus without moving it. To see where the focus is, `adb shell uiautomator dump` and look for `focused="true"`.
+
+| ID | Scenario | Depends on |
+|----|----------|------------|
+| T01 | The sign-in screen opens with the focus on "Scan local network"; OK lists "Velox 0.2.0 · 10.0.2.2:8098" and moves the focus to it; OK opens the account step with "Connected"; admin / secret123 → Sign In opens Home | Fresh app data, the forward |
+| T02 | Home's cards show their pictures, and the landscape ones their title too; Search "bad" shows the Breaking Bad poster; movie pages show the poster and the backdrop | T01 |
+| T03 | Big Buck Bunny plays; paused, the OSD shows the time moving and "03:00"; the server log has `PUT /api/profile/progress/…` with status 200 about every 10 s | T01 |
+| T04 | In the player, down opens the menu: Subtitles (Off, eng, vie) and Audio (English · AAC 1ch, Vietnamese · AAC 2ch). "eng" shows "English line N" at the bottom, above the controls while the OSD shows. Vietnamese audio moves the tick. Back closes the menu, and OK then pauses | T03 |
+| T05 | With the OSD showing, back hides it; back again leaves the player for the movie page, and once more goes Home | T03 |
+| T06 | Breaking Bad's page fits on one screen: the info, the "Season 1" and "Season 2" chips, and episode cards with pictures. "Season 2" lists "1. Seven Thirty-Seven", which plays; back, with the OSD hidden, returns to the series page | T01 |
+| T07 | Big Buck Bunny's page reads "2008 \| 3m \| ⭐ 6.5", and PLAY turns white while focused (so does PLAY FIRST EPISODE on Breaking Bad's page). Back puts the focus on the Big Buck Bunny card, not on the drawer | T01 |
+| T08 | Back on Home after playing: "Continue Watching" shows the movie with "Nm remaining" and a red bar, and the focus is on the card that was opened. An episode reads "S1E1 · Breaking Bad". The card just watched comes first, and the focus follows it there | T03, T06 |
+| T09 | With Vietnamese preferred (`PUT /api/profile/preferences` `{"audio_language":"vie"}`) and Big Buck Bunny's progress at 1:00 (`PUT /api/profile/progress/{id}` `{"position":60}`), PLAY starts at about 1:00 from the file itself: the server log has `GET /api/stream/{id}` with status 206, no remux. The menu ticks "Vietnamese · AAC 2ch", `adb -s emulator-5558 shell dumpsys media.audio_flinger` shows the active track as stereo (`00000003`) at 48000 Hz, and right and left jump about 10 s. Set the language back to `""` afterwards | T03 |
+| T10 | In the player, down opens the menu: Quality lists Original (720p), 480p, 360p, 240p and Auto, ticked. 480p goes on from where the movie was within about 10 s (the server log has `Starting V2 HLS Encoder` with `start_seg` about the time / 6), and the tick moves to it. Original plays the file again (`GET /api/stream/{id}` 206) from the same time | T03 |
+
+Afterwards, stop the remote, the forward and the server, and delete the work dir.
 
 ## Desktop (Linux)
 
@@ -130,14 +179,14 @@ The MCP only writes inside the repo, so save screenshots under `.playwright-mcp/
 | ID | Scenario | Command |
 |----|----------|---------|
 | Click | The app survives clicks and typing | `CONTAINER_ENGINE=podman desktop/e2e/click-check.sh` → "app ALIVE" |
-| Rust | Unit tests (downloads, the server for downloaded songs, Range, `pactl` parsing) | `cd desktop/src-tauri && cargo test --lib` (needs the distro libmpv and webkit2gtk-4.1) |
-| D1–D13 | See below | `CONTAINER_ENGINE=podman desktop/e2e/run.sh [d1 ...]`, with the test server running |
+| Rust | Unit tests (downloads, the server for downloaded songs, Range, `pactl` parsing, the LAN scan's subnets and health answers) | `cd desktop/src-tauri && cargo test --lib` (needs the distro libmpv and webkit2gtk-4.1) |
+| D1–D15 | See below | `CONTAINER_ENGINE=podman desktop/e2e/run.sh [d1 ...]`, with the test server running and ffmpeg on the host |
 
 The D scenarios run in order and stop at the first failure (see `desktop/e2e/README.md`):
 
 | ID | Checks |
 |----|--------|
-| D1 | "Forgot password?" shows the reset-password command, then sign in with the server URL |
+| D1 | "Scan local network" ends with Velox servers or "No Velox server found on this network."; the server URL → Continue → "Connected"; Change goes back to the URL; "Forgot password?" shows the reset-password command; sign in |
 | D2 | Velox Test Album shows 3 songs by Test Artist |
 | D3 | FLAC plays directly and sound reaches the audio sink |
 | D4 | Embedded lyrics show |
@@ -150,6 +199,8 @@ The D scenarios run in order and stop at the first failure (see `desktop/e2e/REA
 | D11 | Switching the default sink to a new one (Test-Phones) shows its name and default settings (Mono off); switching back brings Mono back |
 | D12 | With the server stopped (SIGSTOP), the app starts on the Downloaded tab with the offline line and plays Evening Walk; Retry goes home once the server is back |
 | D13 | "Remove download" in a song's menu deletes its file; the album button downloads it again, then removes all three |
+| D14 | With Vietnamese preferred, a three-minute MKV the scenario makes (English 440 Hz, the default, and Vietnamese 660 Hz) resumes at the saved 1:00 from the file itself and plays 660 Hz; → and ← move about 5 s, and the saved progress follows |
+| D15 | A ten-minute MPEG-2 movie the scenario makes plays as HLS: it resumes at the saved 1:00, → and ← each start a new session about 5 s away, it plays 440 Hz, and the saved progress follows |
 
 After the user has installed a build, replace `~/.local/bin/velox-desktop.AppImage` with the new one: copy to a temp name, then `mv`.
 
@@ -161,4 +212,4 @@ These have no scenario. Check them by hand when you change them:
 - **Android:** library access (Android has no admin UI for it) and Android Auto browsing.
 - **macOS and Windows desktop builds:** they are built and checked by hand. Music downloads and the per-output Audio Lab (CoreAudio, MMDevice) have only been checked on Linux.
 - **Desktop confirm dialogs:** the dialog plugin shows them natively, out of the driver's reach; D13 answers "yes" in the page instead.
-- **Other features:** Live TV, subtitles (search, download, upload), HLS/transcode fallback, Chromecast and cloud storage libraries.
+- **Other features:** Live TV, subtitles (search, download, upload), the fallback to HLS when direct play fails, Chromecast and cloud storage libraries.

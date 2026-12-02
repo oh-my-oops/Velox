@@ -1,0 +1,16 @@
+<journey name="Find the server with the local network scan">
+<description>
+Checks "Scan local network" on the sign-in screen. It asks every address of the Wi-Fi and Ethernet networks for a Velox server on ports 8098, 8096 and 8080.
+Needs a signed-in admin (admin / secret123), and the test server answering on the host's port 8098 as well (the emulator reaches the host at 10.0.2.2). Start this on the host first, and stop it afterwards:
+socat TCP-LISTEN:8098,bind=127.0.0.1,reuseaddr,fork TCP:127.0.0.1:18099
+Signs in again at http://10.0.2.2:18099, so the next journeys don't need the forward. Doesn't use LRCLIB, so it can run after 11.
+</description>
+<actions>
+<action>Sign out from the profile screen. If the sign-in screen opens on the "Username" and "Password" fields, tap "Change" to get to the "Server URL" field</action>
+<action>Tap "Scan local network". The button should read "Scanning local network..." for a few seconds, then a row starting with "Velox", with "10.0.2.2:8098" under it, should appear below the button</action>
+<action>Tap that row. The "Sign In" step should open with "http://10.0.2.2:8098" and "Change" at the top, and a green "Connected" line under them</action>
+<action>Press Back. The "Server URL" field should be back, with the "10.0.2.2:8098" row still below "Scan local network"</action>
+<action>Tap "Clear URL", type "http://10.0.2.2:18099" in the "Server URL" field and tap "Continue"</action>
+<action>Type "admin" in the "Username" field and "secret123" in the "Password" field, then tap "Sign In". The Home screen should open</action>
+</actions>
+</journey>

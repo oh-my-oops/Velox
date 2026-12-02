@@ -79,7 +79,11 @@ export class DesktopPlayer implements IPlayer {
     this._currentTime = opts.startTime ?? 0
     this._duration = 0
     this._videoSize = null
-    await invoke('player_load', { url: opts.url, startTime: opts.startTime ?? null })
+    await invoke('player_load', {
+      url: opts.url,
+      startTime: opts.startTime ?? null,
+      hlsSession: opts.hlsSession ?? false,
+    })
   }
 
   async unload(): Promise<void> {

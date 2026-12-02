@@ -90,3 +90,14 @@ export async function clearServerUrl() {
 export function isPaired(): boolean {
   return !!cachedApiBaseUrl
 }
+
+/** A Velox server on the local network; version is null for servers older than 0.2.1. */
+export interface LanServer {
+  url: string
+  version: string | null
+}
+
+/** Looks for Velox servers on the local network (lan_scan.rs). Takes a few seconds. */
+export function scanLanServers(): Promise<LanServer[]> {
+  return invoke<LanServer[]>('scan_lan_servers')
+}

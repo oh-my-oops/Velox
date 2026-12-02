@@ -87,6 +87,7 @@ fun TvSearchScreen(
                             TvMediaCard(
                                 title = item.title,
                                 posterPath = item.posterPath,
+                                image = item.poster,
                                 onClick = { onNavigateToMedia(item.id) },
                                 isLandscape = false
                             )
@@ -95,6 +96,7 @@ fun TvSearchScreen(
                             TvMediaCard(
                                 title = item.title,
                                 posterPath = item.posterPath,
+                                image = item.poster,
                                 onClick = { onNavigateToSeries(item.id) },
                                 isLandscape = false
                             )

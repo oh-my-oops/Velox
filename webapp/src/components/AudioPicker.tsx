@@ -1,4 +1,5 @@
 import type { PlaybackAudioTrack } from '@/types/api'
+import { useIsDesktopPlayer } from '@/lib/player'
 
 interface AudioPickerProps {
   tracks: PlaybackAudioTrack[]
@@ -7,6 +8,8 @@ interface AudioPickerProps {
 }
 
 export function AudioPicker({ tracks, selectedTrackId, onSelect }: AudioPickerProps) {
+  // mpv picks any track of the file itself; only the browser needs HLS for another one.
+  const isDesktop = useIsDesktopPlayer()
   if (tracks.length === 0) return null
 
   return (
@@ -33,7 +36,7 @@ export function AudioPicker({ tracks, selectedTrackId, onSelect }: AudioPickerPr
                 {track.channels > 0 && ` ${track.channels}ch`}
               </span>
             )}
-            {!track.is_default && selectedTrackId !== track.id && (
+            {!isDesktop && !track.is_default && selectedTrackId !== track.id && (
               <span className="ml-1 shrink-0 text-xs text-yellow-400 opacity-70">(HLS)</span>
             )}
           </button>

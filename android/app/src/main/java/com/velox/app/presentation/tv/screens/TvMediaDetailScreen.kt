@@ -18,8 +18,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -27,13 +27,12 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Button
-import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
+import com.velox.app.presentation.tv.components.TvArtwork
 import com.velox.app.presentation.viewmodel.MediaDetailUiState
 import com.velox.app.presentation.viewmodel.MediaDetailViewModel
+import com.velox.app.ui.theme.NetflixRed
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -56,15 +55,11 @@ fun TvMediaDetailScreen(
     Box(modifier = Modifier.fillMaxSize()) {
         uiState.media?.let { media ->
             // Background Backdrop
-            AsyncImage(
-                model = ImageRequest.Builder(context)
-                    .data(media.backdropPath)
-                    .crossfade(true)
-                    .build(),
+            TvArtwork(
+                image = media.backdrop ?: media.poster,
+                url = media.backdropPath,
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-                alpha = 0.3f
+                modifier = Modifier.fillMaxSize().alpha(0.3f)
             )
 
             Row(
@@ -74,11 +69,9 @@ fun TvMediaDetailScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Poster
-                AsyncImage(
-                    model = ImageRequest.Builder(context)
-                        .data(media.posterPath)
-                        .crossfade(true)
-                        .build(),
+                TvArtwork(
+                    image = media.poster,
+                    url = media.posterPath,
                     contentDescription = "Poster",
                     modifier = Modifier
                         .width(300.dp)
@@ -100,8 +93,14 @@ fun TvMediaDetailScreen(
 
                     Spacer(modifier = Modifier.height(16.dp))
 
+                    // The runtime comes from the file's probe, as on the web: the media record has none.
+                    val runtime = uiState.primaryFile?.duration?.takeIf { it > 0f }?.let(::formatRuntime)
                     Text(
-                        text = "${media.releaseDate?.take(4) ?: ""} | ${media.duration?.let { (it / 60).toLong() } ?: "0"} min | ⭐ ${String.format("%.1f", media.rating ?: 0f)}",
+                        text = listOfNotNull(
+                            media.releaseDate?.take(4),
+                            runtime,
+                            "⭐ ${String.format("%.1f", media.rating ?: 0f)}",
+                        ).joinToString(" | "),
                         fontSize = 18.sp,
                         color = Color.LightGray
                     )
@@ -132,10 +131,7 @@ fun TvMediaDetailScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Button(
                             onClick = { onNavigateToPlayer(media.id) },
-                            colors = ButtonDefaults.colors(
-                                containerColor = Color.Red,
-                                contentColor = Color.White
-                            ),
+                            colors = tvButtonColors(primary = true),
                             modifier = Modifier
                                 .height(56.dp)
                                 .padding(end = 16.dp)
@@ -161,10 +157,7 @@ fun TvMediaDetailScreen(
                                         ).show()
                                     }
                                 },
-                                colors = ButtonDefaults.colors(
-                                    containerColor = Color.DarkGray,
-                                    contentColor = Color.White
-                                ),
+                                colors = tvButtonColors(primary = false),
                                 modifier = Modifier.height(56.dp).padding(end = 16.dp)
                             ) {
                                 Text(
@@ -189,10 +182,7 @@ fun TvMediaDetailScreen(
                                         ).show()
                                     }
                                 },
-                                colors = ButtonDefaults.colors(
-                                    containerColor = Color.DarkGray,
-                                    contentColor = Color.Red
-                                ),
+                                colors = tvButtonColors(primary = false, contentColor = NetflixRed),
                                 modifier = Modifier.height(56.dp)
                             ) {
                                 Text(
@@ -215,4 +205,12 @@ fun TvMediaDetailScreen(
             )
         }
     }
+}
+
+/** "1h 30m" or "45m", like the web's detail page. */
+private fun formatRuntime(seconds: Float): String {
+    val total = seconds.toLong()
+    val hours = total / 3600
+    val minutes = total % 3600 / 60
+    return if (hours > 0) "${hours}h ${minutes}m" else "${minutes}m"
 }

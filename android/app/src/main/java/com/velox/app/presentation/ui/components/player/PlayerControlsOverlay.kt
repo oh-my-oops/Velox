@@ -259,12 +259,6 @@ internal fun PlayerControlsOverlay(
                                                             if (track.channels > 0) append(" ${track.channels}ch")
                                                         }
                                                     }
-                                                    if (!track.isDefault) {
-                                                        append(" ")
-                                                        withStyle(SpanStyle(color = Color(0xFFFFD700), fontSize = 12.sp)) {
-                                                            append("(HLS)")
-                                                        }
-                                                    }
                                                 })
                                             },
                                             onClick = { actions.selectAudioTrack(index); showAudioMenu = false },

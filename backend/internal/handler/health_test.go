@@ -13,7 +13,7 @@ func TestHealth(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/health", nil)
 	w := httptest.NewRecorder()
 
-	Health(w, req)
+	Health("1.2.3")(w, req)
 
 	if w.Code != http.StatusOK {
 		t.Errorf("Health() status = %d, want %d", w.Code, http.StatusOK)
@@ -27,7 +27,10 @@ func TestHealth(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatalf("Health() body = %q, is not valid JSON", w.Body.String())
 	}
-	if resp["status"] != "ok" {
-		t.Errorf("Health() status = %q, want %q", resp["status"], "ok")
+	want := map[string]string{"status": "ok", "product": "velox", "version": "1.2.3"}
+	for key, value := range want {
+		if resp[key] != value {
+			t.Errorf("Health() %s = %q, want %q", key, resp[key], value)
+		}
 	}
 }

@@ -7,14 +7,17 @@ PASS/FAIL and saves a screenshot in <out dir>; the run stops at the first
 failure, since later scenarios build on earlier ones.
 """
 import base64
+import contextlib
 import functools
 import json
 import math
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -39,15 +42,22 @@ def call(method, path, body=None):
         raise RuntimeError(f'{method} {path}: {e.read().decode()[:400]}') from None
 
 
-def api_get(path):
+def api(method, path, body=None):
     login = json.dumps({'username': 'admin', 'password': 'secret123'}).encode()
     req = urllib.request.Request(SERVER + '/api/auth/login', data=login,
                                  headers={'Content-Type': 'application/json'})
     with urllib.request.urlopen(req, timeout=30) as r:
         token = json.load(r)['data']['access_token']
-    req = urllib.request.Request(SERVER + '/api' + path, headers={'Authorization': 'Bearer ' + token})
+    data = json.dumps(body).encode() if body is not None else None
+    req = urllib.request.Request(SERVER + '/api' + path, data=data, method=method,
+                                 headers={'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json'})
     with urllib.request.urlopen(req, timeout=30) as r:
-        return json.load(r)['data']
+        reply = r.read()
+    return json.loads(reply)['data'] if reply else None
+
+
+def api_get(path):
+    return api('GET', path)
 
 
 @functools.cache
@@ -231,19 +241,31 @@ def d1_sign_in(app):
     app.find(f"{url_field} | //a[@href='/music']", 30)
     if not app.all(url_field):
         return 'already signed in by an earlier run'
+    # The container shares the host's network: the scan lists its LAN's servers, if any.
+    app.click(by_text('Scan local network', 'button'))
+    found = "//button[.//span[starts-with(normalize-space(), 'Velox')]]"
+    app.find(f"{found} | {by_text('No Velox server found on this network.', 'p')}", 30)
+    servers = len(app.all(found))
+    app.type(url_field, SERVER)
+    app.click(by_text('Continue', 'button'))
+    connected = "//span[starts-with(normalize-space(), 'Connected ·')]"
+    app.find(connected)
+    app.click(by_text('Change', 'span'))
+    app.click(by_text('Continue', 'button'))
+    app.find(connected)
     app.click(by_text('Forgot password?', 'button'))
     app.find("//code[contains(normalize-space(), 'reset-password <username>')]")
-    app.type(url_field, SERVER)
     app.type("//input[@placeholder='Username']", 'admin')
     app.type("//input[@placeholder='Password']", 'secret123')
-    app.click(by_text('Connect & Sign In', 'button'))
+    app.click(by_text('Sign In', 'button'))
     # A new server greets its admin with the setup wizard.
     skip = by_text('Skip All', 'button')
     app.find(f"{skip} | //a[@href='/music']", 30)
     if app.all(skip):
         app.click(skip)
     app.find("//a[@href='/music']", 30)
-    return 'Forgot password? shows the command; signed in, Music is in the nav bar'
+    return (f'scan listed {servers} server(s); Continue showed Connected, Change went back; '
+            'Forgot password? shows the command; signed in, Music is in the nav bar')
 
 
 def d2_album(app):
@@ -436,8 +458,161 @@ def d13_remove(app):
     return 'menu removed one song, the album button saved it again, then removed all three'
 
 
+def player_state(app):
+    """mpv's position, duration and pause state."""
+    return app.s('POST', '/execute/async', {'script': '''
+const done = arguments[arguments.length - 1]
+window.__TAURI_INTERNALS__.invoke('player_position').then(done, (e) => done({error: String(e)}))''',
+                                             'args': []})
+
+
+def pitch():
+    """Frequency of the tone the e2e sink plays, from a second of it."""
+    raw = in_container('timeout', '1', 'parec', '-d', 'e2e.monitor', '--raw', '--format=s16le',
+                       '--channels=1', '--rate=48000', check=False)
+    samples = array('h', raw[:len(raw) // 2 * 2])
+    rises = [i for i in range(1, len(samples)) if samples[i - 1] < 0 <= samples[i]]
+    return (len(rises) - 1) * 48000 / (rises[-1] - rises[0]) if len(rises) > 1 else 0.0
+
+
+# WebDriver's codes for the arrow keys.
+RIGHT, LEFT = '\ue014', '\ue012'
+# What the app asks the server for (webapp/src/lib/capabilities.ts).
+DESKTOP_CAPS = {'video_codecs': ['h264', 'hevc', 'vp8', 'vp9', 'av1'],
+                'audio_codecs': ['aac', 'opus', 'mp3', 'flac', 'ac3', 'eac3', 'dts', 'truehd'],
+                'containers': ['mp4', 'webm', 'mkv', 'hls', 'mov'], 'prefer_direct_play': True}
+
+
+def seek_jump(app, key):
+    """Presses `key` and returns how far playback jumped, apart from the time
+    that passed: the wait for a new HLS session counts against the jump."""
+    before, start = player_state(app)['position'], time.time()
+    app.s('POST', '/actions', {'actions': [{'type': 'key', 'id': 'keys', 'actions': [
+        {'type': 'keyDown', 'value': key}, {'type': 'keyUp', 'value': key}]}]})
+    time.sleep(1.5)  # the page gathers presses for 0.8s before it seeks
+    end = time.time() + 30
+    last = player_state(app)['position']
+    while True:
+        time.sleep(1)
+        now = player_state(app)['position']
+        if 0.5 < now - last < 1.5:
+            return now - before - (time.time() - start)
+        if time.time() > end:
+            raise Fail(f'playback stalled after the seek, at {now:.1f}s')
+        last = now
+
+
+@contextlib.contextmanager
+def test_movie(seconds, *encode):
+    """A library of its own with a movie that ffmpeg makes with `encode`
+    (more inputs, then the options); yields the movie's id."""
+    work = tempfile.mkdtemp(prefix='velox-e2e-')
+    subprocess.run(['ffmpeg', '-loglevel', 'error', '-f', 'lavfi', '-i', f'testsrc2=size=320x240:rate=24:duration={seconds}',
+                    *encode, f'{work}/Velox Test Movie (2024).mkv'], check=True)
+    library = api('POST', '/libraries', {'name': 'E2E Movies', 'type': 'movies', 'paths': [work]})['id']
+    try:
+        api('POST', f'/libraries/{library}/scan')
+        end = time.time() + 60
+        while not (media := api_get(f'/media?library_id={library}')):
+            if time.time() > end:
+                raise Fail('the scan found no movie')
+            time.sleep(1)
+        yield media[0]['id']
+    finally:
+        api('DELETE', f'/libraries/{library}')
+        shutil.rmtree(work)
+
+
+def watch_from_60s(app, movie):
+    """Opens the movie saved at 60s; returns where mpv plays 2s after it starts."""
+    api('PUT', f'/profile/progress/{movie}', {'position': 60, 'completed': False})
+    app.go(f'/watch/{movie}')
+    end = time.time() + 60
+    while (state := player_state(app)).get('error') or state['paused'] or state['position'] <= 0:
+        if time.time() > end:
+            raise Fail(f'the movie did not start: {state}')
+        time.sleep(0.5)
+    time.sleep(2)
+    start = player_state(app)['position']
+    if not 58 <= start <= 70:
+        raise Fail(f'started at {start:.1f}s instead of the saved 60s')
+    return start
+
+
+def saved_position(app, movie):
+    """Waits for the page to save the position; returns it and where mpv plays."""
+    time.sleep(11)  # every 10s
+    # Saved first: the page may save again while the API call signs in.
+    saved = api_get(f'/profile/progress/{movie}')['position']
+    position = player_state(app)['position']
+    if not position - 12 <= saved <= position:
+        raise Fail(f'saved {saved:.1f}s while playing at {position:.1f}s')
+    return saved, position
+
+
+def d14_movie_audio(app):
+    # The preferred audio isn't the movie's default track, so the server offers
+    # a remux (DirectStream) that can't seek: it started at 0 instead of the
+    # saved position and froze on seeks. The app plays the file and picks the track.
+    language = api_get('/profile/preferences')['audio_language']
+    api('PUT', '/profile/preferences', {'audio_language': 'vie'})
+    try:
+        with test_movie(180, '-f', 'lavfi', '-i', 'sine=frequency=440:duration=180',
+                        '-f', 'lavfi', '-i', 'sine=frequency=660:duration=180',
+                        '-map', '0', '-map', '1', '-map', '2', '-c:v', 'libx264', '-preset', 'ultrafast', '-g', '48',
+                        '-c:a', 'aac', '-metadata:s:a:0', 'language=eng', '-metadata:s:a:1', 'language=vie',
+                        '-disposition:a:0', 'default', '-disposition:a:1', '0') as movie:
+            offer = api('POST', f'/playback/{movie}/info', DESKTOP_CAPS)['direct_url']
+            if 'pm=directstream' not in offer:
+                raise Fail(f'the server offers {offer}, not the remux this scenario is about')
+            start = watch_from_60s(app, movie)
+            hz = pitch()
+            if not 600 < hz < 720:
+                raise Fail(f'plays {hz:.0f} Hz: want the Vietnamese track (660 Hz), not the English one (440 Hz)')
+            forward, back = seek_jump(app, RIGHT), seek_jump(app, LEFT)
+            if not (3 <= forward <= 6 and -7 <= back <= -3):
+                raise Fail(f'→ jumped {forward:+.1f}s, ← {back:+.1f}s; want +5s and -5s')
+            after = pitch()
+            if not 600 < after < 720:
+                raise Fail(f'plays {after:.0f} Hz after the seeks')
+            app.shot('d14_movie_audio-player')
+            saved, position = saved_position(app, movie)
+            app.go('/')
+    finally:
+        api('PUT', '/profile/preferences', {'audio_language': language})
+    return (f'resumed at {start:.1f}s with the Vietnamese track ({hz:.0f} Hz); → {forward:+.1f}s, '
+            f'← {back:+.1f}s, still {after:.0f} Hz; saved {saved:.1f}s while at {position:.1f}s')
+
+
+def d15_movie_hls(app):
+    # MPEG-2 isn't in the app's list, so the server transcodes the movie into
+    # an HLS session that it starts at the saved position. mpv used to get a
+    # session from 0 and seek far into it while the server was still filling
+    # it. Each seek now asks for a session that starts there. Ten minutes, so
+    # the encoder doesn't reach the end during the test: the server restarts a
+    # finished session on the next request and deletes its segments.
+    with test_movie(600, '-f', 'lavfi', '-i', 'sine=frequency=440:duration=600',
+                    '-c:v', 'mpeg2video', '-q:v', '4', '-c:a', 'aac') as movie:
+        prefer = api('POST', f'/playback/{movie}/info', DESKTOP_CAPS)['prefer']
+        if prefer != 'hls':
+            raise Fail(f'the server prefers {prefer}, not the HLS transcode this scenario is about')
+        start = watch_from_60s(app, movie)
+        forward, back = seek_jump(app, RIGHT), seek_jump(app, LEFT)
+        if not (1 <= forward <= 6 and -10 <= back <= -4):
+            raise Fail(f'→ jumped {forward:+.1f}s, ← {back:+.1f}s; want +5s and -5s, less the wait for the server')
+        hz = pitch()
+        if not 400 < hz < 480:
+            raise Fail(f'plays {hz:.0f} Hz after the seeks, want 440 Hz')
+        app.shot('d15_movie_hls-player')
+        saved, position = saved_position(app, movie)
+        app.go('/')
+    return (f'resumed at {start:.1f}s; → {forward:+.1f}s, ← {back:+.1f}s (each a new session), '
+            f'{hz:.0f} Hz; saved {saved:.1f}s while at {position:.1f}s')
+
+
 SCENARIOS = [d1_sign_in, d2_album, d3_play_flac, d4_lyrics, d5_next, d6_auto_advance, d7_playlist, d8_preferences,
-             d9_download, d10_play_downloaded, d11_output, d12_offline_start, d13_remove]
+             d9_download, d10_play_downloaded, d11_output, d12_offline_start, d13_remove, d14_movie_audio,
+             d15_movie_hls]
 
 if __name__ == '__main__':
     out, wanted = sys.argv[1], sys.argv[2:]
