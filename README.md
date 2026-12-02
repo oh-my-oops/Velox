@@ -1,3 +1,5 @@
+<p align="center"><img src=".github/icon.png" width="128" alt="Velox"></p>
+
 <p align="center">
   <img src="https://img.shields.io/docker/v/doublefeel/velox?sort=semver&label=version&color=e50914" alt="Version">
   <img src="https://img.shields.io/docker/pulls/doublefeel/velox?color=e50914" alt="Docker Pulls">
