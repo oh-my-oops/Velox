@@ -259,7 +259,8 @@ func (w *Watcher) findLibraryForPath(path string) int64 {
 
 	for id, roots := range w.libraries {
 		for _, root := range roots {
-			if strings.HasPrefix(path, root) {
+			// Match whole folder names: /media must not claim /media3/a.flac.
+			if strings.HasPrefix(path, filepath.Clean(root)+string(filepath.Separator)) {
 				return id
 			}
 		}
