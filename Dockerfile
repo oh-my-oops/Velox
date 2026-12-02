@@ -50,6 +50,7 @@ FROM debian:bookworm-slim
 LABEL maintainer="thawng"
 LABEL org.opencontainers.image.title="Velox"
 LABEL org.opencontainers.image.description="Self-hosted home media server"
+LABEL org.opencontainers.image.source="https://github.com/oh-my-oops/Velox"
 
 # Runtime deps:
 #   jellyfin-ffmpeg — transcoding + media probe (via official Jellyfin APT repo)

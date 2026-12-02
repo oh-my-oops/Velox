@@ -11,6 +11,7 @@ set -euo pipefail
 # ─────────────────────────────────────────────────────────────────────
 
 DOCKER_REPO="doublefeel/velox"
+GHCR_REPO="ghcr.io/oh-my-oops/velox"
 PLATFORMS="linux/amd64,linux/arm64"
 
 # ── Colors ───────────────────────────────────────────────────────────
@@ -85,6 +86,7 @@ echo -e "  ───────────────────────
 echo -e "  Version:    ${GREEN}${NEW_VERSION}${NC}"
 echo -e "  Docker:     ${DOCKER_REPO}:${NEW_VERSION#v}"
 echo -e "              ${DOCKER_REPO}:latest"
+echo -e "              ${GHCR_REPO}:${NEW_VERSION#v} + :latest"
 echo -e "  Platforms:  ${PLATFORMS}"
 echo -e "  ─────────────────────────────"
 echo ""
@@ -127,11 +129,14 @@ done
 docker buildx imagetools create \
     --tag "${DOCKER_REPO}:${VERSION_NUM}" \
     --tag "${DOCKER_REPO}:latest" \
+    --tag "${GHCR_REPO}:${VERSION_NUM}" \
+    --tag "${GHCR_REPO}:latest" \
     "${PLAT_TAGS[@]}"
 
 echo ""
 ok "Pushed ${DOCKER_REPO}:${VERSION_NUM} (multi-arch)"
 ok "Pushed ${DOCKER_REPO}:latest (multi-arch)"
+ok "Pushed ${GHCR_REPO}:${VERSION_NUM} + :latest (multi-arch)"
 
 # ── Step 3: Push git tag ─────────────────────────────────────────────
 info "Pushing tag to remote..."
