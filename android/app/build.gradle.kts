@@ -39,7 +39,11 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = file("../keystore/velox-release.keystore")
+            // scripts/release.sh sets VELOX_KEYSTORE (absolute path): CI checkouts have no keystore.
+            storeFile = file(
+                providers.environmentVariable("VELOX_KEYSTORE").orNull
+                    ?: "../keystore/velox-release.keystore"
+            )
             storePassword = "velox2026"
             keyAlias = "velox"
             keyPassword = "velox2026"
