@@ -44,6 +44,9 @@ ssh "$MAC_HOST" "zsh -l '$mac_dir/desktop/scripts/build-mac-release.sh' $VER"
 scp "$MAC_HOST:$mac_dir/velox-desktop_${VER}_aarch64.dmg" "$OUT/"
 ssh "$MAC_HOST" "rm -rf '$mac_dir'"
 
+# The web UI and the Windows build use the host's node_modules (CI starts without them).
+pnpm install --frozen-lockfile
+
 echo "▸ Linux"
 bash desktop/scripts/build-linux.sh
 bundle=desktop/build/linux/target/release/bundle
