@@ -21,6 +21,10 @@ export default defineConfig(({ mode }) => {
       alias: {
         '@': path.resolve(__dirname, './src'),
       },
+      // packages/shared gets its own copies of its peer dependencies from pnpm.
+      // A second React breaks every hook in shared code ("reading 'useCallback'"
+      // of null), so always take the webapp's copy.
+      dedupe: ['react', 'react-dom', 'zustand', '@tanstack/react-query'],
     },
     server: {
       port: 8096,
