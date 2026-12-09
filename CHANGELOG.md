@@ -1,5 +1,38 @@
 # Changelog
 
+## v0.4.0 [2026-12-09]
+
+Apps release. Highlights: a fuller Google TV app (Movies, Series, Settings, all in Vietnamese too), videos copied from the middle of a movie now show the right time and stay in sync, and the Android and desktop apps are rebuilt on current libraries. Optional Android update.
+
+### Added
+
+- **Google TV:**
+  - Movies and Series pages: poster grids with the phone's sort orders (newest, oldest, rating, A–Z). More posters load as you scroll, and Back returns the focus to the poster you opened.
+  - Settings: who is signed in and to which server, Sign out (also how to switch server; the server stays filled in), language (the TV's, English or Vietnamese) and Check for updates.
+  - On start, the app tells you once about a newer version; a mandatory one can't be put off.
+  - Every text on the TV is in English and Vietnamese.
+  - Back from the player on a series page lands on the episode you just watched, with its progress updated.
+- **Android tablets in portrait:** Now Playing shows lyrics, up next and sound settings in place of the large cover.
+
+### Fixed
+
+- Videos played without converting (copied) and started from the middle of a movie: the sound was out of sync and the time shown was off by up to several seconds (Android, web, desktop). Needs the updated server.
+- Android: the sign-in screen fills in the server as you typed it (without "/api/").
+- Android: movie pages show the runtime from the file when the metadata has none.
+- Android: the Movies & TV tab remembers Movies or Series after the app restarts.
+- Android: the Movies and Series filters and sort orders are in Vietnamese.
+
+### Changed
+
+- Android: built with current libraries (Android Gradle Plugin 9.5, Kotlin 2.4, Compose 2026.12, Media3 1.11, Retrofit 3, OkHttp 5).
+- Desktop: Tauri 2.12. The macOS app no longer bundles the Blu-ray library.
+
+### Notes
+
+- Update the server too: the copied-video fix needs it, and it offers this version to Android users as optional.
+- **macOS:** Apple Silicon only. The app isn't notarized: on first launch, open System Settings → Privacy & Security and click "Open Anyway" (Homebrew `brew install --cask velox` does this for you).
+- Known issues: the Cast button is missing in the Android app; choosing 360p on long movies plays the original file; the bottom tab names on Android phones are still in English.
+
 ## v0.3.1 [2026-12-09]
 
 Maintenance release, mostly for the server. Highlights: the server no longer fills its disk with old video segments, users limited to some libraries no longer see traces of the others, and converted videos seek exactly. No Android changes (the APK is rebuilt with the new version number only); the desktop app gets the web fixes below.

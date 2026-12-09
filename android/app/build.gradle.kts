@@ -22,8 +22,8 @@ android {
         applicationId = "org.ohmyoops.velox"
         minSdk = 26
         targetSdk = 35
-        versionCode = 301
-        versionName = "0.3.1"
+        versionCode = 400
+        versionName = "0.4.0"
 
         vectorDrawables {
             useSupportLibrary = true
