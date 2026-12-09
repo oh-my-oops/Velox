@@ -59,11 +59,18 @@ func (s *Session) Touch() {
 	s.lastAccess = time.Now()
 }
 
-// Close terminates the ffmpeg process and waits for it to exit.
+// Close terminates the ffmpeg process, waits for it to exit and deletes the
+// session's files. The media folder stays: a new session may be about to use
+// it, and the empty folder is removed on the next start.
 func (s *Session) Close() {
 	s.restartMu.Lock()
 	defer s.restartMu.Unlock()
 	s.killFFmpeg(true)
+
+	files, _ := filepath.Glob(filepath.Join(s.OutputDir, s.Prefix()+"*"))
+	for _, f := range files {
+		_ = os.Remove(f)
+	}
 }
 
 func (s *Session) killFFmpeg(wait bool) {

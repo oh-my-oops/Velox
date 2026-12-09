@@ -28,8 +28,11 @@ type Manager struct {
 	log             *slog.Logger
 }
 
-// NewManager creates a Manager and starts background session GC.
+// NewManager creates a Manager and starts background session GC. Sessions
+// live only in memory, so files left in baseOutDir by an earlier run (crash,
+// restart) belong to no one and are deleted first.
 func NewManager(baseOutDir string, hwAccel string, enableHwTonemap bool) *Manager {
+	removeStaleOutput(baseOutDir)
 	m := &Manager{
 		sessions:        make(map[hls.SessionKey]*Session),
 		gcInterval:      1 * time.Minute,
@@ -142,6 +145,23 @@ func (m *Manager) cancelWhere(matches func(hls.SessionKey) bool) int {
 	}
 
 	return len(toClose)
+}
+
+// removeStaleOutput deletes everything under dir (the per-media folders of
+// earlier runs), keeping dir itself.
+func removeStaleOutput(dir string) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return // missing on first run
+	}
+	for _, e := range entries {
+		if err := os.RemoveAll(filepath.Join(dir, e.Name())); err != nil {
+			slog.Warn("hls v2: removing stale output", "path", e.Name(), "err", err)
+		}
+	}
+	if len(entries) > 0 {
+		slog.Info("hls v2: removed stale output from an earlier run", "entries", len(entries))
+	}
 }
 
 func (m *Manager) gcLoop() {

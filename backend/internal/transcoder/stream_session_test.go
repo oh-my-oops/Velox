@@ -114,3 +114,49 @@ func TestMonitorJobOnExit(t *testing.T) {
 		})
 	}
 }
+
+func TestCloseRemovesOnlyItsOwnFiles(t *testing.T) {
+	s := newTestSession(t)
+	other := hls.BuildPrefix(hls.SessionKey{StreamSessionID: "other", MediaID: 1, FileID: 1})
+	mine := []string{
+		hls.SegmentFilename(s.Prefix(), "video", 0),
+		s.Prefix() + "video.m3u8",
+	}
+	theirs := hls.SegmentFilename(other, "video", 0)
+	for _, name := range append(mine, theirs) {
+		if err := os.WriteFile(filepath.Join(s.OutputDir, name), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	s.Close()
+
+	for _, name := range mine {
+		if _, err := os.Stat(filepath.Join(s.OutputDir, name)); !os.IsNotExist(err) {
+			t.Errorf("%s still exists after Close", name)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(s.OutputDir, theirs)); err != nil {
+		t.Errorf("another session's file was removed: %v", err)
+	}
+}
+
+func TestNewManagerRemovesStaleOutput(t *testing.T) {
+	base := t.TempDir()
+	stale := filepath.Join(base, "1371")
+	if err := os.MkdirAll(stale, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(stale, "v2_ss_old.m4s"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	NewManager(base, "", false)
+
+	if _, err := os.Stat(stale); !os.IsNotExist(err) {
+		t.Errorf("stale folder still exists: %v", err)
+	}
+	if _, err := os.Stat(base); err != nil {
+		t.Errorf("base folder removed: %v", err)
+	}
+}
