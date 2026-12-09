@@ -21,6 +21,7 @@ set -euo pipefail
 #
 # Files outside git that the build needs (override with env vars):
 #   VELOX_KEYSTORE  release keystore, default ~/.config/velox/velox-release.keystore
+#   VELOX_KEYSTORE_PASSWORD  its password, else read from ~/.config/velox/keystore.env
 #   ANDROID_HOME    Android SDK, default ~/Android/Sdk (android/local.properties wins)
 #   Docker Desktop running and logged in to Docker Hub + ghcr.io
 # ─────────────────────────────────────────────────────────────────────
@@ -76,8 +77,13 @@ fi
 cd "$(git rev-parse --show-toplevel)" || fail "not a git repository"
 
 # Files outside git that the APK build needs (a CI checkout does not have them).
-# android/app/build.gradle.kts reads VELOX_KEYSTORE.
+# android/app/build.gradle.kts reads VELOX_KEYSTORE and VELOX_KEYSTORE_PASSWORD.
 export VELOX_KEYSTORE="${VELOX_KEYSTORE:-$HOME/.config/velox/velox-release.keystore}"
+if [[ -z "${VELOX_KEYSTORE_PASSWORD:-}" && -f "$HOME/.config/velox/keystore.env" ]]; then
+    # shellcheck disable=SC1091
+    source "$HOME/.config/velox/keystore.env"
+fi
+export VELOX_KEYSTORE_PASSWORD="${VELOX_KEYSTORE_PASSWORD:-}"
 export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"
 
 # Files that carry the app version (what the manual "bump to vX.Y.Z" commits change).
@@ -136,6 +142,8 @@ if (( FROM_TAG )); then
         [[ "$v" == "${BUMP#v}" ]] || fail "$f says version $v but the tag is $BUMP (make tags with --tag-only)"
     done <<< "$FILE_VERSIONS"
     [[ -f "$VELOX_KEYSTORE" ]] || fail "Release keystore not found: $VELOX_KEYSTORE (set VELOX_KEYSTORE)"
+    [[ -n "$VELOX_KEYSTORE_PASSWORD" ]] \
+        || fail "Keystore password missing: set VELOX_KEYSTORE_PASSWORD or write it to ~/.config/velox/keystore.env"
     [[ -d "$ANDROID_HOME" || -f android/local.properties ]] || fail "Android SDK not found: $ANDROID_HOME (set ANDROID_HOME)"
 fi
 

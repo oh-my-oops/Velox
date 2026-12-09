@@ -44,9 +44,12 @@ android {
                 providers.environmentVariable("VELOX_KEYSTORE").orNull
                     ?: "../keystore/velox-release.keystore"
             )
-            storePassword = "velox2026"
+            // PKCS12: the key uses the store password. scripts/release.sh loads it from
+            // ~/.config/velox/keystore.env; it is never committed.
+            val password = providers.environmentVariable("VELOX_KEYSTORE_PASSWORD").orNull
+            storePassword = password
             keyAlias = "velox"
-            keyPassword = "velox2026"
+            keyPassword = password
         }
     }
 
