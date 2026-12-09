@@ -11,3 +11,5 @@ packages:
 overrides:
   wrap-ansi: 7.0.0
   string-width: 4.2.3
+  # One copy for the app and the plugins, matching the tauri crate's minor version.
+  '@tauri-apps/api': ~2.12.5
