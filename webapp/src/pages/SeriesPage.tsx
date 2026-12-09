@@ -74,7 +74,7 @@ export default function SeriesPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="sr-only text-3xl font-bold text-white lg:not-sr-only">
-            {t('library.tvshows')}
+            {t('library.series')}
           </h1>
           <MoviesTvSwitch current="series" />
           <p className="text-gray-400">

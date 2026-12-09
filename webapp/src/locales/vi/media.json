@@ -56,7 +56,8 @@
     "noMoviesMatch": "Không có phim nào khớp bộ lọc.",
     "noMovies": "Thư viện chưa có phim nào.",
     "noSeriesMatch": "Không có phim bộ nào khớp bộ lọc.",
-    "noSeries": "Thư viện chưa có phim bộ nào."
+    "noSeries": "Thư viện chưa có phim bộ nào.",
+    "series": "Phim bộ"
   },
   "detail": {
     "overview": "Tóm tắt",

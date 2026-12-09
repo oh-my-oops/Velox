@@ -58,7 +58,8 @@
     "noMoviesMatch": "No movies match your filters.",
     "noMovies": "No movies in your library yet.",
     "noSeriesMatch": "No series match your filters.",
-    "noSeries": "No series in your library yet."
+    "noSeries": "No series in your library yet.",
+    "series": "Series"
   },
   "detail": {
     "overview": "Overview",
