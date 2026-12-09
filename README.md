@@ -4,7 +4,7 @@
   <img src="https://img.shields.io/docker/v/doublefeel/velox?sort=semver&label=version&color=e50914" alt="Version">
   <img src="https://img.shields.io/docker/pulls/doublefeel/velox?color=e50914" alt="Docker Pulls">
   <img src="https://img.shields.io/docker/image-size/doublefeel/velox/latest?color=e50914" alt="Image Size">
-  <img src="https://img.shields.io/github/license/doublefeel/velox?color=e50914" alt="License">
+  <img src="https://img.shields.io/github/license/oh-my-oops/Velox?color=e50914" alt="License">
 </p>
 
 <h1 align="center">Velox</h1>
@@ -118,6 +118,15 @@ docker run -d \
 
 Open `http://localhost:8096` and create your admin account.
 
+The same image is on GitHub Container Registry: `ghcr.io/oh-my-oops/velox:latest`.
+
+### Apps
+
+Download from [GitHub Releases](https://github.com/oh-my-oops/Velox/releases):
+
+- **Android** (phone, tablet, Google TV): `velox-v<version>.apk`, package `org.ohmyoops.velox`. Since v0.3.0 the package name is new, so an older Velox app stays installed next to it; remove the old one by hand.
+- **Desktop** (`velox-desktop…`): `.dmg` (macOS, Apple Silicon), `.AppImage` / `.deb` / `.rpm` (Linux), `_x64-setup.exe` (Windows). On macOS also `brew install --cask oh-my-oops/tap/velox`.
+
 ### Forgot your password?
 
 An admin can set a new password for any other user: Settings → Users → Edit → New Password. That user is signed out on every device.
@@ -212,9 +221,9 @@ services:
 | Frontend | React 19, TypeScript, Vite 8, TailwindCSS 4 |
 | Android App | Kotlin, Jetpack Compose, Dagger Hilt, Media3 (ExoPlayer) |
 | Backend | Go 1.26, stdlib `net/http` (Go 1.22+ routing) |
-| Database | SQLite (WAL mode, 27 migrations) |
-| Transcoding | FFmpeg 8.0 with HW acceleration |
-| Container | Alpine 3.21, nginx, tini, multi-stage Docker build |
+| Database | SQLite (WAL mode, versioned migrations) |
+| Transcoding | Jellyfin FFmpeg 8 with HW acceleration |
+| Container | Debian bookworm-slim, nginx, tini, multi-stage Docker build |
 
 ---
 
