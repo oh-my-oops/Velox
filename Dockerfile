@@ -4,9 +4,9 @@
 # ============================================================
 
 # ----- Stage 1: Frontend build -----
-FROM node:22-bullseye-slim AS frontend
+FROM node:22-bookworm-slim AS frontend
 
-RUN corepack enable && corepack prepare pnpm@latest --activate
+RUN corepack enable && corepack prepare pnpm@11.29.0 --activate
 
 WORKDIR /build
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
@@ -22,12 +22,13 @@ RUN cd webapp && pnpm run build
 
 
 # ----- Stage 2: Backend build -----
-FROM golang:1.24-bookworm AS backend
+FROM golang:1.26-bookworm AS backend
 
 # CGO required for mattn/go-sqlite3
 RUN apt-get update && apt-get install -y --no-install-recommends gcc libc-dev
 
-# go.mod requires 1.26 — let Go auto-download the right toolchain
+# The image already has the Go version go.mod asks for; a newer go.mod
+# still builds because Go then downloads that toolchain.
 ENV GOTOOLCHAIN=auto
 
 WORKDIR /build/backend
@@ -80,14 +81,14 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     tini \
     sqlite3
 
-# Install jellyfin-ffmpeg7 directly from Jellyfin's official repository
+# Install jellyfin-ffmpeg8 directly from Jellyfin's official repository
 RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
     mkdir -p /etc/apt/keyrings && \
     curl -fsSL https://repo.jellyfin.org/jellyfin_team.gpg.key | gpg --dearmor -o /etc/apt/keyrings/jellyfin.gpg && \
     echo "deb [arch=$( dpkg --print-architecture ) signed-by=/etc/apt/keyrings/jellyfin.gpg] https://repo.jellyfin.org/debian bookworm main" | tee /etc/apt/sources.list.d/jellyfin.list && \
     apt-get update && \
-    apt-get install -y --no-install-recommends jellyfin-ffmpeg7 && \
+    apt-get install -y --no-install-recommends jellyfin-ffmpeg8 && \
     apt-get remove -y gnupg && \
     apt-get autoremove -y
 
