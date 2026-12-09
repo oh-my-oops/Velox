@@ -710,8 +710,8 @@ class PlayerViewModel @Inject constructor(
             // starts the session at the resume point instead.
             val hlsStartMs = if (isHls && resumePosition > HLS_SERVER_SEEK_MIN_MS) resumePosition else 0L
             // The player counts from the start of the session's first segment, as hls.js does on the web.
-            // When the server copies the video, that segment starts at the keyframe before, so positions
-            // can be off by up to a keyframe interval there.
+            // When the server copies the video, that segment starts at the keyframe before; the playlist
+            // says where, and PlaybackManager moves the offset there once it has loaded.
             val offsetMs = hlsStartMs / HLS_SEGMENT_MS * HLS_SEGMENT_MS
             currentSourceUrl = url
             if (currentPlaybackSource == "direct") {

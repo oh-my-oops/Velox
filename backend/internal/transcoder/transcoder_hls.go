@@ -624,6 +624,13 @@ func StartHLSV2Encoder(ctx context.Context, opts V2EncoderOpts) (*exec.Cmd, erro
 	}
 
 	if startOffset > 0 {
+		if opts.VideoCopy {
+			// A copied video can only start at the keyframe before the seek point. Without
+			// this the audio would start at the seek point itself, and ExoPlayer takes its
+			// time zero from whichever rendition loads first, so its position jumped by up
+			// to a keyframe interval between seeks.
+			args = append(args, "-noaccurate_seek")
+		}
 		args = append(args, "-ss", fmt.Sprintf("%.3f", startOffset))
 	}
 	args = append(args, "-i", opts.InputPath)
@@ -685,11 +692,10 @@ func StartHLSV2Encoder(ctx context.Context, opts V2EncoderOpts) (*exec.Cmd, erro
 		args = append(args, "-force_key_frames:0", fmt.Sprintf("expr:gte(t,n_forced*%v)", opts.SegLength))
 	}
 
-	// A copied video starts at the keyframe before the seek point and its audio at the
-	// seek point itself. By default the fMP4 muxer writes tfdt=0 and keeps the real
-	// start in an edit list, which ExoPlayer ignores: Android then played the audio
-	// up to one keyframe interval ahead of the picture. frag_discont writes the real
-	// timestamps into tfdt.
+	// A copied video starts at the keyframe before the seek point. By default the fMP4
+	// muxer writes tfdt=0 and keeps the real start in an edit list, which ExoPlayer
+	// ignores: Android then played the audio up to one keyframe interval off the
+	// picture. frag_discont writes the real timestamps into tfdt.
 	var audioSegmentOpts []string
 	if opts.VideoCopy {
 		audioSegmentOpts = []string{"-hls_segment_options", "movflags=+frag_discont"}

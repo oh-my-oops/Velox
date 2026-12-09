@@ -13,6 +13,7 @@ import androidx.media3.common.Timeline
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.hls.HlsManifest
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.velox.app.domain.repository.MediaRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -69,6 +70,11 @@ class PlaybackManager @Inject constructor(
     // started mid-movie: the player counts from the session's start.
     private var positionOffsetMs = 0L
 
+    // Set by prepare() until the first HLS playlist with segments says where the session really
+    // starts (applySessionStart), with the movie position prepare() was asked to start at.
+    private var awaitingSessionStart = false
+    private var requestedMoviePositionMs = 0L
+
     private val runtimeListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             _state.update { it.copy(isPlaying = isPlaying) }
@@ -90,6 +96,10 @@ class PlaybackManager @Inject constructor(
             reason: Int,
         ) {
             _state.update { it.copy(currentPosition = newPosition.positionMs) }
+        }
+
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            if (awaitingSessionStart) applySessionStart()
         }
 
         override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
@@ -229,6 +239,8 @@ class PlaybackManager @Inject constructor(
         currentMediaId = mediaId
         this.positionOffsetMs = positionOffsetMs
         this.durationMs = durationMs
+        awaitingSessionStart = true
+        requestedMoviePositionMs = positionOffsetMs + resumePosition
         val authenticatedUrl = appendApiKey(url, apiKey)
         player.setMediaSource(buildMediaSource(mediaId, authenticatedUrl, metadata))
         if (resumePosition > 0) {
@@ -290,6 +302,39 @@ class PlaybackManager @Inject constructor(
         player.seekTo((positionMs - positionOffsetMs - windowStartMs(player)).coerceAtLeast(0L))
     }
 
+    /**
+     * A copied video can only be cut at its keyframes, so an HLS session the server starts mid-movie
+     * begins at the keyframe before the segment asked for. The server names that time in the video
+     * playlist; the player's 0 is there. Re-seeks to the asked position once it is known.
+     */
+    private fun applySessionStart() {
+        val player = playerInternal ?: return
+        val playlist = (player.currentManifest as? HlsManifest)?.mediaPlaylist
+        if (playlist == null) {
+            // Not HLS: nothing to wait for. HLS: the playlist hasn't loaded yet. Until a source
+            // has loaded, the timeline is a placeholder with no manifest, whatever the source.
+            val timeline = player.currentTimeline
+            if (!timeline.isEmpty && !timeline.getWindow(player.currentMediaItemIndex, window).isPlaceholder &&
+                player.currentManifest !is HlsManifest
+            ) {
+                awaitingSessionStart = false
+            }
+            return
+        }
+        val startMs = playlist.tags.firstNotNullOfOrNull { tag ->
+            tag.removePrefix(SESSION_START_TAG).takeIf { it != tag }?.toDoubleOrNull()
+        }?.let { (it * 1000).toLong() }
+        // An empty first playlist (the server still encoding) may come without the tag.
+        if (startMs == null && playlist.segments.isEmpty()) return
+        awaitingSessionStart = false
+        if (startMs == null) return
+        val newOffset = startMs - windowStartMs(player)
+        if (newOffset == positionOffsetMs) return
+        Timber.d("HLS session starts at %d ms, not %d", newOffset, positionOffsetMs)
+        positionOffsetMs = newOffset
+        if (requestedMoviePositionMs > newOffset) seekToMovie(requestedMoviePositionMs)
+    }
+
     // Where the window starts in its period. Not 0 once an HLS playlist dropped its first segments,
     // which happens when the server restarts its encoder: the period still counts from the start.
     private fun windowStartMs(player: Player): Long {
@@ -316,6 +361,7 @@ class PlaybackManager @Inject constructor(
         uiListeners.clear()
         currentMediaId = null
         positionOffsetMs = 0L
+        awaitingSessionStart = false
         durationMs = 0L
         _state.value = PlaybackRuntimeState()
         stopPlaybackService()
@@ -371,5 +417,6 @@ class PlaybackManager @Inject constructor(
 
     companion object {
         private const val SEEK_INCREMENT_MS = 10_000L
+        private const val SESSION_START_TAG = "#EXT-X-VELOX-SESSION-START:"
     }
 }

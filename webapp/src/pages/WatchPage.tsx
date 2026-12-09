@@ -1197,13 +1197,16 @@ export default function WatchPage() {
         const playlistDur = data.details?.totalduration ?? 0
         const playlistEdge = data.details?.edge ?? playlistDur
         hlsPlaylistLiveRef.current = data.details?.live ?? false
-        hlsSeekableEndRef.current = sessionOffset + playlistEdge
         const startTag = data.details?.fragments?.[0]?.tagList.find(
           (tag) => tag[0] === 'EXT-X-VELOX-SESSION-START',
         )
         if (startTag?.[1] && hlsSessionStartRef.current === null) {
           hlsSessionStartRef.current = Number(startTag[1])
         }
+        // The playlist starts where the session does: for a copied video, at the keyframe
+        // before the asked position, which the server names.
+        const playlistStart = hlsSessionStartRef.current ?? sessionOffset
+        hlsSeekableEndRef.current = playlistStart + playlistEdge
         log.debug(
           `LEVEL_LOADED — playlistDur=${playlistDur.toFixed(2)}s, edge=${playlistEdge.toFixed(2)}s, live=${data.details?.live}, fragments=${data.details?.fragments?.length ?? 0}`,
         )
@@ -1211,7 +1214,7 @@ export default function WatchPage() {
         // encoded so far. Use playback info duration (from ffprobe) if it's larger
         // so the player always shows the correct total duration.
         const knownDur = playbackInfo?.duration ?? 0
-        const trueDur = Math.max(knownDur, sessionOffset + playlistDur)
+        const trueDur = Math.max(knownDur, playlistStart + playlistDur)
         if (trueDur > 0) setDuration(trueDur)
       })
       hls.on(Hls.Events.LEVEL_SWITCHED, (_e, data) => {

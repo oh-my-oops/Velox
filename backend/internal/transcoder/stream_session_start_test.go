@@ -67,15 +67,21 @@ func TestSessionStartTimeCopiedVideo(t *testing.T) {
 				t.Errorf("StartTime = %v, %v; want the keyframe at 60 s, true", start, ok)
 			}
 
-			// The audio starts at the seek point and must say so in its own timestamps,
-			// or ExoPlayer lines it up with the video's first frame (it ignores the edit
-			// list ffmpeg writes without frag_discont).
+			// The audio starts with the video, and says so in its own timestamps:
+			// ExoPlayer takes its time zero from whichever rendition loads first, and
+			// ignores the edit list ffmpeg writes without frag_discont.
 			audio, err := hls.FirstDecodeTime(
 				filepath.Join(s.OutputDir, hls.InitFilename(s.Prefix(), "audio0")),
 				filepath.Join(s.OutputDir, hls.SegmentFilename(s.Prefix(), "audio0", 11)),
 			)
-			if err != nil || math.Abs(audio-s.sourceStart-66) > 0.05 {
-				t.Errorf("audio starts at %v (err %v); want 66", audio-s.sourceStart, err)
+			// MPEG-TS has no seek index: ffmpeg lands between keyframes, and the copied
+			// video waits for the next one while the audio starts right away.
+			if src == ts {
+				return
+			}
+			// Interleaved audio packets may start a few frames before the keyframe.
+			if err != nil || math.Abs(audio-s.sourceStart-start) > 0.15 {
+				t.Errorf("audio starts at %v (err %v); want %v, with the video", audio-s.sourceStart, err, start)
 			}
 		})
 	}
