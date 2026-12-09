@@ -111,13 +111,15 @@ class App:
 
     def click(self, xpath, timeout=20):
         el = self.find(xpath, timeout)
-        # Wait until it stops moving: the full-screen player slides up.
+        # Wait until it stops moving: the full-screen player slides up. Software rendering
+        # can hold the slide's first frame (off-screen) for about 0.3 s, so the element
+        # must stay put for 0.5 s.
         rect = self.s('GET', f'/element/{el}/rect')
-        while True:
+        still = 0
+        while still < 5:
             time.sleep(0.1)
             now = self.s('GET', f'/element/{el}/rect')
-            if now == rect:
-                break
+            still = still + 1 if now == rect else 0
             rect = now
         self.s('POST', f'/element/{el}/click', {})
 

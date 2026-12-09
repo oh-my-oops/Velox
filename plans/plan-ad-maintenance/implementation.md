@@ -25,9 +25,10 @@
   - ✅ 3.2 Google TV (9711233): menu thêm Phim lẻ/Phim bộ/Cài đặt (mở trang thì focus ở đúng mục của nó); Cài đặt có đăng xuất (= đổi server), ngôn ngữ (lưu riêng cho TV, đăng xuất không mất), kiểm tra cập nhật; mở app báo bản mới (mỗi bản 1 lần, bản bắt buộc không tắt được); mọi chữ TV có tiếng Việt; quay lại từ trình phát focus về tập vừa xem. T01–T14 qua trên emulator. Để lại: vài chỗ focus nhỏ (lưới phim bấm phải ở poster cuối nhảy lên nút sắp xếp, menu trình phát mở ở "Tắt"), nhãn "Original" của server chưa dịch, Home điện thoại còn "Nm remaining".
   - ✅ 3.1 nâng thư viện Android (9bfff58…e150cfe): AGP 9.5, Gradle 9.9, Kotlin 2.4, KSP2, Hilt 2.61, Compose BOM 2026.12 (Material3 1.5), TV 1.1, Media3 1.11, Cast 23, Retrofit 3, OkHttp 5, compileSdk 37.1 (targetSdk giữ 35). Build, test, lint, detekt, R8 qua; APK release ký đúng chứng chỉ. Coil giữ 2 (Coil 3 phải viết lại phần tải ảnh). J01–J23, T01–T10 và bản release (R8) qua trên emulator. Lỗi cũ thấy khi test (có cả trước khi nâng): app không có nút Cast (thiếu Cast options provider), chọn 360p trên phim dài vẫn phát file gốc, tên tab dưới cùng chưa dịch.
 - 🚧 Đợt 4:
-  - ✅ 4.1 Tauri 2.12.7 (3896f2a): click + D1–D15 qua. D4 chập chờn cả ở 0.3.1 (bấm khi trình phát còn trượt lên; đã sửa `e2e.py`, chưa commit); D15 hỏng do server test chọn VAAPI trên PC này (chạy với `VELOX_HW_ACCEL=none` thì qua).
-  - 🚧 4.3 (chưa commit): `scripts/release-desktop.sh` + job `desktop` trong `release.yml`; Mac qua SSH (`MAC_HOST` trong `~/.config/velox/release.env`). Chưa chạy thử: Mac tắt.
-  - ⏳ 4.2: `bundle-mac-libs.sh` đã tự tìm thư viện `@rpath` trong Homebrew và báo lỗi nếu thiếu; vẫn cần build lại libmpv Mac không có libbluray.
+  - ✅ 4.1 Tauri 2.12.7 (3896f2a): click + D1–D15 qua. D4 chập chờn cả ở 0.3.1 (bấm khi trình phát còn trượt lên); đã sửa `e2e.py`, D1–D15 qua 3 lần liền; D15 hỏng do server test chọn VAAPI trên PC này (chạy với `VELOX_HW_ACCEL=none` thì qua).
+  - ✅ 4.3 (ce492aa): `scripts/release-desktop.sh` + job `desktop` trong `release.yml`; Mac qua SSH (`MAC_HOST` trong `~/.config/velox/release.env`). Phần Mac đã chạy thử từ HEAD: ra dmg, không phải vá tay.
+  - ✅ 4.2: libmpv Mac build lại không có libbluray (libass build lại cho libunibreak 8), kèm bản sao 36 thư viện Homebrew nó cần trong `libmpv/lib` (Homebrew đổi phiên bản cũng không hỏng). App trong dmg: 37 thư viện, không thiếu `@rpath` nào, libmpv nạp + khởi động được, chữ ký hợp lệ.
+  - ✅ 4.4: cask trong tap đã có đường dẫn `org.ohmyoops.velox.desktop` từ 0.3.0, không cần sửa.
 
 **Hiện trạng NAS lúc rà:** v0.3.0, CPU 0,1%, RAM ~100 MB, 0 lỗi trong 24 giờ. `data/` 19 GB, trong đó `data/hls` 15,7 GB toàn file cũ (tháng 4 → 21/10).
 
