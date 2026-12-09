@@ -11,7 +11,7 @@ import (
 	"github.com/oh-my-oops/velox/internal/logger"
 )
 
-const version = "velox v0.4.0"
+const version = "velox v0.4.1"
 
 // musicUserAgent identifies Velox to the online music services (MusicBrainz,
 // LRCLIB…), which ask for an app name, version and contact URL.

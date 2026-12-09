@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.4.1 [2026-12-10]
+
+Server fix release: automatic subtitle translation works again. Optional Android update (the app only gets one new error message).
+
+### Fixed
+
+- Automatic subtitle translation (the job that runs every 6 hours) failed on many movies:
+  - It picked Blu-ray picture subtitles (PGS) as the source. Those are images, not text, so they can't be translated. They are now skipped, and movies that only have picture subtitles are left alone (this also stops the server from asking Fshare for those files every run).
+  - `.ass`, `.ssa` and `.vtt` subtitle files failed with "no subtitle cues found". They are now converted to SRT before translating.
+  - Subtitles tagged `vie`/`eng` didn't count as Vietnamese/English, so movies that already had Vietnamese subtitles got translated again, and English wasn't always used as the source.
+- Translating a picture subtitle by hand now says "Image-based subtitles cannot be translated" (`SUBTITLE:10013`) instead of a generic failure.
+
+### Notes
+
+- Update the server: the fix is on the server side.
+
 ## v0.4.0 [2026-12-09]
 
 Apps release. Highlights: a fuller Google TV app (Movies, Series, Settings, all in Vietnamese too), videos copied from the middle of a movie now show the right time and stay in sync, and the Android and desktop apps are rebuilt on current libraries. Optional Android update.
