@@ -685,6 +685,16 @@ func StartHLSV2Encoder(ctx context.Context, opts V2EncoderOpts) (*exec.Cmd, erro
 		args = append(args, "-force_key_frames:0", fmt.Sprintf("expr:gte(t,n_forced*%v)", opts.SegLength))
 	}
 
+	// A copied video starts at the keyframe before the seek point and its audio at the
+	// seek point itself. By default the fMP4 muxer writes tfdt=0 and keeps the real
+	// start in an edit list, which ExoPlayer ignores: Android then played the audio
+	// up to one keyframe interval ahead of the picture. frag_discont writes the real
+	// timestamps into tfdt.
+	var audioSegmentOpts []string
+	if opts.VideoCopy {
+		audioSegmentOpts = []string{"-hls_segment_options", "movflags=+frag_discont"}
+	}
+
 	var videoHLSArgs []string
 	if opts.VideoCopy {
 		videoHLSArgs = []string{
@@ -692,6 +702,7 @@ func StartHLSV2Encoder(ctx context.Context, opts V2EncoderOpts) (*exec.Cmd, erro
 			"-muxdelay", "0", "-muxpreload", "0",
 			"-f", "hls", "-max_delay", "5000000",
 			"-hls_segment_type", "fmp4",
+			"-hls_segment_options", "movflags=+frag_discont",
 			"-hls_fmp4_init_filename", opts.Prefix + "video_-1.mp4",
 			"-hls_time", fmt.Sprintf("%v", opts.SegLength),
 			"-hls_list_size", "0", "-hls_playlist_type", "event",
@@ -720,6 +731,9 @@ func StartHLSV2Encoder(ctx context.Context, opts V2EncoderOpts) (*exec.Cmd, erro
 			"-c:a", "aac", "-b:a", "192k", "-ac", "2",
 			"-af", "aresample=async=1",
 			"-f", "hls", "-hls_segment_type", "fmp4",
+		)
+		args = append(args, audioSegmentOpts...)
+		args = append(args,
 			"-hls_fmp4_init_filename", fmt.Sprintf("%saudio%d_-1.mp4", opts.Prefix, i),
 			"-hls_time", fmt.Sprintf("%v", opts.SegLength),
 			"-hls_list_size", "0", "-hls_playlist_type", "event",

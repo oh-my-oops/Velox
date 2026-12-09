@@ -412,7 +412,7 @@ func (h *StreamHandler) serveV2HLSMedia(w http.ResponseWriter, r *http.Request) 
 		// Read before the snapshot: a finished session has read ffmpeg's last segments.
 		finished := sess.Finished()
 		snapshot := sess.GetExtinfSnapshot(kind)
-		playlist := hls.RenderMediaPlaylist(hls.RenderOpts{
+		opts := hls.RenderOpts{
 			ExtinfMap:       snapshot,
 			SessionStartSeg: startSeg,
 			TotalDuration:   mf.Duration,
@@ -420,7 +420,13 @@ func (h *StreamHandler) serveV2HLSMedia(w http.ResponseWriter, r *http.Request) 
 			Prefix:          sess.Prefix(),
 			Kind:            kind,
 			Finished:        finished,
-		})
+		}
+		// Players align audio to the video's timestamps, so only the video playlist says
+		// where the session starts.
+		if kind == "video" {
+			opts.StartTime, opts.HasStartTime = sess.StartTime(r.Context())
+		}
+		playlist := hls.RenderMediaPlaylist(opts)
 
 		playlistBytes := rewriteHLSPlaylist([]byte(playlist), r.URL.Query())
 

@@ -72,7 +72,15 @@ type RenderOpts struct {
 	// Finished: ffmpeg has exited after writing every segment. A copied video is cut at
 	// its keyframes, so it may end with fewer segments than TotalDuration / SegLength.
 	Finished bool
+	// StartTime, when HasStartTime, is where the first segment starts on the movie's
+	// timeline (seconds). Written as SessionStartTag for players that count positions
+	// from the playlist instead of from the media timestamps (ExoPlayer).
+	StartTime    float64
+	HasStartTime bool
 }
+
+// SessionStartTag carries RenderOpts.StartTime. Players ignore tags they don't know.
+const SessionStartTag = "#EXT-X-VELOX-SESSION-START:"
 
 // RenderMediaPlaylist generates an EVENT or VOD playlist depending on playback state.
 func RenderMediaPlaylist(opts RenderOpts) string {
@@ -94,6 +102,10 @@ func RenderMediaPlaylist(opts RenderOpts) string {
 	fmt.Fprintf(&sb, "#EXT-X-MEDIA-SEQUENCE:%d\n", opts.SessionStartSeg)
 	sb.WriteString("#EXT-X-START:TIME-OFFSET=0\n") // Prevent HLS.js from auto-seeking to Live Edge
 	fmt.Fprintf(&sb, "#EXT-X-MAP:URI=\"%s\"\n", InitFilename(opts.Prefix, opts.Kind))
+	// After EXT-X-MAP: hls.js files the tags before it under the init segment.
+	if opts.HasStartTime {
+		fmt.Fprintf(&sb, "%s%.3f\n", SessionStartTag, opts.StartTime)
+	}
 
 	// Find the longest contiguous range starting from SessionStartSeg
 	contiguousEnd := opts.SessionStartSeg - 1

@@ -187,3 +187,22 @@ func TestRenderMediaPlaylist_GapAvoidance(t *testing.T) {
 		t.Error("Should render up to segment 2")
 	}
 }
+
+func TestRenderMediaPlaylist_SessionStart(t *testing.T) {
+	opts := RenderOpts{
+		ExtinfMap:       map[int]float64{11: 10.0},
+		SessionStartSeg: 11,
+		TotalDuration:   120,
+		SegLength:       6.0,
+		Prefix:          "pre_",
+		Kind:            "video",
+	}
+	if res := RenderMediaPlaylist(opts); strings.Contains(res, SessionStartTag) {
+		t.Errorf("tag written without a start time:\n%s", res)
+	}
+
+	opts.StartTime, opts.HasStartTime = 60, true
+	if res := RenderMediaPlaylist(opts); !strings.Contains(res, SessionStartTag+"60.000\n") {
+		t.Errorf("missing %s60.000:\n%s", SessionStartTag, res)
+	}
+}

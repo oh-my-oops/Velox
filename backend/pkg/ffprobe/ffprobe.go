@@ -285,6 +285,25 @@ func ProbeWithContext(ctx context.Context, path string) (*ProbeResult, error) {
 
 var hdrFilenamePattern = regexp.MustCompile(`(?i)(^|[^a-z0-9])(dovi|dv|hdr10\+|hdr10|hdr|pq)([^a-z0-9]|$)`)
 
+// FormatStartTime returns the container's start_time in seconds: the timestamp
+// of the file's first frame, which positions in the file count from.
+func FormatStartTime(ctx context.Context, path string) (float64, error) {
+	out, err := exec.CommandContext(ctx, ffmpegbin.FFprobe(),
+		"-v", "error",
+		"-show_entries", "format=start_time",
+		"-of", "csv=p=0",
+		path,
+	).Output()
+	if err != nil {
+		return 0, fmt.Errorf("ffprobe start_time: %w", err)
+	}
+	s := strings.TrimSpace(string(out))
+	if s == "" || s == "N/A" {
+		return 0, nil
+	}
+	return strconv.ParseFloat(s, 64)
+}
+
 // IsHDRLike returns true when the source appears to be HDR or Dolby Vision.
 // Some WEB-DL/DoVi files omit standard color_transfer metadata, so we also
 // inspect ffprobe side data and finally fall back to conservative filename hints.

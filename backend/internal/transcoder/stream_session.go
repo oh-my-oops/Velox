@@ -13,6 +13,7 @@ import (
 
 	"github.com/oh-my-oops/velox/internal/hls"
 	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/pkg/ffprobe"
 )
 
 // Session manages a single viewer's HLS V2 streaming session.
@@ -45,6 +46,62 @@ type Session struct {
 	lastRequested int
 
 	restartMu sync.Mutex
+
+	// startTime caches StartTime for the encoder run that began at startTimeSeg.
+	startTimeSeg int
+	startTimeOK  bool
+	startTime    float64
+	// sourceStart is the input's start_time, probed once.
+	sourceStartOnce sync.Once
+	sourceStart     float64
+}
+
+// StartTime returns where the session's first video segment really starts on the
+// movie's timeline, in seconds. A transcoded segment N starts at N*SegLength, but
+// a copied video can only be cut at its keyframes, so ffmpeg starts at the
+// keyframe before and the first segment starts up to one keyframe interval early.
+// ok is false until that segment is on disk.
+func (s *Session) StartTime(ctx context.Context) (start float64, ok bool) {
+	s.mu.Lock()
+	seg := s.startSegment
+	if s.startTimeOK && s.startTimeSeg == seg {
+		start = s.startTime
+		s.mu.Unlock()
+		return start, true
+	}
+	s.mu.Unlock()
+
+	if !s.Key.VideoCopy {
+		return float64(seg) * s.SegLength, true
+	}
+	prefix := s.Prefix()
+	firstPTS, err := hls.FirstDecodeTime(
+		filepath.Join(s.OutputDir, hls.InitFilename(prefix, "video")),
+		filepath.Join(s.OutputDir, hls.SegmentFilename(prefix, "video", seg)),
+	)
+	if err != nil {
+		return 0, false
+	}
+	// -copyts keeps the file's timestamps, which count from its start_time.
+	s.sourceStartOnce.Do(func() {
+		input, err := s.InputResolver()
+		if err != nil {
+			return
+		}
+		probeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		if v, err := ffprobe.FormatStartTime(probeCtx, input); err == nil {
+			s.sourceStart = v
+		}
+	})
+	start = max(firstPTS-s.sourceStart, 0)
+
+	s.mu.Lock()
+	if s.startSegment == seg {
+		s.startTimeSeg, s.startTime, s.startTimeOK = seg, start, true
+	}
+	s.mu.Unlock()
+	return start, true
 }
 
 // Prefix returns the filename prefix used for all HLS output files in this session.

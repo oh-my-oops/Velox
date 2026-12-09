@@ -121,6 +121,10 @@ export default function WatchPage() {
   const hlsPlaylistLiveRef = useRef(false)
   const hlsSeekableEndRef = useRef(0)
   const streamSourceOffsetRef = useRef(0)
+  // Where the HLS session's first segment starts on the movie's timeline, from the
+  // server's #EXT-X-VELOX-SESSION-START tag. A copied video starts at the keyframe
+  // before the requested segment, so this can be earlier than the segment's slot.
+  const hlsSessionStartRef = useRef<number | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const progressBarRef = useRef<HTMLDivElement>(null)
   const seasonCarouselRef = useRef<HTMLDivElement>(null)
@@ -693,8 +697,7 @@ export default function WatchPage() {
     // HLS tier has audio guaranteed AAC by backend transcode → no need to check.
     if (playbackSource !== 'direct' && playbackSource !== 'pretranscode') return
     const v = videoRef.current as
-      | (HTMLVideoElement & { webkitAudioDecodedByteCount?: number })
-      | null
+      (HTMLVideoElement & { webkitAudioDecodedByteCount?: number }) | null
     if (!v) return
     if (v.webkitAudioDecodedByteCount === undefined) {
       log.debug('webkitAudioDecodedByteCount unsupported — skip silent-audio detector')
@@ -1125,6 +1128,7 @@ export default function WatchPage() {
     hlsPlaylistLiveRef.current = false
     // Start with 0; FRAG_BUFFERED will set the correct offset once buffer data is available.
     streamSourceOffsetRef.current = 0
+    hlsSessionStartRef.current = null
     hlsSeekableEndRef.current = sessionOffset
     setBufferedRange({
       start: sessionOffset,
@@ -1194,6 +1198,12 @@ export default function WatchPage() {
         const playlistEdge = data.details?.edge ?? playlistDur
         hlsPlaylistLiveRef.current = data.details?.live ?? false
         hlsSeekableEndRef.current = sessionOffset + playlistEdge
+        const startTag = data.details?.fragments?.[0]?.tagList.find(
+          (tag) => tag[0] === 'EXT-X-VELOX-SESSION-START',
+        )
+        if (startTag?.[1] && hlsSessionStartRef.current === null) {
+          hlsSessionStartRef.current = Number(startTag[1])
+        }
         log.debug(
           `LEVEL_LOADED — playlistDur=${playlistDur.toFixed(2)}s, edge=${playlistEdge.toFixed(2)}s, live=${data.details?.live}, fragments=${data.details?.fragments?.length ?? 0}`,
         )
@@ -1269,10 +1279,13 @@ export default function WatchPage() {
         if (sessionOffset > 0) {
           if (bufStart < sessionOffset * 0.8) {
             // Timestamps were reset to near 0 for full transcodes.
-            // BE processes seek offset by SegLength chunks (floor(sessionOffset / 6.0) * 6.0).
-            // So the video output natively starts exactly at trueStartOffset, NOT sessionOffset.
+            // BE starts the session at a SegLength boundary (floor(sessionOffset / 6.0) * 6.0),
+            // or for a copied video at the keyframe before it, which the server reports.
+            // So the video output starts at trueStartOffset, NOT sessionOffset.
             const segLength = 6.0
-            const trueStartOffset = Math.floor(sessionOffset / segLength) * segLength
+            const sessionStart = hlsSessionStartRef.current
+            const trueStartOffset =
+              sessionStart ?? Math.floor(sessionOffset / segLength) * segLength
 
             // Set the correct baseline so subtitles sync with the decoded visual frames
             streamSourceOffsetRef.current = trueStartOffset
@@ -1282,7 +1295,9 @@ export default function WatchPage() {
 
             // Seek the video forward to the exact remainder so playback resumes seamlessly
             const gap = sessionOffset - trueStartOffset
-            const targetTime = bufStart + gap
+            // With the server's start time, the video's 0 is trueStartOffset; the buffer can
+            // start later, where the audio of a copied video begins.
+            const targetTime = sessionStart !== null ? Math.max(bufStart, gap) : bufStart + gap
             if (gap > 0.1 && Math.abs(v.currentTime - targetTime) > 0.5) {
               log.debug(
                 `bufferSync — jumping relative gap to resume point: currentTime ${v.currentTime.toFixed(2)} → ${targetTime.toFixed(2)}`,
