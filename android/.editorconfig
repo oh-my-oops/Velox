@@ -50,3 +50,8 @@ ktlint_standard_string-template = disabled
 ktlint_standard_no-multi-spaces = disabled
 ktlint_standard_curly-braces = disabled
 ktlint_standard_discouraged-comment-location = disabled
+# Rules that came with ktlint-gradle 15 (ktlint 1.x); the code base never followed them.
+ktlint_standard_function-expression-body = disabled
+ktlint_standard_function-literal = disabled
+ktlint_standard_condition-wrapping = disabled
+ktlint_standard_class-signature = disabled
