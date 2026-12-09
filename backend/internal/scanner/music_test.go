@@ -153,7 +153,7 @@ func TestMusicScanner(t *testing.T) {
 	looseTracks, err := music.ListTracks(ctx, repository.MusicTrackFilter{AlbumID: loose.ID, Limit: 50})
 	require.NoError(t, err)
 	require.Len(t, looseTracks, 1)
-	_, err = db.Exec(`INSERT INTO users (id, username, display_name, password_hash) VALUES (1, 'u', 'u', 'x')`)
+	_, err = db.Exec(`INSERT INTO users (id, username, display_name, password_hash, is_admin) VALUES (1, 'u', 'u', 'x', 1)`)
 	require.NoError(t, err)
 	plID, err := f.playlists.Create(ctx, 1, "Mix")
 	require.NoError(t, err)

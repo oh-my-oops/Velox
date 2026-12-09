@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/oh-my-oops/velox/internal/apperror"
 	"github.com/oh-my-oops/velox/internal/apperror/autherr"
 	"github.com/oh-my-oops/velox/internal/apperror/setuperr"
 	"github.com/oh-my-oops/velox/internal/apperror/usererr"
@@ -476,6 +477,9 @@ func (s *AuthService) SetLibraryAccess(ctx context.Context, userID int64, librar
 	defer tx.Rollback()
 
 	if err := s.userRepo.WithTx(tx).SetLibraryAccess(ctx, userID, libraryIDs); err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return apperror.Validation("library_ids", "unknown library")
+		}
 		return fmt.Errorf("setting library access: %w", err)
 	}
 

@@ -67,8 +67,26 @@ func (s *NotificationService) broadcastToAll(ctx context.Context, notif *model.N
 	if err != nil {
 		return fmt.Errorf("listing users for broadcast: %w", err)
 	}
-	for _, u := range users {
-		uid := u.ID
+	ids := make([]int64, len(users))
+	for i, u := range users {
+		ids[i] = u.ID
+	}
+	s.sendEach(ctx, notif, ids)
+	return nil
+}
+
+// broadcastToLibrary is broadcastToAll for the users who may see a library.
+func (s *NotificationService) broadcastToLibrary(ctx context.Context, notif *model.Notification, libraryID int64) error {
+	ids, err := s.userRepo.ListIDsSeeingLibrary(ctx, libraryID)
+	if err != nil {
+		return fmt.Errorf("listing users for library broadcast: %w", err)
+	}
+	s.sendEach(ctx, notif, ids)
+	return nil
+}
+
+func (s *NotificationService) sendEach(ctx context.Context, notif *model.Notification, userIDs []int64) {
+	for _, uid := range userIDs {
 		n := *notif // copy so each row gets its own pointer
 		n.ID = 0    // reset so DB assigns a new ID
 		n.UserID = &uid
@@ -76,11 +94,10 @@ func (s *NotificationService) broadcastToAll(ctx context.Context, notif *model.N
 			s.log.Error("failed to send broadcast notification", "user_id", uid, "error", err)
 		}
 	}
-	return nil
 }
 
 // NotifyScanComplete sends notification when scan job completes.
-// Pass nil userID to broadcast to all users.
+// Pass nil userID to send it to every user who may see the library.
 func (s *NotificationService) NotifyScanComplete(ctx context.Context, userID *int64, libraryID int64, libraryName string, scannedCount, newCount, errorCount int) error {
 	data := model.NotificationData{
 		LibraryID:    &libraryID,
@@ -103,7 +120,7 @@ func (s *NotificationService) NotifyScanComplete(ctx context.Context, userID *in
 		notif.UserID = userID
 		return s.CreateAndSend(ctx, notif)
 	}
-	return s.broadcastToAll(ctx, notif)
+	return s.broadcastToLibrary(ctx, notif, libraryID)
 }
 
 // NotifyMediaAdded sends notification when new media is detected.
@@ -222,7 +239,8 @@ func (s *NotificationService) NotifyIdentifyComplete(ctx context.Context, userID
 	return s.broadcastToAll(ctx, notif)
 }
 
-// NotifyLibraryWatcher sends notification when watcher detects new files (broadcast to all users)
+// NotifyLibraryWatcher sends notification when watcher detects new files, to
+// every user who may see the library
 func (s *NotificationService) NotifyLibraryWatcher(ctx context.Context, libraryID int64, libraryName string, fileCount int) error {
 	data := model.NotificationData{
 		LibraryID: &libraryID,
@@ -237,7 +255,7 @@ func (s *NotificationService) NotifyLibraryWatcher(ctx context.Context, libraryI
 	}
 
 	s.dispatchWebhook(string(notif.Type), notif)
-	return s.broadcastToAll(ctx, notif)
+	return s.broadcastToLibrary(ctx, notif, libraryID)
 }
 
 // GetByUser retrieves one page of a user's notifications, and how many there are

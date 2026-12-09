@@ -18,6 +18,7 @@ import (
 	"github.com/oh-my-oops/velox/internal/apperror"
 	"github.com/oh-my-oops/velox/internal/apperror/mediaerr"
 	"github.com/oh-my-oops/velox/internal/apperror/streamerr"
+	"github.com/oh-my-oops/velox/internal/auth"
 	"github.com/oh-my-oops/velox/internal/hls"
 	"github.com/oh-my-oops/velox/internal/logger"
 	"github.com/oh-my-oops/velox/internal/model"
@@ -532,6 +533,11 @@ func (h *StreamHandler) StopTranscode(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	streamSessionID := streamSessionIDFromValues(r.URL.Query())
+	// Without a stream session this stops every viewer of the media.
+	if _, isAdmin, _ := auth.UserFromContext(r.Context()); streamSessionID == "" && !isAdmin {
+		respondErr(w, r, apperror.Validation(streamSessionQueryKey, "stream session id required"))
+		return
+	}
 	killed := h.svc.StopTranscode(id, streamSessionID)
 	if h.mgr != nil {
 		if streamSessionID != "" {

@@ -80,8 +80,8 @@ export function TrickplayPreview({
               spriteFile.startsWith('http') || spriteFile.startsWith('/')
                 ? spriteFile
                 : `${baseUrl}/${spriteFile}`
-            // imageUrl is now authenticated via the authSkipPaths middleware,
-            // so no token needs to be appended to sprite URLs.
+            // The server adds a short-lived api_key to each sprite link, since
+            // images can't send the Authorization header.
             const imageUrl = rawImageUrl
 
             parsed.push({

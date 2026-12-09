@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/oh-my-oops/velox/internal/apperror"
+	"github.com/oh-my-oops/velox/internal/auth"
 	"github.com/oh-my-oops/velox/internal/model"
 	"github.com/oh-my-oops/velox/internal/repository"
 	"github.com/oh-my-oops/velox/internal/service"
@@ -29,8 +30,8 @@ func TestTrickplayHandler_Errors(t *testing.T) {
 	require.NoError(t, files.Create(ctx, &model.MediaFile{MediaID: cloud.ID, FilePath: "gdrive://abc123", IsPrimary: true}))
 
 	stream := service.NewStreamService(files, nil, nil)
-	h := NewTrickplayHandler(trickplay.New(t.TempDir(), 10, ""), stream)
-	off := NewTrickplayHandler(nil, stream)
+	h := NewTrickplayHandler(trickplay.New(t.TempDir(), 10, ""), stream, auth.NewAPIKeyStore())
+	off := NewTrickplayHandler(nil, stream, nil)
 
 	plain, inCloud := strconv.FormatInt(noFile.ID, 10), strconv.FormatInt(cloud.ID, 10)
 	vtt := func(id string) *http.Request {

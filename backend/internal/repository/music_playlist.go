@@ -24,12 +24,19 @@ func (r *MusicPlaylistRepo) WithTx(tx *sql.Tx) *MusicPlaylistRepo {
 	return &MusicPlaylistRepo{db: tx}
 }
 
-const musicPlaylistSelect = `
+// playlistTrackVisible keeps the playlist items (pt, joined to track t) that
+// the playlist's owner may still see. Items from a library the owner lost stay
+// in the playlist and come back if access is given back.
+var playlistTrackVisible = `t.library_id IN ` +
+	visibleLibraries(`(SELECT user_id FROM music_playlists WHERE id = pt.playlist_id)`)
+
+var musicPlaylistSelect = `
 	SELECT p.id, p.user_id, p.name, p.created_at, p.updated_at,
-	       (SELECT COUNT(*) FROM music_playlist_tracks pt WHERE pt.playlist_id = p.id),
+	       (SELECT COUNT(*) FROM music_playlist_tracks pt JOIN music_tracks t ON t.id = pt.track_id
+	         WHERE pt.playlist_id = p.id AND ` + playlistTrackVisible + `),
 	       (SELECT COALESCE(SUM(t.duration), 0)
 	          FROM music_playlist_tracks pt JOIN music_tracks t ON t.id = pt.track_id
-	         WHERE pt.playlist_id = p.id)
+	         WHERE pt.playlist_id = p.id AND ` + playlistTrackVisible + `)
 	FROM music_playlists p`
 
 func scanMusicPlaylist(row rowScanner, p *model.MusicPlaylist) error {
@@ -113,7 +120,7 @@ func (r *MusicPlaylistRepo) CoverPaths(ctx context.Context, playlistID int64) ([
 		FROM music_playlist_tracks pt
 		JOIN music_tracks t ON t.id = pt.track_id
 		JOIN music_albums al ON al.id = t.album_id
-		WHERE pt.playlist_id = ? AND al.cover_path != ''
+		WHERE pt.playlist_id = ? AND al.cover_path != '' AND `+playlistTrackVisible+`
 		GROUP BY al.id
 		ORDER BY MIN(pt.position)
 		LIMIT 4`, playlistID)
@@ -138,7 +145,7 @@ func (r *MusicPlaylistRepo) ListItems(ctx context.Context, playlistID int64) ([]
 	rows, err := r.db.QueryContext(ctx,
 		"SELECT pt.id, "+musicTrackColumns+musicTrackFrom+`
 		JOIN music_playlist_tracks pt ON pt.track_id = t.id
-		WHERE pt.playlist_id = ?
+		WHERE pt.playlist_id = ? AND `+playlistTrackVisible+`
 		ORDER BY pt.position, pt.id`, playlistID)
 	if err != nil {
 		return nil, fmt.Errorf("list playlist %d items: %w", playlistID, err)
@@ -183,10 +190,12 @@ func (r *MusicPlaylistRepo) RemoveItem(ctx context.Context, playlistID, itemID i
 	return checkRowsAffected(res)
 }
 
-// ItemIDs returns the item ids of a playlist in their current order.
+// ItemIDs returns the ids of the items the owner can see, in their current order.
 func (r *MusicPlaylistRepo) ItemIDs(ctx context.Context, playlistID int64) ([]int64, error) {
-	rows, err := r.db.QueryContext(ctx,
-		`SELECT id FROM music_playlist_tracks WHERE playlist_id = ? ORDER BY position, id`, playlistID)
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT pt.id FROM music_playlist_tracks pt JOIN music_tracks t ON t.id = pt.track_id
+		WHERE pt.playlist_id = ? AND `+playlistTrackVisible+`
+		ORDER BY pt.position, pt.id`, playlistID)
 	if err != nil {
 		return nil, fmt.Errorf("list playlist %d item ids: %w", playlistID, err)
 	}

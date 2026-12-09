@@ -160,7 +160,8 @@ func TestMusicRepo_DeleteOrphansAndMoveItems(t *testing.T) {
 	repo := repository.NewMusicRepo(db)
 	playlists := repository.NewMusicPlaylistRepo(db)
 
-	_, err := db.Exec(`INSERT INTO users (id, username, display_name, password_hash) VALUES (1, 'u', 'u', 'x')`)
+	// An admin sees every library, so the playlist shows all its tracks.
+	_, err := db.Exec(`INSERT INTO users (id, username, display_name, password_hash, is_admin) VALUES (1, 'u', 'u', 'x', 1)`)
 	require.NoError(t, err)
 
 	artist, err := repo.UpsertArtist(ctx, libID, "Solo", "solo", "")
@@ -201,7 +202,7 @@ func TestMusicPlaylistRepo(t *testing.T) {
 	repo := repository.NewMusicRepo(db)
 	playlists := repository.NewMusicPlaylistRepo(db)
 
-	_, err := db.Exec(`INSERT INTO users (id, username, display_name, password_hash) VALUES (1, 'owner', 'owner', 'x'), (2, 'other', 'other', 'x')`)
+	_, err := db.Exec(`INSERT INTO users (id, username, display_name, password_hash, is_admin) VALUES (1, 'owner', 'owner', 'x', 1), (2, 'other', 'other', 'x', 1)`)
 	require.NoError(t, err)
 
 	album, _, err := repo.UpsertAlbum(ctx, &model.MusicAlbum{LibraryID: libID, Title: "A"}, "|a")

@@ -526,7 +526,7 @@ func (app *serverApp) initHandlers() {
 	app.handlers.audioTrack = handler.NewAudioTrackHandler(services.audioTrack)
 	app.handlers.settings = handler.NewSettingsHandler(services.settings)
 	app.handlers.subtitleSearch = handler.NewSubtitleSearchHandler(services.subtitleSearch)
-	app.handlers.trickplay = handler.NewTrickplayHandler(app.trickplayGen, services.stream)
+	app.handlers.trickplay = handler.NewTrickplayHandler(app.trickplayGen, services.stream, app.apiKeyStore)
 	app.handlers.image = handler.NewImageHandler()
 	app.handlers.browse = handler.NewBrowseHandler(services.browse)
 	app.handlers.browse.SetMediaService(services.media)

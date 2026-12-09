@@ -188,7 +188,8 @@ func (r *UserRepo) GetLibraryIDs(ctx context.Context, userID int64) ([]int64, er
 	return ids, rows.Err()
 }
 
-// SetLibraryAccess sets which libraries a user has access to (replaces all existing)
+// SetLibraryAccess sets which libraries a user has access to (replaces all
+// existing). ErrNotFound means one of the libraries doesn't exist.
 func (r *UserRepo) SetLibraryAccess(ctx context.Context, userID int64, libraryIDs []int64) error {
 	// Use transaction if we're not already in one
 	tx, ok := r.db.(*sql.Tx)
@@ -204,12 +205,21 @@ func (r *UserRepo) SetLibraryAccess(ctx context.Context, userID int64, libraryID
 		return fmt.Errorf("deleting existing access: %w", err)
 	}
 
-	// Insert new access
+	// Insert new access. A library that doesn't exist inserts nothing.
+	seen := make(map[int64]bool, len(libraryIDs))
 	for _, libID := range libraryIDs {
-		if _, err := tx.ExecContext(ctx,
-			"INSERT INTO user_library_access (user_id, library_id) VALUES (?, ?)",
-			userID, libID); err != nil {
+		if seen[libID] {
+			continue
+		}
+		seen[libID] = true
+		res, err := tx.ExecContext(ctx,
+			"INSERT INTO user_library_access (user_id, library_id) SELECT ?, id FROM libraries WHERE id = ?",
+			userID, libID)
+		if err != nil {
 			return fmt.Errorf("inserting library access: %w", err)
+		}
+		if err := checkRowsAffected(res); err != nil {
+			return fmt.Errorf("library %d: %w", libID, err)
 		}
 	}
 	return nil
@@ -246,6 +256,26 @@ func (r *UserRepo) GrantToUnrestricted(ctx context.Context, libraryID int64) err
 		return fmt.Errorf("sharing library %d: %w", libraryID, err)
 	}
 	return nil
+}
+
+// ListIDsSeeingLibrary returns the IDs of the users who may see a library.
+func (r *UserRepo) ListIDsSeeingLibrary(ctx context.Context, libraryID int64) ([]int64, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT usr.id FROM users usr WHERE ? IN `+visibleLibraries("usr.id")+` ORDER BY usr.id`, libraryID)
+	if err != nil {
+		return nil, fmt.Errorf("listing users of library %d: %w", libraryID, err)
+	}
+	defer rows.Close()
+
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scanning user id: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
 }
 
 // visibleLibraries is a subquery for the IDs of the libraries a user may see:

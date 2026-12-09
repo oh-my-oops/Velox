@@ -25,7 +25,6 @@ var authSkipPaths = []string{
 	"/api/auth/refresh",
 	"/api/auth/logout",
 	"/api/images/*",
-	"/api/media/*/trickplay/*",
 	"/api/app-versions/latest",
 	// Live TV stream proxy: <video> cannot send Authorization headers. Both
 	// endpoints are self-contained — stream entry only leaks already-public
@@ -321,8 +320,8 @@ func (app *serverApp) registerStreamRoutes(mux *http.ServeMux) {
 
 	mux.HandleFunc("DELETE /api/stream/sessions/{ssid}", app.handlers.stream.StopTranscodeBySession)
 	mux.Handle("DELETE /api/stream/by-id/{id}/session", media(http.HandlerFunc(app.handlers.stream.StopTranscode)))
-	mux.HandleFunc("GET /api/media/{id}/trickplay/manifest.vtt", app.handlers.trickplay.ServeVTT)
-	mux.HandleFunc("GET /api/media/{id}/trickplay/{sprite}", app.handlers.trickplay.ServeSprite)
+	mux.Handle("GET /api/media/{id}/trickplay/manifest.vtt", media(http.HandlerFunc(app.handlers.trickplay.ServeVTT)))
+	mux.Handle("GET /api/media/{id}/trickplay/{sprite}", media(http.HandlerFunc(app.handlers.trickplay.ServeSprite)))
 	// Width selection moved to query param: /api/images/tmdb/{path...}?width=500
 	mux.HandleFunc("GET /api/images/tmdb/{type}/{path...}", app.handlers.image.Serve)
 }

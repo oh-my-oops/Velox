@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/oh-my-oops/velox/internal/config"
@@ -75,6 +76,7 @@ func names(t *testing.T, data json.RawMessage, field string) []string {
 // without limits see everything, new libraries included.
 func TestLibraryAccess(t *testing.T) {
 	t.Setenv("VELOX_DATA_DIR", t.TempDir())
+	t.Setenv("VELOX_TRICKPLAY_ENABLED", "true")
 	app, err := newServerApp(config.Load())
 	require.NoError(t, err)
 	t.Cleanup(app.Close)
@@ -122,6 +124,15 @@ func TestLibraryAccess(t *testing.T) {
 	// before being limited.
 	exec(`INSERT INTO user_data (user_id, media_id, position, is_favorite, last_played_at) VALUES (?, ?, 30, 1, CURRENT_TIMESTAMP)`, kid.ID, adultMovie)
 	exec(`INSERT INTO music_plays (user_id, track_id) VALUES (?, ?)`, kid.ID, track)
+	playlist := exec(`INSERT INTO music_playlists (user_id, name) VALUES (?, 'Old songs')`, kid.ID)
+	exec(`INSERT INTO music_playlist_tracks (playlist_id, track_id, position) VALUES (?, ?, 0)`, playlist, track)
+	// Trickplay for both movies is already made.
+	for _, id := range []int64{kidsMovie, adultMovie} {
+		require.NoError(t, os.MkdirAll(app.trickplayGen.MediaDir(id), 0o755))
+		require.NoError(t, os.WriteFile(app.trickplayGen.VTTPath(id), []byte(fmt.Sprintf(
+			"WEBVTT\n\n00:00:00.000 --> 00:00:10.000\n/api/media/%d/trickplay/sprite_1.jpg#xywh=0,0,160,90\n\n", id)), 0o644))
+		require.NoError(t, os.WriteFile(filepath.Join(app.trickplayGen.MediaDir(id), "sprite_1.jpg"), []byte("jpg"), 0o644))
+	}
 
 	c := &accessClient{t: t, handler: app.newHTTPHandler(), tokens: map[string]string{}}
 	for _, user := range []string{"admin", "kid", "parent"} {
@@ -220,6 +231,87 @@ func TestLibraryAccess(t *testing.T) {
 
 		code, _ := c.call("kid", http.MethodPost, "/api/music/playlists", map[string]any{"name": "Mine", "track_ids": []int64{track}})
 		assert.Equal(t, http.StatusBadRequest, code, "a playlist can't take hidden tracks")
+	})
+
+	t.Run("playlists hide tracks from other libraries", func(t *testing.T) {
+		code, data := c.call("kid", http.MethodGet, fmt.Sprintf("/api/music/playlists/%d", playlist), nil)
+		require.Equal(t, http.StatusOK, code)
+		var detail struct {
+			TrackCount int               `json:"track_count"`
+			Tracks     []json.RawMessage `json:"tracks"`
+		}
+		require.NoError(t, json.Unmarshal(data, &detail))
+		assert.Equal(t, 0, detail.TrackCount)
+		assert.Empty(t, detail.Tracks)
+		code, data = c.call("kid", http.MethodGet, "/api/music/playlists", nil)
+		require.Equal(t, http.StatusOK, code)
+		assert.Equal(t, []string{"0"}, names(t, data, "track_count"))
+		// Reordering takes the tracks the kid can see.
+		code, _ = c.call("kid", http.MethodPut, fmt.Sprintf("/api/music/playlists/%d/tracks", playlist), map[string][]int64{"item_ids": {}})
+		assert.Equal(t, http.StatusNoContent, code)
+	})
+
+	t.Run("trickplay needs sign-in and access", func(t *testing.T) {
+		get := func(token, path string) *httptest.ResponseRecorder {
+			req := httptest.NewRequest(http.MethodGet, path, nil)
+			if token != "" {
+				req.Header.Set("Authorization", "Bearer "+token)
+			}
+			rec := httptest.NewRecorder()
+			c.handler.ServeHTTP(rec, req)
+			return rec
+		}
+		vtt := func(id int64) string { return fmt.Sprintf("/api/media/%d/trickplay/manifest.vtt", id) }
+		sprite := func(id int64) string { return fmt.Sprintf("/api/media/%d/trickplay/sprite_1.jpg", id) }
+
+		assert.Equal(t, http.StatusUnauthorized, get("", vtt(kidsMovie)).Code)
+		assert.Equal(t, http.StatusUnauthorized, get("", sprite(kidsMovie)).Code)
+		assert.Equal(t, http.StatusNotFound, get(c.tokens["kid"], vtt(adultMovie)).Code)
+
+		rec := get(c.tokens["kid"], vtt(kidsMovie))
+		require.Equal(t, http.StatusOK, rec.Code)
+		var link string
+		for _, line := range strings.Split(rec.Body.String(), "\n") {
+			if strings.Contains(line, "#xywh=") {
+				link, _, _ = strings.Cut(line, "#")
+			}
+		}
+		require.Contains(t, link, "?api_key=", "sprite links carry a key, since images can't send headers")
+		assert.Equal(t, http.StatusOK, get("", link).Code)
+		// The kid's key doesn't open the other library's sprites.
+		key := link[strings.Index(link, "?"):]
+		assert.Equal(t, http.StatusNotFound, get("", sprite(adultMovie)+key).Code)
+		assert.Equal(t, http.StatusOK, get(c.tokens["admin"], vtt(adultMovie)).Code)
+	})
+
+	t.Run("stopping a stream needs its session unless admin", func(t *testing.T) {
+		path := fmt.Sprintf("/api/stream/by-id/%d/session", kidsMovie)
+		code, _ := c.call("kid", http.MethodDelete, path, nil)
+		assert.Equal(t, http.StatusBadRequest, code, "would stop every viewer")
+		code, _ = c.call("kid", http.MethodDelete, path+"?ssid=abc123", nil)
+		assert.Equal(t, http.StatusOK, code)
+		code, _ = c.call("admin", http.MethodDelete, path, nil)
+		assert.Equal(t, http.StatusOK, code)
+	})
+
+	t.Run("unknown library is a bad request", func(t *testing.T) {
+		code, _ := c.call("admin", http.MethodPut, fmt.Sprintf("/api/users/%d/library-access", kid.ID), map[string][]int64{"library_ids": {kids, 9999}})
+		assert.Equal(t, http.StatusBadRequest, code)
+		code, data := c.call("admin", http.MethodGet, fmt.Sprintf("/api/users/%d/library-access", kid.ID), nil)
+		require.Equal(t, http.StatusOK, code)
+		assert.JSONEq(t, fmt.Sprintf(`{"library_ids":[%d]}`, kids), string(data), "access is unchanged")
+		code, _ = c.call("admin", http.MethodPut, fmt.Sprintf("/api/users/%d/library-access", kid.ID), map[string][]int64{"library_ids": {kids, kids}})
+		assert.Equal(t, http.StatusOK, code, "a repeated ID is fine")
+	})
+
+	t.Run("library notifications reach only its users", func(t *testing.T) {
+		require.NoError(t, app.services.notification.NotifyScanComplete(ctx, nil, adults, "Adults", 1, 1, 0))
+		require.NoError(t, app.services.notification.NotifyLibraryWatcher(ctx, adults, "Adults", 1))
+		for user, want := range map[string]int{"admin": 2, "parent": 2, "kid": 0} {
+			var n int
+			require.NoError(t, app.db.QueryRow(`SELECT COUNT(*) FROM notifications n JOIN users u ON u.id = n.user_id WHERE u.username = ?`, user).Scan(&n))
+			assert.Equal(t, want, n, user)
+		}
 	})
 
 	t.Run("visible items still work", func(t *testing.T) {
