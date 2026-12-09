@@ -246,4 +246,17 @@
     <string name="status_disabled">Đã tắt</string>
     <string name="subtitles_auto_translate">Tự động dịch phụ đề</string>
     <string name="subtitles_auto_translate_desc">Tự động dịch phụ đề sang các ngôn ngữ còn thiếu khi xem hoặc tải xuống, nếu đã bật Dịch phụ đề bằng AI.</string>
+
+    <!-- Movies / Series lists: filters and sort -->
+    <string name="filter_genre">Thể loại</string>
+    <string name="filter_year">Năm</string>
+    <string name="sort_newest">Mới nhất</string>
+    <string name="sort_oldest">Cũ nhất</string>
+    <string name="sort_rating">Đánh giá cao</string>
+    <string name="sort_az">Tên A-Z</string>
+    <string name="filter_select_genre">Chọn thể loại</string>
+    <string name="filter_select_year">Chọn năm</string>
+    <string name="movies_none_found">Không có phim nào</string>
+    <string name="series_none_found">Không có phim bộ nào</string>
+    <string name="media_options">Tuỳ chọn</string>
 </resources>

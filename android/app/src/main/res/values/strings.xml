@@ -246,4 +246,17 @@
     <string name="status_disabled">Disabled</string>
     <string name="subtitles_auto_translate">Auto-Translate</string>
     <string name="subtitles_auto_translate_desc">Automatically translate missing subtitle languages while streaming or downloading if AI Translation is enabled.</string>
+
+    <!-- Movies / Series lists: filters and sort -->
+    <string name="filter_genre">Genre</string>
+    <string name="filter_year">Year</string>
+    <string name="sort_newest">Newest</string>
+    <string name="sort_oldest">Oldest</string>
+    <string name="sort_rating">Top rated</string>
+    <string name="sort_az">Title A-Z</string>
+    <string name="filter_select_genre">Select genre</string>
+    <string name="filter_select_year">Select year</string>
+    <string name="movies_none_found">No movies found</string>
+    <string name="series_none_found">No series found</string>
+    <string name="media_options">Options</string>
 </resources>

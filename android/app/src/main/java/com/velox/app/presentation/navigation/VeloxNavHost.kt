@@ -1,5 +1,7 @@
 package com.velox.app.presentation.navigation
 
+import android.content.Context
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -87,8 +89,18 @@ fun VeloxNavHost(
     val hasMusicLibrary by music.hasMusicLibrary.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_START) { music.onAppStart() }
 
-    // Which of Movies and Series the Movies & TV tab shows.
-    var moviesTvSection by rememberSaveable { mutableStateOf(MoviesTvSection.Movies) }
+    // Which of Movies and Series the Movies & TV tab shows. Kept across app restarts.
+    val context = LocalContext.current
+    val uiPrefs = remember { context.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE) }
+    var moviesTvSection by rememberSaveable {
+        mutableStateOf(
+            MoviesTvSection.entries.find { it.name == uiPrefs.getString(KEY_MOVIES_TV_SECTION, null) }
+                ?: MoviesTvSection.Movies,
+        )
+    }
+    LaunchedEffect(moviesTvSection) {
+        uiPrefs.edit().putString(KEY_MOVIES_TV_SECTION, moviesTvSection.name).apply()
+    }
 
     LaunchedEffect(openMusicPlayer, currentRoute) {
         if (!openMusicPlayer || currentRoute == null || currentRoute == Screen.Splash.route) return@LaunchedEffect
@@ -553,3 +565,6 @@ fun VeloxNavHost(
         }
     }
 }
+
+private const val UI_PREFS = "velox_ui"
+private const val KEY_MOVIES_TV_SECTION = "movies_tv_section"

@@ -489,9 +489,11 @@ private fun MediaDetailInfo(
         media.releaseDate?.take(4)?.let { year ->
             Text(text = year, color = NetflixLightGray, fontSize = 14.sp)
         }
-        if (media.duration != null) {
-            val hours = (media.duration / 60).toInt()
-            val mins = (media.duration % 60).toInt()
+        // The server sends the length with the file (seconds), as on TV; media.duration is minutes.
+        val runtimeMinutes = primaryFile?.duration?.takeIf { it > 0f }?.let { it / 60 } ?: media.duration
+        if (runtimeMinutes != null) {
+            val hours = (runtimeMinutes / 60).toInt()
+            val mins = (runtimeMinutes % 60).toInt()
             val durationText = if (hours > 0) "${hours}h ${mins}m" else "${mins}m"
             Text(text = durationText, color = NetflixLightGray, fontSize = 14.sp)
         }

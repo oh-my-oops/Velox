@@ -60,8 +60,9 @@ class LoginViewModel @Inject constructor(
     private val _lanScan = MutableStateFlow(LanScanState())
     val lanScan: StateFlow<LanScanState> = _lanScan.asStateFlow()
 
+    /** The saved server as the user typed it: the stored URL without its "/api/" suffix. */
     fun getSavedServerUrl(): String {
-        return serverPrefsManager.getServerUrlSync()
+        return serverPrefsManager.getServerUrlSync().removeSuffix("/").removeSuffix("/api")
     }
 
     suspend fun saveServerUrl(url: String): String {

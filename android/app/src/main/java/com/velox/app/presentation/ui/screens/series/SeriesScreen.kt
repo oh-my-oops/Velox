@@ -212,7 +212,7 @@ fun SeriesContent(
                     FilterChip(
                         selected = uiState.selectedGenre != null,
                         onClick = { showGenreSheet = true },
-                        label = { Text(uiState.selectedGenre ?: "Genre") },
+                        label = { Text(uiState.selectedGenre ?: stringResource(R.string.filter_genre)) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = NetflixRed,
                             selectedLabelColor = NetflixWhite,
@@ -225,7 +225,7 @@ fun SeriesContent(
                     FilterChip(
                         selected = uiState.selectedYear != null,
                         onClick = { showYearSheet = true },
-                        label = { Text(uiState.selectedYear ?: "Year") },
+                        label = { Text(uiState.selectedYear ?: stringResource(R.string.filter_year)) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = NetflixRed,
                             selectedLabelColor = NetflixWhite,
@@ -235,7 +235,12 @@ fun SeriesContent(
                     )
 
                     // Sort chips
-                    listOf("newest" to "Newest", "oldest" to "Oldest", "rating" to "Rating", "az" to "A-Z").forEach { (value, label) ->
+                    listOf(
+                        "newest" to stringResource(R.string.sort_newest),
+                        "oldest" to stringResource(R.string.sort_oldest),
+                        "rating" to stringResource(R.string.sort_rating),
+                        "az" to stringResource(R.string.sort_az),
+                    ).forEach { (value, label) ->
                         FilterChip(
                             selected = uiState.sortBy == value,
                             onClick = { onSortByChange(value) },
@@ -306,7 +311,7 @@ fun SeriesContent(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = "No series found",
+                            text = stringResource(R.string.series_none_found),
                             color = NetflixLightGray,
                             fontSize = 16.sp,
                         )
@@ -413,7 +418,7 @@ fun SeriesContent(
     // Genre filter bottom sheet
     if (showGenreSheet) {
         FilterBottomSheet(
-            title = "Select Genre",
+            title = stringResource(R.string.filter_select_genre),
             options = uiState.genres,
             selectedValue = uiState.selectedGenre,
             onSelect = { genre ->
@@ -427,7 +432,7 @@ fun SeriesContent(
     // Year filter bottom sheet
     if (showYearSheet) {
         FilterBottomSheet(
-            title = "Select Year",
+            title = stringResource(R.string.filter_select_year),
             options = yearOptions,
             selectedValue = uiState.selectedYear,
             onSelect = { year ->
@@ -440,7 +445,7 @@ fun SeriesContent(
 
     // Quick actions menu
     QuickActionsMenu(
-        title = selectedSeries?.title ?: "Options",
+        title = selectedSeries?.title ?: stringResource(R.string.media_options),
         visible = showQuickActions,
         onPlay = {
             selectedSeries?.let { onSeriesClick(it.id) }
