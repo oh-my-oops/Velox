@@ -27,5 +27,6 @@
     "android/**/*.{kt,kts}": [
       "bash -c 'cd android && ./gradlew ktlintFormat detekt --no-daemon'"
     ]
-  }
+  },
+  "packageManager": "pnpm@11.29.0"
 }
