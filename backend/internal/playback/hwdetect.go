@@ -138,10 +138,15 @@ func hwAccelProbeOK(accel string) bool {
 		return vaAPIEncodeProbe()
 	case "amf":
 		return amfEncodeProbe()
+	case "qsv":
+		return qsvEncodeProbe()
 	default:
 		return true
 	}
 }
+
+// The probes encode 256x256: some GPUs (AMD Radeon 610M) reject frames
+// smaller than 128x128, which made a working VAAPI look broken.
 
 // vaAPIEncodeProbe runs a tiny FFmpeg encode to verify that H.264 VAAPI
 // encoding actually works on this hardware/driver combination.
@@ -150,7 +155,7 @@ func hwAccelProbeOK(accel string) bool {
 func vaAPIEncodeProbe() bool {
 	cmd := exec.Command(ffmpegbin.FFmpeg(),
 		"-hide_banner", "-loglevel", "error",
-		"-f", "lavfi", "-i", "color=black:s=64x64:d=0.1",
+		"-f", "lavfi", "-i", "color=black:s=256x256:d=0.1",
 		"-vf", "format=nv12,hwupload",
 		"-vaapi_device", "/dev/dri/renderD128",
 		"-c:v", "h264_vaapi",
@@ -166,8 +171,23 @@ func vaAPIEncodeProbe() bool {
 func amfEncodeProbe() bool {
 	cmd := exec.Command(ffmpegbin.FFmpeg(),
 		"-hide_banner", "-loglevel", "error",
-		"-f", "lavfi", "-i", "color=black:s=64x64:d=0.1",
+		"-f", "lavfi", "-i", "color=black:s=256x256:d=0.1",
 		"-c:v", "h264_amf",
+		"-frames:v", "1",
+		"-f", "null", "-",
+	)
+	return cmd.Run() == nil
+}
+
+// qsvEncodeProbe verifies that H.264 QSV works. QSV is Intel-only, but an AMD
+// host has the same DRM render node, so without this an AMD server picked QSV
+// and every transcode failed.
+func qsvEncodeProbe() bool {
+	cmd := exec.Command(ffmpegbin.FFmpeg(),
+		"-hide_banner", "-loglevel", "error",
+		"-f", "lavfi", "-i", "color=black:s=256x256:d=0.1",
+		"-vf", "format=nv12",
+		"-c:v", "h264_qsv",
 		"-frames:v", "1",
 		"-f", "null", "-",
 	)
