@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,6 +46,7 @@ fun TvMediaDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val isCloudMedia = uiState.primaryFile?.filePath?.contains("://") == true &&
             uiState.primaryFile?.filePath?.startsWith("http") != true
 
@@ -154,7 +156,7 @@ fun TvMediaDetailScreen(
                                         isStartingDownload = false
                                         android.widget.Toast.makeText(
                                             context,
-                                            context.getString(if (success) R.string.tv_download_started else R.string.tv_download_failed),
+                                            resources.getString(if (success) R.string.tv_download_started else R.string.tv_download_failed),
                                             android.widget.Toast.LENGTH_SHORT
                                         ).show()
                                     }
@@ -179,7 +181,7 @@ fun TvMediaDetailScreen(
                                         isDeletingDownload = false
                                         android.widget.Toast.makeText(
                                             context,
-                                            context.getString(if (success) R.string.tv_delete_done else R.string.tv_delete_failed),
+                                            resources.getString(if (success) R.string.tv_delete_done else R.string.tv_delete_failed),
                                             android.widget.Toast.LENGTH_SHORT
                                         ).show()
                                     }
