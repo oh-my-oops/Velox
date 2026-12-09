@@ -36,6 +36,7 @@ import {
   LuTrash,
 } from 'react-icons/lu'
 import { errorText } from '@/lib/errors'
+import { confirmed } from '@/lib/desktop/confirm'
 
 export default function SeriesDetailPage() {
   const { seriesId } = useParams<{ seriesId: string }>()
@@ -274,9 +275,9 @@ export default function SeriesDetailPage() {
 
                       {hasDownloadedFiles && (
                         <button
-                          onClick={() => {
+                          onClick={async () => {
                             if (
-                              window.confirm(
+                              await confirmed(
                                 t(
                                   'actions.confirmDeleteSeries',
                                   'Bạn có chắc muốn xoá toàn bộ bản tải về NAS của Series này không?',

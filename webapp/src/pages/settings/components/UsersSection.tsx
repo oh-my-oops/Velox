@@ -144,7 +144,9 @@ function CreateUserModal({ onClose }: { onClose: () => void }) {
       setError(t('users.errors.passwordLength'))
       return
     }
-    createUser(form, { onSuccess: onClose, onError: (err: Error) => setError(errorText(err)) })
+    // The server requires a display name; without one, show the username.
+    const user = { ...form, display_name: form.display_name.trim() || form.username }
+    createUser(user, { onSuccess: onClose, onError: (err: Error) => setError(errorText(err)) })
   }
 
   return (

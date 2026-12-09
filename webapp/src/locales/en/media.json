@@ -33,7 +33,14 @@
       "year": "Year",
       "rating": "Rating",
       "releaseDate": "Release Date"
-    }
+    },
+    "newest": "Newest",
+    "oldest": "Oldest",
+    "topRated": "Top Rated",
+    "titleAZ": "Title A-Z",
+    "allGenres": "All Genres",
+    "allYears": "All Years",
+    "clear": "Clear"
   },
   "search": {
     "placeholder": "Search movies, series, genres...",
@@ -43,7 +50,15 @@
   "library": {
     "movies": "Movies",
     "tvshows": "TV Shows",
-    "mixed": "Mixed"
+    "mixed": "Mixed",
+    "movieCount_one": "{{count}} movie",
+    "movieCount_other": "{{count}} movies",
+    "seriesCount_one": "{{count}} series",
+    "seriesCount_other": "{{count}} series",
+    "noMoviesMatch": "No movies match your filters.",
+    "noMovies": "No movies in your library yet.",
+    "noSeriesMatch": "No series match your filters.",
+    "noSeries": "No series in your library yet."
   },
   "detail": {
     "overview": "Overview",

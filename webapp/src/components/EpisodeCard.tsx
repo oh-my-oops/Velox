@@ -39,6 +39,7 @@ import { SubtitleManagerModal } from '@/components/SubtitleManagerModal'
 import type { Episode } from '@/types/api'
 import { useTranslation } from '@/hooks/useTranslation'
 import { errorText } from '@/lib/errors'
+import { confirmed } from '@/lib/desktop/confirm'
 
 interface EpisodeCardProps {
   episode: Episode
@@ -177,9 +178,9 @@ export function EpisodeCard({ episode, isAdmin, onEdit }: EpisodeCardProps) {
           <LuTrash size={16} className="text-red-400" />
         ),
         adminOnly: true,
-        onClick: () => {
+        onClick: async () => {
           if (
-            window.confirm(
+            await confirmed(
               t(
                 'actions.confirmDeleteDownload',
                 'Bạn có chắc muốn xoá bản phim dưới Local này không?',

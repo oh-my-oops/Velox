@@ -16,6 +16,7 @@ import {
 } from '@/hooks/stores/useSettings'
 import { useTranslation } from '@/hooks/useTranslation'
 import { SectionHeader, Spinner, inputClass } from './shared'
+import { confirmed } from '@/lib/desktop/confirm'
 
 export function MetadataSection() {
   const { t } = useTranslation('settings')
@@ -610,8 +611,8 @@ export function MetadataSection() {
           </div>
           <div className="flex items-center gap-3">
             <button
-              onClick={() => {
-                if (window.confirm(t('providers.refresh.confirmForce'))) {
+              onClick={async () => {
+                if (await confirmed(t('providers.refresh.confirmForce'))) {
                   bulkForceRefresh()
                 }
               }}

@@ -9,6 +9,7 @@ import {
 import type { Webhook } from '@/types/api'
 import { SectionHeader, Field, Spinner, ErrorMsg, Modal, inputClass } from './shared'
 import { errorText } from '@/lib/errors'
+import { confirmed } from '@/lib/desktop/confirm'
 
 const WEBHOOK_EVENTS = [
   'scan_complete',
@@ -76,8 +77,8 @@ export function WebhooksSection() {
     updateWebhook({ id: webhook.id, data: { active: !webhook.active } })
   }
 
-  const handleDelete = (id: number) => {
-    if (confirm('Delete this webhook?')) deleteWebhook(id)
+  const handleDelete = async (id: number) => {
+    if (await confirmed('Delete this webhook?')) deleteWebhook(id)
   }
 
   return (

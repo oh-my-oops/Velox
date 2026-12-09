@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import { LuHouse, LuFilm, LuFolderOpen, LuMonitorPlay, LuMusic } from 'react-icons/lu'
 import { useAuthStore } from '@/stores/auth'
@@ -14,6 +14,8 @@ const mobileItems = [
   { labelKey: 'nav.browse', path: '/browse', icon: LuFolderOpen },
 ]
 
+const VIDEO_PATH_KEY = 'velox-movies-tv-tab'
+
 export function MobileTabBar() {
   const location = useLocation()
   const { isAuthenticated } = useAuthStore()
@@ -21,14 +23,20 @@ export function MobileTabBar() {
   const hasMusic = useHasMusicLibrary()
   const items = mobileItems.filter((item) => item.path !== '/music' || hasMusic)
 
-  // The Movies & TV tab reopens whichever of the two was open last.
-  const [videoPath, setVideoPath] = useState('/movies')
+  // The Movies & TV tab reopens whichever of the two was open last, also after
+  // the app is opened again.
+  const [videoPath, setVideoPath] = useState(() =>
+    localStorage.getItem(VIDEO_PATH_KEY) === '/series' ? '/series' : '/movies',
+  )
   if (
     (location.pathname === '/movies' || location.pathname === '/series') &&
     location.pathname !== videoPath
   ) {
     setVideoPath(location.pathname)
   }
+  useEffect(() => {
+    localStorage.setItem(VIDEO_PATH_KEY, videoPath)
+  }, [videoPath])
 
   if (!isAuthenticated) return null
 

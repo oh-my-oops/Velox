@@ -2,6 +2,7 @@ import { useInfiniteMediaList, useGenres } from '@/hooks/stores/useMedia'
 import { useFilterParams } from '@/hooks/useFilterParams'
 import { useIntersectionObserver } from '@/hooks/useIntersectionObserver'
 import { useEffect } from 'react'
+import { useTranslation } from '@/hooks/useTranslation'
 import { MediaCard } from '@/components/MediaCard'
 import { FilterBar } from '@/components/FilterBar'
 import { MoviesTvSwitch } from '@/components/MoviesTvSwitch'
@@ -10,6 +11,7 @@ import { useMediaAlphabet } from '@/hooks/stores/useMedia'
 import { LuFilm } from 'react-icons/lu'
 
 export default function MoviesPage() {
+  const { t } = useTranslation('media')
   const { filters, setGenre, setYear, setSort, setStartChar, clearFilters, hasActiveFilters } =
     useFilterParams()
 
@@ -65,11 +67,11 @@ export default function MoviesPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="sr-only text-3xl font-bold text-white lg:not-sr-only">Movies</h1>
+          <h1 className="sr-only text-3xl font-bold text-white lg:not-sr-only">
+            {t('library.movies')}
+          </h1>
           <MoviesTvSwitch current="movies" />
-          <p className="text-gray-400">
-            {movies?.length || 0} {movies?.length === 1 ? 'movie' : 'movies'}
-          </p>
+          <p className="text-gray-400">{t('library.movieCount', { count: movies?.length || 0 })}</p>
         </div>
       </div>
 
@@ -104,7 +106,7 @@ export default function MoviesPage() {
         <div className="flex h-64 flex-col items-center justify-center rounded-lg bg-[#1a1a1a]">
           <LuFilm size={48} className="mb-4 text-gray-600" />
           <p className="text-gray-400">
-            {hasActiveFilters ? 'No movies match your filters.' : 'No movies in your library yet.'}
+            {hasActiveFilters ? t('library.noMoviesMatch') : t('library.noMovies')}
           </p>
         </div>
       ) : (

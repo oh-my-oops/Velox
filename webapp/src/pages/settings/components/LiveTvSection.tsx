@@ -4,6 +4,7 @@ import type { LivePlaylist } from '@/hooks/stores/useLiveTV'
 import { useQueryClient, useMutation } from '@tanstack/react-query'
 import { api } from '@velox/shared/api'
 import { LuTv, LuPlus, LuRefreshCw, LuTrash2 } from 'react-icons/lu'
+import { confirmed } from '@/lib/desktop/confirm'
 
 export function LiveTvSection() {
   const { data: playlists = [], isLoading } = useLiveTVPlaylists()
@@ -205,8 +206,8 @@ export function LiveTvSection() {
                       />
                     </button>
                     <button
-                      onClick={() => {
-                        if (window.confirm('Delete this playlist and hide all its channels?')) {
+                      onClick={async () => {
+                        if (await confirmed('Delete this playlist and hide all its channels?')) {
                           deleteMutation.mutate(playlist.id)
                         }
                       }}

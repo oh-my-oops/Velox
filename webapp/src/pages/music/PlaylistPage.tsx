@@ -22,6 +22,7 @@ import { isTauri } from '@/platform'
 import { useMusicStore } from '@/stores/music'
 import { DetailPage, EmptyState, Spinner } from './components/shared'
 import { errorText } from '@/lib/errors'
+import { confirmed } from '@/lib/desktop/confirm'
 
 export default function MusicPlaylistPage() {
   const { t } = useTranslation('music')
@@ -80,8 +81,8 @@ export default function MusicPlaylistPage() {
     )
   }
 
-  const deletePlaylist = () => {
-    if (!window.confirm(t('playlist.deleteConfirm', { name: playlist.name }))) return
+  const deletePlaylist = async () => {
+    if (!(await confirmed(t('playlist.deleteConfirm', { name: playlist.name })))) return
     remove.mutate(playlist.id, {
       onSuccess: () => navigate('/music?tab=playlists', { replace: true }),
       onError: (err) => toast.error(errorText(err)),

@@ -5,6 +5,7 @@ import { useToggleChannelHidden } from '@/hooks/stores/useLiveTV'
 import { ActionMenu } from '@/components/ActionMenu'
 import type { ActionMenuItem } from '@/components/ActionMenu'
 import { useToast } from '@/components/Toast'
+import { confirmed } from '@/lib/desktop/confirm'
 
 interface ChannelCardProps {
   channel: LiveChannel
@@ -47,9 +48,9 @@ export function ChannelCard({ channel, isActive = false, onClick }: ChannelCardP
   const { mutate: toggleHidden } = useToggleChannelHidden()
   const { success } = useToast()
 
-  const handleHide = () => {
+  const handleHide = async () => {
     const action = channel.isHidden ? 'unhide' : 'hide'
-    const doHide = window.confirm(`Are you sure you want to ${action} this channel?`)
+    const doHide = await confirmed(`Are you sure you want to ${action} this channel?`)
     if (doHide) {
       toggleHidden(channel.id, {
         onSuccess: (data) => {

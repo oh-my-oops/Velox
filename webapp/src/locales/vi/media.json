@@ -33,7 +33,14 @@
       "year": "Năm",
       "rating": "Đánh giá",
       "releaseDate": "Ngày phát hành"
-    }
+    },
+    "newest": "Mới nhất",
+    "oldest": "Cũ nhất",
+    "topRated": "Đánh giá cao",
+    "titleAZ": "Tên A-Z",
+    "allGenres": "Tất cả thể loại",
+    "allYears": "Tất cả các năm",
+    "clear": "Xoá lọc"
   },
   "search": {
     "placeholder": "Tìm phim, series, thể loại...",
@@ -43,7 +50,13 @@
   "library": {
     "movies": "Phim lẻ",
     "tvshows": "Phim bộ",
-    "mixed": "Hỗn hợp"
+    "mixed": "Hỗn hợp",
+    "movieCount_other": "{{count}} phim",
+    "seriesCount_other": "{{count}} phim bộ",
+    "noMoviesMatch": "Không có phim nào khớp bộ lọc.",
+    "noMovies": "Thư viện chưa có phim nào.",
+    "noSeriesMatch": "Không có phim bộ nào khớp bộ lọc.",
+    "noSeries": "Thư viện chưa có phim bộ nào."
   },
   "detail": {
     "overview": "Tóm tắt",

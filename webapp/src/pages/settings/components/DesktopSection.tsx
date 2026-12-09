@@ -11,6 +11,7 @@ import { openPath } from '@tauri-apps/plugin-opener'
 import { useAuthStore } from '@/stores/auth'
 import { useLogout } from '@velox/shared/hooks/auth'
 import { SectionHeader, Field } from './shared'
+import { confirmed } from '@/lib/desktop/confirm'
 
 type VersionInfo = {
   mpv: string
@@ -41,9 +42,9 @@ export function DesktopSection() {
     })
   }, [])
 
-  const handleSwitchServer = () => {
+  const handleSwitchServer = async () => {
     if (
-      window.confirm(
+      await confirmed(
         'Sign out and switch to a different Velox server? Your local preferences will be kept.',
       )
     ) {

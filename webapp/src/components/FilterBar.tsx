@@ -1,5 +1,6 @@
 import { LuX, LuSlidersHorizontal, LuCalendar, LuTag } from 'react-icons/lu'
 import { Select } from '@/components/ui/Select'
+import { useTranslation } from '@/hooks/useTranslation'
 import type { SortOption } from '@/hooks/useFilterParams'
 
 interface FilterBarProps {
@@ -8,7 +9,7 @@ interface FilterBarProps {
   sort: SortOption
   genres: string[]
   years: string[]
-  sortOptions?: { value: SortOption; label: string }[]
+  sortOptions?: SortOption[]
   onGenreChange: (value: string) => void
   onYearChange: (value: string) => void
   onSortChange: (value: SortOption) => void
@@ -16,12 +17,14 @@ interface FilterBarProps {
   hasActiveFilters: boolean
 }
 
-const defaultSortOptions: { value: SortOption; label: string }[] = [
-  { value: 'newest', label: 'Newest' },
-  { value: 'oldest', label: 'Oldest' },
-  { value: 'rating', label: 'Top Rated' },
-  { value: 'title', label: 'Title A-Z' },
-]
+const defaultSortOptions: SortOption[] = ['newest', 'oldest', 'rating', 'title']
+
+const sortLabelKey: Record<SortOption, string> = {
+  newest: 'filters.newest',
+  oldest: 'filters.oldest',
+  rating: 'filters.topRated',
+  title: 'filters.titleAZ',
+}
 
 export function FilterBar({
   genre,
@@ -36,15 +39,16 @@ export function FilterBar({
   onClearFilters,
   hasActiveFilters,
 }: FilterBarProps) {
+  const { t } = useTranslation('media')
   return (
     <div className="flex flex-wrap items-center justify-end gap-3">
       {/* Sort */}
       <div className="flex items-center gap-2">
         <LuSlidersHorizontal className="w-4 h-4 text-gray-400" />
         <Select value={sort} onChange={(e) => onSortChange(e.target.value as SortOption)}>
-          {sortOptions.map(({ value, label }) => (
+          {sortOptions.map((value) => (
             <option key={value} value={value}>
-              {label}
+              {t(sortLabelKey[value])}
             </option>
           ))}
         </Select>
@@ -55,7 +59,7 @@ export function FilterBar({
         <div className="flex items-center gap-2">
           <LuTag className="w-4 h-4 text-gray-400" />
           <Select value={genre} onChange={(e) => onGenreChange(e.target.value)}>
-            <option value="">All Genres</option>
+            <option value="">{t('filters.allGenres')}</option>
             {genres.map((g) => (
               <option key={g} value={g}>
                 {g}
@@ -70,7 +74,7 @@ export function FilterBar({
         <div className="flex items-center gap-2">
           <LuCalendar className="w-4 h-4 text-gray-400" />
           <Select value={year} onChange={(e) => onYearChange(e.target.value)}>
-            <option value="">All Years</option>
+            <option value="">{t('filters.allYears')}</option>
             {years.map((y) => (
               <option key={y} value={y}>
                 {y}
@@ -87,7 +91,7 @@ export function FilterBar({
           className="flex items-center gap-1 px-3 py-2 text-sm text-gray-400 hover:text-white transition-colors"
         >
           <LuX className="w-4 h-4" />
-          Clear
+          {t('filters.clear')}
         </button>
       )}
     </div>

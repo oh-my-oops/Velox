@@ -11,6 +11,7 @@ import {
 import type { ProviderHealth, StorageProvider } from '@velox/shared/types'
 import { ErrorMsg, Field, Modal, SectionHeader, Spinner, inputClass } from './shared'
 import { errorText } from '@/lib/errors'
+import { confirmed } from '@/lib/desktop/confirm'
 
 const HEALTH_STYLES: Record<ProviderHealth, { label: string; classes: string }> = {
   healthy: { label: '✅ Healthy', classes: 'bg-green-500/20 text-green-400' },
@@ -53,9 +54,9 @@ export function StorageSection() {
               key={p.id}
               provider={p}
               onRefresh={() => refreshMut.mutate(p.id)}
-              onDelete={() => {
+              onDelete={async () => {
                 if (
-                  confirm(
+                  await confirmed(
                     `Delete provider "${p.display_name}"?\n\nLibraries linked to this provider will stop working until re-linked.`,
                   )
                 ) {

@@ -22,6 +22,7 @@ import { useStorageProviders } from '@/hooks/stores/useAdmin'
 import { DirectoryPicker } from '@/components/DirectoryPicker'
 import { SectionHeader, Spinner, Modal, Field, ErrorMsg, inputClass } from './shared'
 import { errorText } from '@/lib/errors'
+import { confirmed } from '@/lib/desktop/confirm'
 
 const LIBRARY_TYPES = [
   { value: 'movies', label: 'Movies', description: 'Feature films', icon: <LuFilm size={20} /> },
@@ -141,8 +142,8 @@ export function LibrariesSection() {
     )
   }
 
-  const handleDelete = (id: number, name: string) => {
-    if (confirm(`Delete "${name}"? This cannot be undone.`)) deleteLibrary(id)
+  const handleDelete = async (id: number, name: string) => {
+    if (await confirmed(`Delete "${name}"? This cannot be undone.`)) deleteLibrary(id)
   }
 
   const handleScan = (id: number, force = false) => {

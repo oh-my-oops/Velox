@@ -11,14 +11,16 @@ const ALPHABET = '#ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
 
 export function AlphaIndex({ activeLetters, onSelect, currentLetter }: AlphaIndexProps) {
   return (
-    <nav className="fixed right-2 top-1/2 z-30 -translate-y-1/2 flex flex-col items-center gap-0.5">
+    // Sits between the header and the bottom bars (tab bar + music mini player on
+    // phones, the music bar on desktop); letters shrink to fit short screens.
+    <nav className="fixed right-2 top-16 bottom-[calc(max(env(safe-area-inset-bottom),0.75rem)+8rem)] z-30 flex flex-col items-center justify-center gap-px lg:top-20 lg:bottom-24">
       {ALPHABET.map((letter) => {
         const isActive = activeLetters.has(letter)
         return (
           <button
             key={letter}
             onClick={() => isActive && onSelect(letter)}
-            className={`w-5 text-center text-[11px] leading-4 transition-all rounded-sm ${
+            className={`flex max-h-4 min-h-0 w-5 flex-1 items-center justify-center text-[11px] leading-none transition-all rounded-sm ${
               currentLetter === letter
                 ? 'bg-[#e50914] text-white font-bold scale-125'
                 : isActive

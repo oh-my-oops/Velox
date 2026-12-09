@@ -2,6 +2,7 @@ import { useInfiniteSeriesList, useGenres } from '@/hooks/stores/useMedia'
 import { useFilterParams } from '@/hooks/useFilterParams'
 import { useIntersectionObserver } from '@/hooks/useIntersectionObserver'
 import { useEffect } from 'react'
+import { useTranslation } from '@/hooks/useTranslation'
 import { MediaCard } from '@/components/MediaCard'
 import { FilterBar } from '@/components/FilterBar'
 import { MoviesTvSwitch } from '@/components/MoviesTvSwitch'
@@ -11,6 +12,7 @@ import { LuTv } from 'react-icons/lu'
 import type { SeriesListItem } from '@/types/api'
 
 export default function SeriesPage() {
+  const { t } = useTranslation('media')
   const { filters, setGenre, setYear, setSort, setStartChar, clearFilters, hasActiveFilters } =
     useFilterParams()
 
@@ -71,10 +73,12 @@ export default function SeriesPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="sr-only text-3xl font-bold text-white lg:not-sr-only">Series</h1>
+          <h1 className="sr-only text-3xl font-bold text-white lg:not-sr-only">
+            {t('library.tvshows')}
+          </h1>
           <MoviesTvSwitch current="series" />
           <p className="text-gray-400">
-            {series?.length || 0} {series?.length === 1 ? 'series' : 'series'}
+            {t('library.seriesCount', { count: series?.length || 0 })}
           </p>
         </div>
       </div>
@@ -86,11 +90,7 @@ export default function SeriesPage() {
         sort={filters.sort}
         genres={genres}
         years={years}
-        sortOptions={[
-          { value: 'newest', label: 'Newest' },
-          { value: 'oldest', label: 'Oldest' },
-          { value: 'title', label: 'Title A-Z' },
-        ]}
+        sortOptions={['newest', 'oldest', 'title']}
         onGenreChange={setGenre}
         onYearChange={setYear}
         onSortChange={setSort}
@@ -115,7 +115,7 @@ export default function SeriesPage() {
         <div className="flex h-64 flex-col items-center justify-center rounded-lg bg-[#1a1a1a]">
           <LuTv size={48} className="mb-4 text-gray-600" />
           <p className="text-gray-400">
-            {hasActiveFilters ? 'No series match your filters.' : 'No series in your library yet.'}
+            {hasActiveFilters ? t('library.noSeriesMatch') : t('library.noSeries')}
           </p>
         </div>
       ) : (

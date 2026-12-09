@@ -56,6 +56,7 @@ import { useTrailers } from '@/hooks/useCinemaMode'
 import { YouTubeBackground } from '@/components/YouTubeBackground'
 import { useTranslation } from '@/hooks/useTranslation'
 import { errorText } from '@/lib/errors'
+import { confirmed } from '@/lib/desktop/confirm'
 
 export default function MediaDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -445,9 +446,9 @@ export default function MediaDetailPage() {
                               ) : (
                                 <LuTrash size={16} className="text-red-400" />
                               ),
-                              onClick: () => {
+                              onClick: async () => {
                                 if (
-                                  window.confirm(
+                                  await confirmed(
                                     t(
                                       'actions.confirmDeleteDownload',
                                       'Bạn có chắc muốn xoá bản phim dưới Local này không?',

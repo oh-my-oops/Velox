@@ -8,6 +8,7 @@ import { useTrackMenu } from '@/hooks/useTrackMenu'
 import { useTranslation } from '@/hooks/useTranslation'
 import { useMusicStore } from '@/stores/music'
 import { EmptyState, LoadMore, Spinner } from './shared'
+import { confirmed } from '@/lib/desktop/confirm'
 
 type HistorySort = 'recent' | 'most_played'
 
@@ -23,8 +24,8 @@ export function HistoryTab() {
   const tracks = data?.pages.flatMap((p) => p.items) ?? []
   const mostPlayed = sort === 'most_played'
 
-  const clearHistory = () => {
-    if (window.confirm(t('history.clearConfirm'))) clear.mutate()
+  const clearHistory = async () => {
+    if (await confirmed(t('history.clearConfirm'))) clear.mutate()
   }
 
   return (
