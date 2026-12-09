@@ -72,6 +72,7 @@ deploy-nas.sh
 
 # === Build artifacts (release outputs) ===
 /dist/
+/dist-desktop/
 *.apk
 
 # === Local scratch / experiments ===

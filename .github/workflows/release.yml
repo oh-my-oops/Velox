@@ -1,7 +1,9 @@
 name: release
 
 # A new vX.Y.Z tag (made by `scripts/release.sh patch --tag-only`) is built and released on the
-# self-hosted runner on anh's PC: Docker images (Docker Hub + GHCR) → signed APK → GitHub Release.
+# self-hosted runner on anh's PC: Docker images (Docker Hub + GHCR) → signed APK → GitHub Release,
+# then the desktop installers (the dmg is built on the Mac over SSH: if it is off, turn it on and
+# re-run the failed job).
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
@@ -23,5 +25,18 @@ jobs:
           # Keep android/ build outputs between runs so Gradle builds incrementally.
           clean: false
       - run: scripts/release.sh --from-tag "$GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  desktop:
+    needs: release
+    runs-on: [self-hosted, home]
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # Keep desktop/build (container caches, cargo targets) between runs.
+          clean: false
+      - run: scripts/release-desktop.sh "$GITHUB_REF_NAME"
         env:
           GH_TOKEN: ${{ github.token }}

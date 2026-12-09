@@ -29,6 +29,7 @@ mkdir -p "$FRAMEWORKS"
 
 # Tracking set so we don't reprocess the same dylib twice
 declare -a PROCESSED=()
+declare -a MISSING=()
 processed() {
   local name="$1"
   for p in "${PROCESSED[@]}"; do
@@ -82,16 +83,22 @@ copy_and_rewrite() {
     dep_name="$(basename "$dep")"
     install_name_tool -change "$dep" "@rpath/$dep_name" "$dst" 2>/dev/null || true
 
-    # Resolve dep on disk to recursively bring it in
+    # Resolve dep on disk to recursively bring it in. @rpath / @loader_path deps
+    # (Homebrew's own libraries refer to each other that way) are looked up next
+    # to the library that needs them, in MPV_LIB_DIR, then in Homebrew.
     local dep_path="$dep"
     if [[ ! -f "$dep_path" ]]; then
-      # Try MPV_LIB_DIR (some libmpv deps are local)
-      [[ -f "$MPV_LIB_DIR/$dep_name" ]] && dep_path="$MPV_LIB_DIR/$dep_name"
+      dep_path=""
+      local dir
+      for dir in "$(dirname "$real")" "$MPV_LIB_DIR" /opt/homebrew/lib; do
+        if [[ -f "$dir/$dep_name" ]]; then dep_path="$dir/$dep_name"; break; fi
+      done
     fi
-    if [[ -f "$dep_path" ]]; then
+    if [[ -n "$dep_path" ]]; then
       copy_and_rewrite "$dep_path"
     else
-      echo "  warn: cannot find $dep on disk — runtime load may fail"
+      echo "  error: cannot find $dep on disk — the app would not start" >&2
+      MISSING+=("$dep")
     fi
   done <<< "$deps"
 }
@@ -113,6 +120,11 @@ exec_libmpv_ref="$(otool -L "$EXEC" | awk '{print $1}' | grep -E 'libmpv\.[0-9]+
 if [[ -n "$exec_libmpv_ref" && "$exec_libmpv_ref" != "@rpath/"* ]]; then
   install_name_tool -change "$exec_libmpv_ref" "@rpath/libmpv.2.dylib" "$EXEC" 2>/dev/null || true
   echo "  rewrote executable libmpv ref → @rpath/libmpv.2.dylib"
+fi
+
+if (( ${#MISSING[@]} )); then
+  echo "error: ${#MISSING[@]} libraries not found: ${MISSING[*]}" >&2
+  exit 1
 fi
 
 # Re-codesign ad-hoc since rewriting install_name on the dylibs invalidated
