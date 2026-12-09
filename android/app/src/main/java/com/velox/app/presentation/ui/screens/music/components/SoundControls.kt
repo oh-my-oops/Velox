@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -115,13 +116,14 @@ fun MusicSlider(
     onValueChangeFinished: (() -> Unit)? = null,
     enabled: Boolean = true,
 ) {
+    // Material3 1.5 takes custom thumbs and tracks only with a SliderState.
+    val state = remember(steps, valueRange) { SliderState(value, steps, valueRange) }
+    state.value = value
     Slider(
-        value = value,
+        state = state,
         onValueChange = onValueChange,
         modifier = modifier,
         enabled = enabled,
-        valueRange = valueRange,
-        steps = steps,
         onValueChangeFinished = onValueChangeFinished,
         thumb = { Box(modifier = Modifier.size(12.dp).shadow(2.dp, CircleShape).background(Color.White, CircleShape)) },
         track = { state -> SliderLine(state) },
@@ -133,7 +135,7 @@ fun MusicSlider(
 private fun SliderLine(state: SliderState) {
     Box(
         modifier = Modifier.fillMaxWidth().height(4.dp).drawBehind {
-            val range = state.valueRange
+            val range = state.trackRange
             val fraction = ((state.value - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
             val radius = CornerRadius(size.height / 2)
             drawRoundRect(Color.White.copy(alpha = 0.2f), cornerRadius = radius)

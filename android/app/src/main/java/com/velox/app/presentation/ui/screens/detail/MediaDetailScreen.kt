@@ -66,7 +66,6 @@ import com.velox.app.ui.theme.NetflixLightGray
 import com.velox.app.ui.theme.NetflixRed
 import com.velox.app.ui.theme.NetflixWhite
 import com.velox.app.ui.theme.VeloxTheme
-import java.util.Locale
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -507,7 +506,7 @@ private fun MediaDetailInfo(
                     val cal = java.util.Calendar.getInstance()
                     cal.add(java.util.Calendar.SECOND, remainingSeconds)
                     val endsAtText = String.format(
-                        Locale.getDefault(),
+                        LocalConfiguration.current.locales[0],
                         "Ends at %d:%02d %s",
                         if (cal.get(java.util.Calendar.HOUR) == 0) 12 else cal.get(java.util.Calendar.HOUR),
                         cal.get(java.util.Calendar.MINUTE),
@@ -528,7 +527,7 @@ private fun MediaDetailInfo(
                 )
                 Spacer(modifier = Modifier.width(2.dp))
                 Text(
-                    text = String.format(Locale.getDefault(), "%.1f", media.rating),
+                    text = String.format(LocalConfiguration.current.locales[0], "%.1f", media.rating),
                     color = NetflixLightGray,
                     fontSize = 14.sp,
                 )
@@ -563,10 +562,10 @@ private fun MediaDetailInfo(
             if (primaryFile.fileSize > 0) {
                 val sizeGB = primaryFile.fileSize / (1024.0 * 1024.0 * 1024.0)
                 val sizeText = if (sizeGB >= 1) {
-                    String.format(Locale.getDefault(), "%.2f GB", sizeGB)
+                    String.format(LocalConfiguration.current.locales[0], "%.2f GB", sizeGB)
                 } else {
                     val sizeMB = primaryFile.fileSize / (1024.0 * 1024.0)
-                    String.format(Locale.getDefault(), "%.0f MB", sizeMB)
+                    String.format(LocalConfiguration.current.locales[0], "%.0f MB", sizeMB)
                 }
                 TechSpecLabeled(label = "Size", value = sizeText)
             }

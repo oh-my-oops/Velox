@@ -29,8 +29,11 @@ internal fun PlayerSeekBar(
         }
     }
 
+    // Material3 1.5 takes custom thumbs and tracks only with a SliderState.
+    val sliderState = remember { SliderState() }
+    sliderState.value = sliderPosition
     Slider(
-        value = sliderPosition,
+        state = sliderState,
         onValueChange = { value ->
             isDragging = true
             sliderPosition = value
@@ -39,7 +42,7 @@ internal fun PlayerSeekBar(
             isDragging = false
             onSeek((sliderPosition * duration).toLong())
         },
-        thumb = {
+        thumb = { _ ->
             Box(
                 modifier = Modifier
                     .size(14.dp)

@@ -13,7 +13,10 @@ plugins {
 
 android {
     namespace = "com.velox.app"
-    compileSdk = 35
+    // Compose 1.13 needs 37.1; targetSdk (the behavior the app opts into) stays at 35.
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "org.ohmyoops.velox"

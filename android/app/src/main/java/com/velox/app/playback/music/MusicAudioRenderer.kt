@@ -91,8 +91,8 @@ internal class MusicAudioRenderer(
         if (offsetUs == gainStreamOffsetUs) gainStreamOffsetUs = C.TIME_UNSET
     }
 
-    override fun onPositionReset(positionUs: Long, joining: Boolean) {
-        super.onPositionReset(positionUs, joining)
+    override fun onPositionReset(positionUs: Long, joining: Boolean, sampleStreamIsResetToKeyFrame: Boolean) {
+        super.onPositionReset(positionUs, joining, sampleStreamIsResetToKeyFrame)
         gainStreamOffsetUs = C.TIME_UNSET
     }
 
