@@ -9,10 +9,10 @@ composeBom = "2026.12.00"
 navigationCompose = "2.10.2"
 hilt = "2.61"
 hiltNavigationCompose = "1.4.0"
-retrofit = "2.11.0"
-okhttp = "4.12.0"
-kotlinxSerialization = "1.7.3"
-kotlinxCoroutines = "1.9.0"
+retrofit = "3.0.0"
+okhttp = "5.5.1"
+kotlinxSerialization = "1.13.0"
+kotlinxCoroutines = "1.11.0"
 coil = "2.7.0"
 media3 = "1.11.1"
 timber = "5.0.1"
@@ -23,7 +23,7 @@ junit = "4.13.2"
 junitVersion = "1.2.1"
 mockk = "1.13.15"
 turbine = "3.1.0"
-mockwebserver = "4.12.0"
+mockwebserver = "5.5.1"
 blurhash = "0.2.0"
 androidxTv = "1.1.0"
 reorderable = "2.4.3"
@@ -65,7 +65,7 @@ ksp-gradle-plugin = { group = "com.google.devtools.ksp", name = "com.google.devt
 retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
 retrofit-kotlinx-serialization = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
-retrofit-kotlinx-serialization-converter = { group = "com.jakewharton.retrofit", name = "retrofit2-kotlinx-serialization-converter", version = "1.0.0" }
+retrofit-kotlinx-serialization-converter = { group = "com.squareup.retrofit2", name = "converter-kotlinx-serialization", version.ref = "retrofit" }
 okhttp-logging = { group = "com.squareup.okhttp3", name = "logging-interceptor", version.ref = "okhttp" }
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
