@@ -47,8 +47,10 @@ ssh "$MAC_HOST" "rm -rf '$mac_dir'"
 echo "▸ Linux"
 bash desktop/scripts/build-linux.sh
 bundle=desktop/build/linux/target/release/bundle
-cp "$bundle/appimage/velox-desktop_${VER}_amd64.AppImage" "$bundle/deb/velox-desktop_${VER}_amd64.deb" \
-    "$bundle/rpm/velox-desktop-${VER}-1.x86_64.rpm" "$OUT/"
+# Tauri names them after the product name ("Velox Desktop"); the release uses velox-desktop.
+cp "$bundle/appimage/Velox Desktop_${VER}_amd64.AppImage" "$OUT/velox-desktop_${VER}_amd64.AppImage"
+cp "$bundle/deb/Velox Desktop_${VER}_amd64.deb" "$OUT/velox-desktop_${VER}_amd64.deb"
+cp "$bundle/rpm/Velox Desktop-${VER}-1.x86_64.rpm" "$OUT/velox-desktop-${VER}-1.x86_64.rpm"
 
 echo "▸ Windows"
 bash desktop/scripts/build-windows.sh
