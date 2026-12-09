@@ -261,7 +261,7 @@ func (h *SubtitleHandler) Translate(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		TargetLanguage string `json:"target_language"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	if err = json.NewDecoder(r.Body).Decode(&req); err != nil {
 		respondErr(w, r, apperror.Validation("body", "invalid request body"))
 		return
 	}

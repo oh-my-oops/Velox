@@ -111,7 +111,7 @@ func (s *PretranscodeService) processJob(ctx context.Context, job *model.Pretran
 	}
 
 	// Check source file exists
-	if _, err := os.Stat(mf.FilePath); os.IsNotExist(err) {
+	if _, err = os.Stat(mf.FilePath); os.IsNotExist(err) {
 		log.Printf("pretranscode: source missing: %s", mf.FilePath)
 		_ = s.repo.CompleteJob(ctx, job.ID, "failed")
 		return
@@ -126,7 +126,7 @@ func (s *PretranscodeService) processJob(ctx context.Context, job *model.Pretran
 	freeSpace := diskFreeSpace(s.outputBaseDir)
 	if freeSpace > 0 && freeSpace < estimatedSize*2 {
 		log.Printf("pretranscode: disk low (free: %d MB, need ~%d MB) — pausing", freeSpace/1024/1024, estimatedSize/1024/1024)
-		if err := s.Pause(); err != nil {
+		if err = s.Pause(); err != nil {
 			log.Printf("pretranscode: disk low auto-pause: failed to persist: %v", err)
 		}
 		_ = s.repo.CompleteJob(ctx, job.ID, "failed")
@@ -137,7 +137,7 @@ func (s *PretranscodeService) processJob(ctx context.Context, job *model.Pretran
 	s.currentSpeed.Store("")
 
 	outputDir := filepath.Join(s.OutputDir(), strconv.FormatInt(mf.ID, 10))
-	if err := os.MkdirAll(outputDir, 0755); err != nil {
+	if err = os.MkdirAll(outputDir, 0755); err != nil {
 		log.Printf("pretranscode: mkdir %s: %v", outputDir, err)
 		_ = s.repo.CompleteJob(ctx, job.ID, "failed")
 		return
@@ -211,7 +211,7 @@ func (s *PretranscodeService) processJob(ctx context.Context, job *model.Pretran
 
 	_ = s.repo.UpdateFileStatus(ctx, fileID, "ready", "", "", completed)
 	// Update file_size + audio metadata
-	s.repo.UpsertFile(ctx, &model.PretranscodeFile{
+	_, _ = s.repo.UpsertFile(ctx, &model.PretranscodeFile{
 		MediaFileID:     mf.ID,
 		ProfileID:       profile.ID,
 		FilePath:        outputPath,
@@ -323,7 +323,8 @@ func (s *PretranscodeService) runUniversalTranscodeWith(ctx context.Context, inp
 
 	if hdr {
 		if transcoder.ShouldUseHwTonemap(hwAccel, dvProfile, s.enableHwTonemap) {
-			if hwAccel == "vaapi" {
+			switch hwAccel {
+			case "vaapi":
 				vf := buildPretranscodeHDRScaleFilter(inputPath, sourceHeight, "nv12", hwAccel, dvProfile, s.enableHwTonemap)
 				args = append(args,
 					"-vf", vf,
@@ -331,7 +332,7 @@ func (s *PretranscodeService) runUniversalTranscodeWith(ctx context.Context, inp
 					"-profile:v", "main",
 					"-b:v", fmt.Sprintf("%dk", bitrate),
 				)
-			} else if hwAccel == "nvenc" {
+			case "nvenc":
 				vf := buildPretranscodeHDRScaleFilter(inputPath, sourceHeight, "yuv420p", hwAccel, dvProfile, s.enableHwTonemap)
 				args = append(args,
 					"-vf", vf,

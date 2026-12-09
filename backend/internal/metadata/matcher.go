@@ -165,18 +165,8 @@ func (m *Matcher) MatchTVShow(ctx context.Context, parsed nameparser.ParsedMedia
 		}
 	}
 
-	// Step 2: Check for episode NFO
-	episodeNFOPath, hasEpisodeNFO := nfo.FindEpisodeNFO(filePath)
-	if hasEpisodeNFO {
-		episodeNFO, err := nfo.ParseEpisode(episodeNFOPath)
-		if err == nil && episodeNFO != nil {
-			tmdbID := episodeNFO.GetTMDBID()
-			if tmdbID > 0 {
-				// Episode NFO might have series TMDb ID
-				// Try to get series details from episode
-			}
-		}
-	}
+	// Step 2 (not implemented): an episode NFO might carry the series TMDb ID,
+	// which could be used to get series details from the episode.
 
 	// Step 3: Search TMDb for series
 	results, err := m.tmdbClient.SearchTV(ctx, parsed.Title, 0, 1)
@@ -657,14 +647,14 @@ func inferSeasonFromPath(dirPath string) int {
 		var season int
 		// Find "season" and parse the number after it
 		idx := strings.Index(dir, "season")
-		fmt.Sscanf(dir[idx:], "season %d", &season)
+		_, _ = fmt.Sscanf(dir[idx:], "season %d", &season)
 		return season
 	}
 
 	// Try "S01" pattern
 	if strings.HasPrefix(dir, "s") && len(dir) >= 2 {
 		var season int
-		fmt.Sscanf(dir, "s%d", &season)
+		_, _ = fmt.Sscanf(dir, "s%d", &season)
 		if season > 0 {
 			return season
 		}

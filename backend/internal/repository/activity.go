@@ -208,12 +208,12 @@ func (r *ActivityRepo) PlaybackStats(ctx context.Context) (*model.PlaybackStatsR
 
 	for rows.Next() {
 		var item model.MostWatchedItem
-		if err := rows.Scan(&item.MediaID, &item.Title, &item.PlayCount, &item.PosterPath); err != nil {
+		if err = rows.Scan(&item.MediaID, &item.Title, &item.PlayCount, &item.PosterPath); err != nil {
 			return nil, fmt.Errorf("scanning most watched: %w", err)
 		}
 		result.MostWatched = append(result.MostWatched, item)
 	}
-	if err := rows.Err(); err != nil {
+	if err = rows.Err(); err != nil {
 		return nil, err
 	}
 

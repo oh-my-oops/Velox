@@ -354,7 +354,7 @@ func (s *MusicScanner) removeMissing(ctx context.Context, sc *musicScan, seen ma
 	if err != nil {
 		return err
 	}
-	if err := s.repo.MarkFolderCompilations(ctx, sc.lib.ID, variousID); err != nil {
+	if err = s.repo.MarkFolderCompilations(ctx, sc.lib.ID, variousID); err != nil {
 		return err
 	}
 

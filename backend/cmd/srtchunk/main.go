@@ -92,9 +92,7 @@ func (t *captureTranslator) TranslateWithContext(_ context.Context, texts, prior
 	t.calls = append(t.calls, recordedCall{size: len(texts), prior: len(prior), following: len(following), firstText: first})
 	t.mu.Unlock()
 	out := make([]string, len(texts))
-	for i, tx := range texts {
-		out[i] = tx
-	}
+	copy(out, texts)
 	return out, nil
 }
 
@@ -146,14 +144,14 @@ func main() {
 				fmt.Fprintln(os.Stderr, "-real requires -model or ANTHROPIC_MODEL")
 				os.Exit(1)
 			}
-			trans, err := translate.NewAI(translate.AIConfig{
+			trans, aiErr := translate.NewAI(translate.AIConfig{
 				Provider: translate.ProviderAnthropicCompatible,
 				APIKey:   token,
 				BaseURL:  strings.TrimSpace(os.Getenv("ANTHROPIC_BASE_URL")),
 				Model:    resolvedModel,
 			})
-			if err != nil {
-				fmt.Fprintf(os.Stderr, "build translator: %v\n", err)
+			if aiErr != nil {
+				fmt.Fprintf(os.Stderr, "build translator: %v\n", aiErr)
 				os.Exit(1)
 			}
 			translator = &wrappedTranslator{inner: trans, cap: cap}

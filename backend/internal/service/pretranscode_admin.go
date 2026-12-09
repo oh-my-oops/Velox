@@ -85,7 +85,7 @@ func (s *PretranscodeService) CancelAll(ctx context.Context) (int64, error) {
 		<-s.stopCh
 		s.running.Store(false)
 	}
-	// Now safe to clean up DB — use background ctx since scheduler ctx is cancelled
+	// Now safe to clean up DB — use background ctx since scheduler ctx is canceled
 	bgCtx := context.Background()
 	n, err := s.repo.CancelAllQueued(bgCtx)
 	// Reset interrupted encoding jobs back to queued so they can be retried
@@ -362,13 +362,13 @@ func (s *PretranscodeService) RemuxFromHLS(ctx context.Context, mediaFileID int6
 	}
 
 	// Verify HLS playlist exists
-	if _, err := os.Stat(hlsPlaylist); err != nil {
+	if _, err = os.Stat(hlsPlaylist); err != nil {
 		return
 	}
 
 	// Output path
 	outputDir := filepath.Join(s.OutputDir(), fmt.Sprintf("%d", mediaFileID))
-	if err := os.MkdirAll(outputDir, 0o755); err != nil {
+	if err = os.MkdirAll(outputDir, 0o755); err != nil {
 		log.Printf("pretranscode: remux mkdir failed: %v", err)
 		return
 	}
@@ -381,8 +381,8 @@ func (s *PretranscodeService) RemuxFromHLS(ctx context.Context, mediaFileID int6
 		"-movflags", "+faststart",
 		outputPath,
 	)
-	if output, err := cmd.CombinedOutput(); err != nil {
-		log.Printf("pretranscode: remux failed for file %d @ %s: %v\n%s", mediaFileID, profile.Name, err, output)
+	if output, runErr := cmd.CombinedOutput(); runErr != nil {
+		log.Printf("pretranscode: remux failed for file %d @ %s: %v\n%s", mediaFileID, profile.Name, runErr, output)
 		os.Remove(outputPath)
 		return
 	}

@@ -38,7 +38,7 @@ func ComputeFingerprint(path string) (string, error) {
 	}
 
 	if n > 0 {
-		h.Write(buf[:n])
+		_, _ = h.Write(buf[:n])
 	}
 
 	return fmt.Sprintf("%d:%x", fileSize, h.Sum64()), nil

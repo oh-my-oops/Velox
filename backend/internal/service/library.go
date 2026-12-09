@@ -144,7 +144,7 @@ func (s *LibraryService) Scan(ctx context.Context, id int64, force bool) (*model
 		lib, err := s.repo.GetByID(bgCtx, id)
 		if err != nil {
 			log.Printf("scan library %d: fetch failed: %v", id, err)
-			s.scanJobRepo.Fail(bgCtx, job.ID, "Failed to fetch library")
+			_ = s.scanJobRepo.Fail(bgCtx, job.ID, "Failed to fetch library")
 			return
 		}
 

@@ -14,6 +14,7 @@ func up024(tx *sql.Tx) error {
 	if err != nil {
 		return err
 	}
+	defer rows.Close()
 	type row struct {
 		id     int64
 		events string

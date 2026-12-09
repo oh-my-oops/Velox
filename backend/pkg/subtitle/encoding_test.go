@@ -121,7 +121,7 @@ func TestNormalizeToUTF8_ReportsUndecodableInput(t *testing.T) {
 }
 
 func TestNormalizeToUTF8_PreservesSubtitleStructure(t *testing.T) {
-	// Two cues where only the dialogue is Windows-1258; timing lines are ASCII
+	// Two cues where only the dialog is Windows-1258; timing lines are ASCII
 	// and must survive byte-for-byte.
 	var encoded []byte
 	encoded = append(encoded, "1\n00:00:01,000 --> 00:00:04,000\n"...)

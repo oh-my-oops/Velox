@@ -142,9 +142,9 @@ func ParseSRT(content string) []SRTCue {
 // larger thresholds apply earlier when the batch is less full so that the
 // final batches don't waste a 3s scene break just because they only hold 10 cues.
 const (
-	gapSceneBreak       = 3.0 // likely scene break / commercial break
-	gapDialogPause      = 2.0 // clear dialog pause
-	gapSoftPause        = 1.5 // soft pause, only acceptable when batch nearly full
+	gapSceneBreak  = 3.0 // likely scene break / commercial break
+	gapDialogPause = 2.0 // clear dialog pause
+	gapSoftPause   = 1.5 // soft pause, only acceptable when batch nearly full
 
 	minSizeSceneBreak  = 20
 	minSizeDialogPause = 30
@@ -330,14 +330,14 @@ func TranslateSRT(ctx context.Context, translator Translator, srtContent string,
 	chunked := chunkCuesByGap(cues, batchSize)
 
 	type batch struct {
-		start      int
-		end        int
-		texts      []string
-		batchCues  []SRTCue
-		prior      []string // cues to send as PRIOR context (empty when no overlap)
-		following  []string // cues to send as FOLLOWING context (empty when no overlap)
-		result     []string
-		err        error
+		start     int
+		end       int
+		texts     []string
+		batchCues []SRTCue
+		prior     []string // cues to send as PRIOR context (empty when no overlap)
+		following []string // cues to send as FOLLOWING context (empty when no overlap)
+		result    []string
+		err       error
 	}
 	batches := make([]batch, 0, len(chunked.Batches))
 	for _, b := range chunked.Batches {

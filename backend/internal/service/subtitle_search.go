@@ -168,15 +168,15 @@ func (s *SubtitleSearchService) Search(ctx context.Context, mediaID int64, lang,
 				osParams.Year = year
 			}
 		}
-		osResults, err := osClient.Search(ctx, osParams)
-		if err != nil {
-			log.Printf("opensubtitles v2 search error: %v", err)
+		osResults, searchErr := osClient.Search(ctx, osParams)
+		if searchErr != nil {
+			log.Printf("opensubtitles v2 search error: %v", searchErr)
 		} else {
 			results = append(results, osResults...)
 		}
 	} else if !manual {
 		// Legacy API (no key needed, search by IMDB ID). It has no free-text
-		// parameter at all, so a manual query cannot be honoured here.
+		// parameter at all, so a manual query cannot be honored here.
 		imdbID := ""
 		if media.ImdbID != nil {
 			imdbID = *media.ImdbID
@@ -193,9 +193,9 @@ func (s *SubtitleSearchService) Search(ctx context.Context, mediaID int64, lang,
 				legacyParams.SeasonNumber = epInfo.seasonNumber
 				legacyParams.EpisodeNumber = epInfo.episodeNumber
 			}
-			legacyResults, err := opensubslegacy.New().Search(ctx, legacyParams)
-			if err != nil {
-				log.Printf("opensubtitles legacy search error: %v", err)
+			legacyResults, legacyErr := opensubslegacy.New().Search(ctx, legacyParams)
+			if legacyErr != nil {
+				log.Printf("opensubtitles legacy search error: %v", legacyErr)
 			} else {
 				results = append(results, legacyResults...)
 			}
@@ -217,9 +217,9 @@ func (s *SubtitleSearchService) Search(ctx context.Context, mediaID int64, lang,
 			sdParams.TmdbID = 0
 			sdParams.Year = 0
 		}
-		sdResults, err := subdlClient.Search(ctx, sdParams)
-		if err != nil {
-			log.Printf("subdl search error: %v", err)
+		sdResults, sdErr := subdlClient.Search(ctx, sdParams)
+		if sdErr != nil {
+			log.Printf("subdl search error: %v", sdErr)
 		}
 		if !manual && len(sdResults) == 0 && shouldFallbackToSubdlFileNameSearch(media, epInfo) {
 			fallbackParams := buildSubdlSearchParams(media, epInfo, lang, query)
@@ -312,9 +312,9 @@ func (s *SubtitleSearchService) Download(ctx context.Context, mediaID int64, pro
 		}
 
 	case "subdl":
-		sdClient, err := s.buildSubdlClient(ctx)
-		if err != nil {
-			return nil, fmt.Errorf("subdl not configured: %w: %w", subtitleerr.DownloadFailed(), err)
+		sdClient, sdErr := s.buildSubdlClient(ctx)
+		if sdErr != nil {
+			return nil, fmt.Errorf("subdl not configured: %w: %w", subtitleerr.DownloadFailed(), sdErr)
 		}
 		data, filename, err = sdClient.Download(ctx, externalID)
 		if err != nil {

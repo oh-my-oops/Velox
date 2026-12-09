@@ -85,7 +85,7 @@ func TestUp_FreshDB(t *testing.T) {
 	// Verify tables exist
 	for _, table := range []string{"users", "posts"} {
 		var name string
-		err := db.QueryRow("SELECT name FROM sqlite_master WHERE type='table' AND name=?", table).Scan(&name)
+		err = db.QueryRow("SELECT name FROM sqlite_master WHERE type='table' AND name=?", table).Scan(&name)
 		if err != nil {
 			t.Errorf("table %s not found: %v", table, err)
 		}

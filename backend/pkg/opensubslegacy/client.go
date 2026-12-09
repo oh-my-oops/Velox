@@ -86,7 +86,7 @@ func (c *Client) Search(ctx context.Context, params SearchParams) ([]subprovider
 
 		downloads := 0
 		if item.SubDownloadsCnt != "" {
-			fmt.Sscanf(item.SubDownloadsCnt, "%d", &downloads)
+			_, _ = fmt.Sscanf(item.SubDownloadsCnt, "%d", &downloads)
 		}
 
 		ext := strings.TrimPrefix(filepath.Ext(item.SubFileName), ".")
@@ -134,9 +134,9 @@ func (c *Client) Download(ctx context.Context, externalID string) ([]byte, strin
 	// Response is gzip-compressed
 	var reader io.Reader = resp.Body
 	if resp.Header.Get("Content-Encoding") == "gzip" || resp.Header.Get("Content-Type") == "application/x-gzip" {
-		gz, err := gzip.NewReader(resp.Body)
-		if err != nil {
-			return nil, "", fmt.Errorf("opensubslegacy: gzip decode: %w", err)
+		gz, gzErr := gzip.NewReader(resp.Body)
+		if gzErr != nil {
+			return nil, "", fmt.Errorf("opensubslegacy: gzip decode: %w", gzErr)
 		}
 		defer gz.Close()
 		reader = gz

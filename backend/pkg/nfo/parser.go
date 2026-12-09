@@ -241,14 +241,14 @@ func (m *Movie) GetTMDBID() int {
 	// Try explicit tmdbid field first
 	if m.TMDbID != "" {
 		var id int
-		fmt.Sscanf(m.TMDbID, "%d", &id)
+		_, _ = fmt.Sscanf(m.TMDbID, "%d", &id)
 		return id
 	}
 
 	// Try id field (some scrapers put tmdb id here)
 	if m.ID != "" {
 		var id int
-		fmt.Sscanf(m.ID, "%d", &id)
+		_, _ = fmt.Sscanf(m.ID, "%d", &id)
 		return id
 	}
 
@@ -259,13 +259,13 @@ func (m *Movie) GetTMDBID() int {
 func (t *TVShow) GetTMDBID() int {
 	if t.TMDbID != "" {
 		var id int
-		fmt.Sscanf(t.TMDbID, "%d", &id)
+		_, _ = fmt.Sscanf(t.TMDbID, "%d", &id)
 		return id
 	}
 
 	if t.ID != "" {
 		var id int
-		fmt.Sscanf(t.ID, "%d", &id)
+		_, _ = fmt.Sscanf(t.ID, "%d", &id)
 		return id
 	}
 
@@ -276,13 +276,13 @@ func (t *TVShow) GetTMDBID() int {
 func (e *Episode) GetTMDBID() int {
 	if e.TMDbID != "" {
 		var id int
-		fmt.Sscanf(e.TMDbID, "%d", &id)
+		_, _ = fmt.Sscanf(e.TMDbID, "%d", &id)
 		return id
 	}
 
 	if e.ID != "" {
 		var id int
-		fmt.Sscanf(e.ID, "%d", &id)
+		_, _ = fmt.Sscanf(e.ID, "%d", &id)
 		return id
 	}
 

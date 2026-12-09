@@ -193,8 +193,8 @@ func (s *CinemaService) trailerLimit(ctx context.Context) int {
 }
 
 func (s *CinemaService) mediaVideos(ctx context.Context, mediaID int64) *tmdb.VideoList {
-	media, err := s.mediaRepo.GetByID(ctx, mediaID)
-	if err != nil {
+	media, getErr := s.mediaRepo.GetByID(ctx, mediaID)
+	if getErr != nil {
 		return nil
 	}
 

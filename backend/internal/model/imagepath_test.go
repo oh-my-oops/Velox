@@ -41,7 +41,7 @@ func TestImagePathMarshalJSONIdempotent(t *testing.T) {
 
 	// Re-unmarshal then re-marshal: normalized value must round-trip unchanged.
 	var back ImagePath
-	if err := json.Unmarshal(first, &back); err != nil {
+	if err = json.Unmarshal(first, &back); err != nil {
 		t.Fatalf("unmarshal: %v", err)
 	}
 	second, err := json.Marshal(back)

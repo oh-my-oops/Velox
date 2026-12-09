@@ -2,8 +2,6 @@ package opensubs_test
 
 import (
 	"encoding/json"
-	"io"
-	"net/http"
 	"strings"
 	"testing"
 
@@ -282,22 +280,4 @@ func TestSubproviderResult_Fields(t *testing.T) {
 	assert.False(t, r.Forced)
 	assert.False(t, r.HearingImpaired)
 	assert.False(t, r.AITranslated)
-}
-
-// HTTP transport mock for OpenSubtitles
-type mockTransport struct {
-	respStatus int
-	respBody   string
-	callback   func(*http.Request)
-}
-
-func (m *mockTransport) RoundTrip(r *http.Request) (*http.Response, error) {
-	if m.callback != nil {
-		m.callback(r)
-	}
-	return &http.Response{
-		StatusCode: m.respStatus,
-		Body:       io.NopCloser(strings.NewReader(m.respBody)),
-		Header:     http.Header{"Content-Type": []string{"application/json"}},
-	}, nil
 }

@@ -231,7 +231,7 @@ func (m *SessionManager) cleanupOldSessions() {
 		// Kill stale running sessions (no update for 5 minutes)
 		if session.Status == "running" && now.Sub(session.UpdatedAt) > 5*time.Minute {
 			if session.Process != nil {
-				session.Process.Kill()
+				_ = session.Process.Kill()
 			}
 			session.Status = "killed"
 			delete(m.sessions, id)

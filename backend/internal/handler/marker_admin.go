@@ -100,7 +100,7 @@ func (h *MarkerAdminHandler) BackfillMarkers(w http.ResponseWriter, r *http.Requ
 			respondErr(w, r, adminerr.MarkerDetectionRunning())
 			return
 		}
-		if err := h.markerSvc.BackfillLibraryAsync(req.LibraryID); err != nil {
+		if err = h.markerSvc.BackfillLibraryAsync(req.LibraryID); err != nil {
 			respondErr(w, r, fmt.Errorf("start library marker backfill: %w", err))
 			return
 		}

@@ -133,7 +133,7 @@ func (p *Pipeline) RunJob(ctx context.Context, job *model.ScanJob, force bool) e
 
 	lib, err := p.libraryRepo.GetByID(ctx, job.LibraryID)
 	if err != nil {
-		p.scanJobRepo.Fail(ctx, job.ID, err.Error())
+		_ = p.scanJobRepo.Fail(ctx, job.ID, err.Error())
 		return fmt.Errorf("loading library %d: %w", job.LibraryID, err)
 	}
 
@@ -141,7 +141,7 @@ func (p *Pipeline) RunJob(ctx context.Context, job *model.ScanJob, force bool) e
 	// RunJob, so music libraries are routed here.
 	if lib.Type == model.LibraryTypeMusic {
 		if p.musicScanner == nil {
-			p.scanJobRepo.Fail(ctx, job.ID, "music scanning is not configured")
+			_ = p.scanJobRepo.Fail(ctx, job.ID, "music scanning is not configured")
 			return fmt.Errorf("library %d: music scanner not configured", lib.ID)
 		}
 		return p.musicScanner.Run(ctx, lib, job, force)
@@ -158,7 +158,7 @@ func (p *Pipeline) RunJob(ctx context.Context, job *model.ScanJob, force bool) e
 	// Discover phase
 	files, err := p.discover(scanCtx)
 	if err != nil {
-		p.scanJobRepo.Fail(ctx, job.ID, err.Error())
+		_ = p.scanJobRepo.Fail(ctx, job.ID, err.Error())
 		return err
 	}
 
@@ -221,7 +221,7 @@ feedLoop:
 			newFiles++
 		}
 		if processed%10 == 0 {
-			p.scanJobRepo.UpdateProgress(ctx, job.ID, processed)
+			_ = p.scanJobRepo.UpdateProgress(ctx, job.ID, processed)
 		}
 	}
 
@@ -295,12 +295,12 @@ func (p *Pipeline) processFile(scanCtx *ScanContext, path string) (bool, error) 
 		// File was renamed/moved - update path
 		if existingFile.FilePath != path {
 			log.Printf("Detected rename: %s -> %s", existingFile.FilePath, path)
-			if err := p.mediaFileRepo.UpdatePath(scanCtx.ctx, existingFile.ID, path); err != nil {
+			if err = p.mediaFileRepo.UpdatePath(scanCtx.ctx, existingFile.ID, path); err != nil {
 				return false, fmt.Errorf("updating file path: %w", err)
 			}
 		}
 		if scanCtx.Force {
-			if err := p.refreshTitle(scanCtx.ctx, existingFile.MediaID, path); err != nil {
+			if err = p.refreshTitle(scanCtx.ctx, existingFile.MediaID, path); err != nil {
 				return false, fmt.Errorf("refreshing title: %w", err)
 			}
 		}
@@ -308,11 +308,11 @@ func (p *Pipeline) processFile(scanCtx *ScanContext, path string) (bool, error) 
 		p.backfillChapterMarkers(scanCtx.ctx, existingFile.ID, path)
 		// Re-scan external subtitles + auto-download on force rescan
 		if scanCtx.Force {
-			if err := p.scanExternalSubtitles(scanCtx.ctx, existingFile.ID, path); err != nil {
+			if err = p.scanExternalSubtitles(scanCtx.ctx, existingFile.ID, path); err != nil {
 				log.Printf("Failed to scan external subtitles: %v", err)
 			}
 			if p.subtitleDL != nil {
-				if err := p.subtitleDL.AutoDownload(scanCtx.ctx, existingFile.MediaID, existingFile.ID); err != nil {
+				if err = p.subtitleDL.AutoDownload(scanCtx.ctx, existingFile.MediaID, existingFile.ID); err != nil {
 					log.Printf("auto-download subtitles for media %d: %v", existingFile.MediaID, err)
 				}
 			}
@@ -334,12 +334,12 @@ func (p *Pipeline) processFile(scanCtx *ScanContext, path string) (bool, error) 
 		if info != nil && existingByPath.FileSize == info.Size() && existingByPath.Fingerprint == fp {
 			// Same size + same fingerprint = truly unchanged
 			if scanCtx.Force {
-				if err := p.refreshTitle(scanCtx.ctx, existingByPath.MediaID, path); err != nil {
+				if err = p.refreshTitle(scanCtx.ctx, existingByPath.MediaID, path); err != nil {
 					return false, fmt.Errorf("refreshing title: %w", err)
 				}
 				// Auto-download subtitles for languages missing text-based subs
 				if p.subtitleDL != nil {
-					if err := p.subtitleDL.AutoDownload(scanCtx.ctx, existingByPath.MediaID, existingByPath.ID); err != nil {
+					if err = p.subtitleDL.AutoDownload(scanCtx.ctx, existingByPath.MediaID, existingByPath.ID); err != nil {
 						log.Printf("auto-download subtitles for media %d: %v", existingByPath.MediaID, err)
 					}
 				}
@@ -390,7 +390,7 @@ func (p *Pipeline) persist(scanCtx *ScanContext, path string, fingerprint string
 	if err != nil {
 		return fmt.Errorf("beginning transaction: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	// Create transaction-scoped repos
 	mediaRepo := p.mediaRepo.WithTx(tx)

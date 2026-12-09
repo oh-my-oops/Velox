@@ -38,7 +38,7 @@ type PretranscodeQueueItem struct {
 	MediaFileID int64  `json:"media_file_id"`
 	ProfileID   int64  `json:"profile_id"`
 	Priority    int    `json:"priority"`
-	Status      string `json:"status"` // queued, encoding, done, failed, cancelled
+	Status      string `json:"status"` //nolint:misspell // queued, encoding, done, failed, cancelled (DB status values)
 	CreatedAt   string `json:"created_at"`
 }
 

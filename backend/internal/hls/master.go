@@ -33,16 +33,16 @@ func GenerateMasterPlaylist(audioTracks []model.AudioTrack, prefix string, video
 			name = fmt.Sprintf("Track %d", i+1)
 		}
 
-		sb.WriteString(fmt.Sprintf("#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"%s\",NAME=\"%s\",LANGUAGE=\"%s\",DEFAULT=%s,AUTOSELECT=YES,URI=\"%s\"\n",
-			audioGroup, name, lang, isDefault, uri))
+		fmt.Fprintf(&sb, "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"%s\",NAME=\"%s\",LANGUAGE=\"%s\",DEFAULT=%s,AUTOSELECT=YES,URI=\"%s\"\n",
+			audioGroup, name, lang, isDefault, uri)
 	}
 
 	if hasAudio {
 		sb.WriteString("\n")
-		sb.WriteString(fmt.Sprintf("#EXT-X-STREAM-INF:BANDWIDTH=%d,CODECS=\"avc1.640028,mp4a.40.2\",AUDIO=\"%s\"\n", videoBandwidth, audioGroup))
+		fmt.Fprintf(&sb, "#EXT-X-STREAM-INF:BANDWIDTH=%d,CODECS=\"avc1.640028,mp4a.40.2\",AUDIO=\"%s\"\n", videoBandwidth, audioGroup)
 	} else {
 		sb.WriteString("\n")
-		sb.WriteString(fmt.Sprintf("#EXT-X-STREAM-INF:BANDWIDTH=%d,CODECS=\"avc1.640028\"\n", videoBandwidth))
+		fmt.Fprintf(&sb, "#EXT-X-STREAM-INF:BANDWIDTH=%d,CODECS=\"avc1.640028\"\n", videoBandwidth)
 	}
 	sb.WriteString(MediaPlaylistFilename(prefix, "video") + "\n")
 

@@ -386,7 +386,7 @@ func (s *StreamService) persistProbedTracks(ctx context.Context, mediaFileID int
 	if err != nil {
 		return fmt.Errorf("begin tx: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	audioRepo := s.audioTrackRepo.WithTx(tx)
 	if err := audioRepo.DeleteByMediaFileID(ctx, mediaFileID); err != nil {

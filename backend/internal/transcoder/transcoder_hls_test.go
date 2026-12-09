@@ -398,7 +398,7 @@ func TestTranscoder_CleanupOlderThan(t *testing.T) {
 
 	// Create old directory
 	oldDir := filepath.Join(tmpDir, "100")
-	if err := os.MkdirAll(oldDir, 0755); err != nil {
+	if err = os.MkdirAll(oldDir, 0755); err != nil {
 		t.Fatalf("failed to create old dir: %v", err)
 	}
 
@@ -408,7 +408,7 @@ func TestTranscoder_CleanupOlderThan(t *testing.T) {
 
 	// Create recent directory
 	recentDir := filepath.Join(tmpDir, "200")
-	if err := os.MkdirAll(recentDir, 0755); err != nil {
+	if err = os.MkdirAll(recentDir, 0755); err != nil {
 		t.Fatalf("failed to create recent dir: %v", err)
 	}
 

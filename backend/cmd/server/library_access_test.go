@@ -85,8 +85,8 @@ func TestLibraryAccess(t *testing.T) {
 	_, err = app.services.auth.CreateFirstAdmin(ctx, "admin", "secret123", "Admin")
 	require.NoError(t, err)
 	library := func(name, libType string) int64 {
-		lib, err := app.services.library.Create(ctx, name, libType, []string{t.TempDir()})
-		require.NoError(t, err)
+		lib, createErr := app.services.library.Create(ctx, name, libType, []string{t.TempDir()})
+		require.NoError(t, createErr)
 		return lib.ID
 	}
 	kids, adults, music := library("Kids", "movies"), library("Adults", "movies"), library("Music", "music")

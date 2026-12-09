@@ -64,9 +64,9 @@ func (h *AppVersionHandler) GetLatest(w http.ResponseWriter, r *http.Request) {
 						parts := strings.Split(latest.VersionName, ".")
 						if len(parts) >= 3 {
 							var major, minor, patch int
-							fmt.Sscanf(parts[0], "%d", &major)
-							fmt.Sscanf(parts[1], "%d", &minor)
-							fmt.Sscanf(parts[2], "%d", &patch)
+							_, _ = fmt.Sscanf(parts[0], "%d", &major)
+							_, _ = fmt.Sscanf(parts[1], "%d", &minor)
+							_, _ = fmt.Sscanf(parts[2], "%d", &patch)
 							latest.VersionCode = major*10000 + minor*100 + patch
 						}
 					}
@@ -98,5 +98,5 @@ func (h *AppVersionHandler) GetLatest(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(resp)
+	_ = json.NewEncoder(w).Encode(resp)
 }

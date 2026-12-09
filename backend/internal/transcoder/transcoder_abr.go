@@ -191,10 +191,10 @@ func (t *Transcoder) writeABRMasterPlaylist(masterPath string, variants []ABRVar
 	for i, v := range variants {
 		// Approximate width for 16:9 content, rounded to nearest even number.
 		width := (v.Height*16/9 + 1) &^ 1
-		sb.WriteString(fmt.Sprintf(
+		fmt.Fprintf(&sb,
 			"#EXT-X-STREAM-INF:BANDWIDTH=%d,RESOLUTION=%dx%d,CODECS=\"avc1.640028,mp4a.40.2\"\n",
 			v.Bandwidth, width, v.Height,
-		))
+		)
 		sb.WriteString(playlistNames[i] + "\n")
 	}
 

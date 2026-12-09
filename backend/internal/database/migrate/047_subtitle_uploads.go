@@ -7,7 +7,7 @@ import "database/sql"
 // uploaded_by encodes visibility without a separate is_private column:
 //   - NULL  → public subtitle (embedded, scanner-discovered, provider-downloaded).
 //     Every user can see it. All pre-existing rows land here, so this
-//     migration does not change any current behaviour.
+//     migration does not change any current behavior.
 //   - non-NULL → private to that user; only the owner and admins can see it.
 //
 // ON DELETE CASCADE drops a user's private subtitle rows with the user.

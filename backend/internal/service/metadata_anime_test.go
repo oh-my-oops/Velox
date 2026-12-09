@@ -199,7 +199,7 @@ func TestMatchAndPersistAnimeEpisodePersistsAniListMetadata(t *testing.T) {
 		Title:     "placeholder",
 		SortTitle: "placeholder",
 	}
-	if err := h.mediaRepo.Create(ctx, media); err != nil {
+	if err = h.mediaRepo.Create(ctx, media); err != nil {
 		t.Fatalf("create media: %v", err)
 	}
 
@@ -211,7 +211,7 @@ func TestMatchAndPersistAnimeEpisodePersistsAniListMetadata(t *testing.T) {
 		EpisodeTitle: "",
 	}
 
-	if err := h.svc.MatchAndPersistAnime(ctx, media, parsed, "/library/Sousou no Frieren - 07.mkv", lib.ID, false); err != nil {
+	if err = h.svc.MatchAndPersistAnime(ctx, media, parsed, "/library/Sousou no Frieren - 07.mkv", lib.ID, false); err != nil {
 		t.Fatalf("match anime: %v", err)
 	}
 
@@ -374,7 +374,7 @@ func TestMatchAndPersistAnimeFallsBackToTMDbWhenAniListHasNoMatch(t *testing.T) 
 		Title:     "placeholder",
 		SortTitle: "placeholder",
 	}
-	if err := h.mediaRepo.Create(ctx, media); err != nil {
+	if err = h.mediaRepo.Create(ctx, media); err != nil {
 		t.Fatalf("create media: %v", err)
 	}
 
@@ -385,7 +385,7 @@ func TestMatchAndPersistAnimeFallsBackToTMDbWhenAniListHasNoMatch(t *testing.T) 
 		Episode:   1,
 	}
 
-	if err := h.svc.MatchAndPersistAnime(ctx, media, parsed, "/library/Gokusen - 01.mkv", lib.ID, false); err != nil {
+	if err = h.svc.MatchAndPersistAnime(ctx, media, parsed, "/library/Gokusen - 01.mkv", lib.ID, false); err != nil {
 		t.Fatalf("match anime with TMDb fallback: %v", err)
 	}
 
@@ -479,11 +479,11 @@ func TestBulkRefreshAllMetadataKeepsMovieTMDbFlowWorking(t *testing.T) {
 		Title:     "Paprika",
 		SortTitle: "Paprika",
 	}
-	if err := h.mediaRepo.Create(ctx, media); err != nil {
+	if err = h.mediaRepo.Create(ctx, media); err != nil {
 		t.Fatalf("create media: %v", err)
 	}
 
-	if err := h.mediaFileRepo.Create(ctx, &model.MediaFile{
+	if err = h.mediaFileRepo.Create(ctx, &model.MediaFile{
 		MediaID:     media.ID,
 		FilePath:    filepath.Join(t.TempDir(), "Paprika (2006).mkv"),
 		FileSize:    1234,

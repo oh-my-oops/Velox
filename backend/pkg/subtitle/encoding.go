@@ -14,7 +14,7 @@ import (
 
 // ErrUnknownEncoding is returned when the input is not UTF-8 and does not
 // decode cleanly under any of the legacy encodings we try.
-var ErrUnknownEncoding = errors.New("subtitle: unrecognised text encoding")
+var ErrUnknownEncoding = errors.New("subtitle: unrecognized text encoding")
 
 var (
 	bomUTF8    = []byte{0xEF, 0xBB, 0xBF}

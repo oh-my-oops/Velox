@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"log"
-	"sync"
 	"sync/atomic"
 	"time"
 
@@ -25,7 +24,6 @@ type PretranscodeService struct {
 	hwAccel         string
 	enableHwTonemap bool
 
-	mu       sync.Mutex
 	paused   atomic.Bool
 	running  atomic.Bool
 	stopCh   chan struct{}

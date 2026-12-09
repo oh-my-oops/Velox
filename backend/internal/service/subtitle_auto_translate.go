@@ -57,7 +57,7 @@ func (s *SubtitleService) AutoTranslateAll(ctx context.Context) error {
 	translatedCount := 0
 
 	for {
-		// Stop if context cancelled
+		// Stop if context canceled
 		if err := ctx.Err(); err != nil {
 			slog.Info("auto-translation stopped by context", "processed", count)
 			break
@@ -73,7 +73,7 @@ func (s *SubtitleService) AutoTranslateAll(ctx context.Context) error {
 		}
 
 		for _, mf := range mediaFiles {
-			// Stop if context cancelled
+			// Stop if context canceled
 			if err := ctx.Err(); err != nil {
 				break
 			}

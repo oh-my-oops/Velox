@@ -53,15 +53,15 @@ func (h *TrickplayHandler) ServeVTT(w http.ResponseWriter, r *http.Request) {
 	}
 
 	vttPath := h.gen.VTTPath(id)
-	if _, err := os.Stat(vttPath); os.IsNotExist(err) {
+	if _, err = os.Stat(vttPath); os.IsNotExist(err) {
 		// Trigger async generation; client should poll until 200.
-		mf, err := h.stream.GetPrimaryFile(r.Context(), id, 0)
-		if errors.Is(err, service.ErrNotFound) {
+		mf, fileErr := h.stream.GetPrimaryFile(r.Context(), id, 0)
+		if errors.Is(fileErr, service.ErrNotFound) {
 			respondErr(w, r, mediaerr.NotFound())
 			return
 		}
-		if err != nil {
-			respondErr(w, r, fmt.Errorf("get primary file for trickplay: %w", err))
+		if fileErr != nil {
+			respondErr(w, r, fmt.Errorf("get primary file for trickplay: %w", fileErr))
 			return
 		}
 		// Cloud files can't generate trickplay — URLs are short-lived and ffmpeg

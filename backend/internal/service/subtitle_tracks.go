@@ -67,10 +67,10 @@ func (s *AudioTrackService) SetDefault(ctx context.Context, mediaFileID, trackID
 	if err != nil {
 		return fmt.Errorf("begin tx: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	// Clear all defaults for this media file
-	if _, err := tx.ExecContext(ctx, "UPDATE audio_tracks SET is_default = 0 WHERE media_file_id = ?", mediaFileID); err != nil {
+	if _, err = tx.ExecContext(ctx, "UPDATE audio_tracks SET is_default = 0 WHERE media_file_id = ?", mediaFileID); err != nil {
 		return fmt.Errorf("clearing default tracks for media file %d: %w", mediaFileID, err)
 	}
 

@@ -181,7 +181,7 @@ func TestUserRepo_Count(t *testing.T) {
 		DisplayName:  "Test User",
 		PasswordHash: "hashedpassword",
 	}
-	if err := repo.Create(ctx, user); err != nil {
+	if err = repo.Create(ctx, user); err != nil {
 		t.Fatalf("Create() error = %v", err)
 	}
 
@@ -273,7 +273,7 @@ func TestUserRepo_CountAdmins(t *testing.T) {
 		PasswordHash: "hash",
 		IsAdmin:      true,
 	}
-	if err := repo.Create(ctx, admin); err != nil {
+	if err = repo.Create(ctx, admin); err != nil {
 		t.Fatalf("Create() error = %v", err)
 	}
 

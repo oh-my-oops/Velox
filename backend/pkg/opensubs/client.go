@@ -218,7 +218,7 @@ func (c *Client) Download(ctx context.Context, fileID string) ([]byte, string, e
 		Link     string `json:"link"`
 		FileName string `json:"file_name"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&dlResp); err != nil {
+	if err = json.NewDecoder(resp.Body).Decode(&dlResp); err != nil {
 		return nil, "", fmt.Errorf("decoding download response: %w", err)
 	}
 

@@ -42,7 +42,7 @@ func parseWithPattern(raw string, re *regexp.Regexp, kind string) (string, error
 		return "", fmt.Errorf("%w: parse: %v", cloudstorage.ErrInvalidURL, err)
 	}
 	host := strings.ToLower(u.Hostname())
-	if !(host == "fshare.vn" || host == "www.fshare.vn") {
+	if host != "fshare.vn" && host != "www.fshare.vn" {
 		return "", fmt.Errorf("%w: host %q is not fshare.vn", cloudstorage.ErrInvalidURL, host)
 	}
 	m := re.FindStringSubmatch(u.Path)

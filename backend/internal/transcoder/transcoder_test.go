@@ -35,10 +35,10 @@ func TestMasterPlaylistPathIncludesSeekOffsetPrefix(t *testing.T) {
 
 func TestCancelTranscodeByStreamSessionIDExcept(t *testing.T) {
 	tcr := New("/tmp/velox-hls", "", 1, false)
-	cancelled := make([]string, 0, 2)
+	canceled := make([]string, 0, 2)
 	cancelFor := func(name string) func() {
 		return func() {
-			cancelled = append(cancelled, name)
+			canceled = append(canceled, name)
 		}
 	}
 
@@ -54,8 +54,8 @@ func TestCancelTranscodeByStreamSessionIDExcept(t *testing.T) {
 	if killed != 1 {
 		t.Fatalf("CancelTranscodeByStreamSessionIDExcept killed %d jobs, want 1", killed)
 	}
-	if len(cancelled) != 1 || cancelled[0] != "old" {
-		t.Fatalf("unexpected cancelled jobs: %#v", cancelled)
+	if len(canceled) != 1 || canceled[0] != "old" {
+		t.Fatalf("unexpected canceled jobs: %#v", canceled)
 	}
 }
 

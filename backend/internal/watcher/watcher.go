@@ -94,7 +94,7 @@ func (w *Watcher) RemoveLibrary(libraryID int64) {
 					return nil
 				}
 				if d.IsDir() {
-					w.watcher.Remove(path)
+					_ = w.watcher.Remove(path)
 				}
 				return nil
 			})
@@ -154,7 +154,7 @@ func (w *Watcher) handleEvent(event fsnotify.Event) {
 	case event.Op&fsnotify.Create != 0:
 		// New directory → watch it recursively for future events.
 		if info, err := os.Stat(path); err == nil && info.IsDir() {
-			w.watchRecursive(path)
+			_ = w.watchRecursive(path)
 			return
 		}
 

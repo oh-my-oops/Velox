@@ -165,7 +165,7 @@ func (t *openAICompatibleTranslator) TranslateWithContext(ctx context.Context, t
 			} `json:"message"`
 		} `json:"choices"`
 	}
-	if err := json.Unmarshal(raw, &resp); err != nil {
+	if err = json.Unmarshal(raw, &resp); err != nil {
 		return nil, fmt.Errorf("openai compatible: decode: %w", err)
 	}
 	if len(resp.Choices) == 0 {
@@ -488,24 +488,24 @@ func buildLLMUserPrompt(texts []string, targetLang string, mediaCtx *AIContext, 
 	if len(prior) > 0 {
 		sb.WriteString("--- PRIOR CONTEXT (do NOT translate, for flow only) ---\n")
 		for i, text := range prior {
-			sb.WriteString(fmt.Sprintf("[prior-%d] %s\n", len(prior)-i, text))
+			fmt.Fprintf(&sb, "[prior-%d] %s\n", len(prior)-i, text)
 		}
 		sb.WriteString("--- END PRIOR CONTEXT ---\n\n")
 	}
 	n := len(texts)
 	sb.WriteString("--- TRANSLATE THESE ---\n")
-	sb.WriteString(fmt.Sprintf("Target language: %s\n", targetLang))
-	sb.WriteString(fmt.Sprintf("Required output: translations array of length EXACTLY %d with every index 0..%d present, unique, in order. No skips. No duplicates. No index %d or higher.\n", n, n-1, n))
-	sb.WriteString(fmt.Sprintf("Shape: {\"translations\":[{\"index\":0,\"text\":\"...\"},{\"index\":1,\"text\":\"...\"},...,{\"index\":%d,\"text\":\"...\"}]}\n", n-1))
+	fmt.Fprintf(&sb, "Target language: %s\n", targetLang)
+	fmt.Fprintf(&sb, "Required output: translations array of length EXACTLY %d with every index 0..%d present, unique, in order. No skips. No duplicates. No index %d or higher.\n", n, n-1, n)
+	fmt.Fprintf(&sb, "Shape: {\"translations\":[{\"index\":0,\"text\":\"...\"},{\"index\":1,\"text\":\"...\"},...,{\"index\":%d,\"text\":\"...\"}]}\n", n-1)
 	sb.WriteString("Input items:\n")
 	for i, text := range texts {
-		sb.WriteString(fmt.Sprintf("[%d] %s\n", i, text))
+		fmt.Fprintf(&sb, "[%d] %s\n", i, text)
 	}
 	sb.WriteString("--- END TRANSLATE THESE ---\n")
 	if len(following) > 0 {
 		sb.WriteString("\n--- FOLLOWING CONTEXT (do NOT translate, for flow only) ---\n")
 		for i, text := range following {
-			sb.WriteString(fmt.Sprintf("[next-%d] %s\n", i+1, text))
+			fmt.Fprintf(&sb, "[next-%d] %s\n", i+1, text)
 		}
 		sb.WriteString("--- END FOLLOWING CONTEXT ---\n")
 	}

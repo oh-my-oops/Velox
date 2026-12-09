@@ -273,12 +273,12 @@ func (r *PretranscodeRepo) DeleteFilesByProfile(ctx context.Context, profileID i
 	var paths []string
 	for rows.Next() {
 		var p string
-		if err := rows.Scan(&p); err != nil {
+		if err = rows.Scan(&p); err != nil {
 			return nil, err
 		}
 		paths = append(paths, p)
 	}
-	if err := rows.Err(); err != nil {
+	if err = rows.Err(); err != nil {
 		return nil, err
 	}
 
@@ -297,12 +297,12 @@ func (r *PretranscodeRepo) DeleteAllFiles(ctx context.Context) ([]string, error)
 	var paths []string
 	for rows.Next() {
 		var p string
-		if err := rows.Scan(&p); err != nil {
+		if err = rows.Scan(&p); err != nil {
 			return nil, err
 		}
 		paths = append(paths, p)
 	}
-	if err := rows.Err(); err != nil {
+	if err = rows.Err(); err != nil {
 		return nil, err
 	}
 
@@ -319,7 +319,7 @@ func (r *PretranscodeRepo) TotalDiskUsed(ctx context.Context) (int64, error) {
 
 // --- Queue ---
 
-// EnqueueJob adds a job to the queue. Re-queues cancelled/failed jobs.
+// EnqueueJob adds a job to the queue. Re-queues canceled/failed jobs.
 func (r *PretranscodeRepo) EnqueueJob(ctx context.Context, mediaFileID, profileID int64, priority int) error {
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO pretranscode_queue (media_file_id, profile_id, priority, status)

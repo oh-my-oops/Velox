@@ -33,7 +33,7 @@ type AuthService struct {
 }
 
 // SetUserDataCleanup registers a callback invoked immediately before a user is
-// deleted. It exists so on-disk artefacts owned by the user (uploaded subtitles,
+// deleted. It exists so on-disk artifacts owned by the user (uploaded subtitles,
 // for instance) can be removed while the rows naming them still exist, without
 // AuthService having to know about those services.
 func (s *AuthService) SetUserDataCleanup(fn func(context.Context, int64) error) {
@@ -330,7 +330,7 @@ func (s *AuthService) ResetPassword(ctx context.Context, userID int64, newPass s
 	if err != nil {
 		return fmt.Errorf("begin tx: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	if err := s.userRepo.WithTx(tx).UpdatePassword(ctx, userID, newHash); err != nil {
 		if errors.Is(err, repository.ErrNotFound) {
@@ -474,7 +474,7 @@ func (s *AuthService) SetLibraryAccess(ctx context.Context, userID int64, librar
 	if err != nil {
 		return fmt.Errorf("begin tx: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	if err := s.userRepo.WithTx(tx).SetLibraryAccess(ctx, userID, libraryIDs); err != nil {
 		if errors.Is(err, repository.ErrNotFound) {

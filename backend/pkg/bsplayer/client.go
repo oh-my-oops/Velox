@@ -72,10 +72,7 @@ func (c *Client) Search(ctx context.Context, params SearchParams) ([]subprovider
 		size = strconv.FormatInt(params.FileSize, 10)
 	}
 
-	imdbID := params.ImdbID
-	if strings.HasPrefix(imdbID, "tt") {
-		imdbID = imdbID[2:]
-	}
+	imdbID := strings.TrimPrefix(params.ImdbID, "tt")
 	if imdbID == "" {
 		imdbID = "0"
 	}

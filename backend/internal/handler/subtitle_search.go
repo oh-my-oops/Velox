@@ -62,7 +62,7 @@ func (h *SubtitleSearchHandler) Download(w http.ResponseWriter, r *http.Request)
 	}
 
 	var req downloadRequest
-	if err := parseJSON(r, &req); err != nil {
+	if err = parseJSON(r, &req); err != nil {
 		respondErr(w, r, apperror.Validation("body", "invalid JSON body"))
 		return
 	}
@@ -83,11 +83,6 @@ func (h *SubtitleSearchHandler) Download(w http.ResponseWriter, r *http.Request)
 	}
 
 	respondJSON(w, http.StatusOK, sub)
-}
-
-// AutoDownloadRequest is the body for POST /api/media/{id}/subtitles/auto-download
-type autoDownloadRequest struct {
-	Language string `json:"language"`
 }
 
 // AutoDownload automatically searches for the best subtitle match and downloads it.

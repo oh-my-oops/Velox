@@ -25,7 +25,7 @@ func batchAutoDownload(dbPath, subtitleDir string, langs []string, dryRun bool, 
 	// Set auto_sub_languages
 	appSettingsRepo := repository.NewAppSettingsRepo(db)
 	langStr := strings.Join(langs, ",")
-	if err := appSettingsRepo.Set(context.Background(), model.SettingAutoSubLanguages, langStr); err != nil {
+	if err = appSettingsRepo.Set(context.Background(), model.SettingAutoSubLanguages, langStr); err != nil {
 		log.Fatalf("setting auto_sub_languages: %v", err)
 	}
 	log.Printf("auto_sub_languages set to %q", langStr)
@@ -71,6 +71,7 @@ func batchAutoDownload(dbPath, subtitleDir string, langs []string, dryRun bool, 
 	if err != nil {
 		log.Fatalf("querying media: %v", err)
 	}
+	defer rows.Close()
 
 	var items []mediaFile
 	for rows.Next() {

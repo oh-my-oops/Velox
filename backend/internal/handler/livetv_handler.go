@@ -145,7 +145,7 @@ func (h *LiveTVHandler) handleCreatePlaylist(w http.ResponseWriter, r *http.Requ
 		if err == nil {
 			defer file.Close()
 			dir := filepath.Join("data", "livetv_playlists")
-			os.MkdirAll(dir, 0755)
+			_ = os.MkdirAll(dir, 0755)
 
 			destPath := filepath.Join(dir, fmt.Sprintf("playlist_%d_%s", time.Now().Unix(), header.Filename))
 			destFile, err := os.Create(destPath)
@@ -154,7 +154,7 @@ func (h *LiveTVHandler) handleCreatePlaylist(w http.ResponseWriter, r *http.Requ
 				return
 			}
 			defer destFile.Close()
-			io.Copy(destFile, file)
+			_, _ = io.Copy(destFile, file)
 
 			absPath, _ := filepath.Abs(destPath)
 			urlStr = absPath
@@ -189,7 +189,8 @@ func (h *LiveTVHandler) handleCreatePlaylist(w http.ResponseWriter, r *http.Requ
 	}
 
 	// Trigger async sync right after creation
-	go h.svc.SyncPlaylist(contextBackgroundFrom(r), playlist.ID)
+	syncCtx, playlistID := contextBackgroundFrom(r), playlist.ID
+	go func() { _ = h.svc.SyncPlaylist(syncCtx, playlistID) }()
 
 	respondJSON(w, http.StatusOK, playlist)
 }
@@ -270,7 +271,8 @@ func (h *LiveTVHandler) handleSyncPlaylist(w http.ResponseWriter, r *http.Reques
 	}
 
 	// Run sync asynchronously
-	go h.svc.SyncPlaylist(contextBackgroundFrom(r), id)
+	syncCtx := contextBackgroundFrom(r)
+	go func() { _ = h.svc.SyncPlaylist(syncCtx, id) }()
 
 	respondJSON(w, http.StatusOK, map[string]string{"status": "sync_started"})
 }
@@ -349,53 +351,6 @@ func (h *LiveTVHandler) handleGetGroups(w http.ResponseWriter, r *http.Request) 
 // contextBackgroundFrom safely extracts a detached background context to run async tasks
 func contextBackgroundFrom(r *http.Request) context.Context {
 	return context.Background()
-}
-
-// mockEPGTemplates is a pool of 3-program blocks. channel_id picks one deterministically
-// so different channels show different "Up Next" schedules until a real XMLTV parser lands.
-var mockEPGTemplates = [][3]struct {
-	title, description string
-}{
-	{
-		{"La Liga — Barca vs Sevilla", "Live Spanish Football"},
-		{"SportsCenter — Late Night", "Late night sports news and highlights."},
-		{"Boxing: Fury vs. Usyk (Encore)", "Heavyweight unification bout replay."},
-	},
-	{
-		{"Morning Cartoons", "Classic animated shorts to start the day."},
-		{"Anime Spotlight", "Featured weekly anime episode."},
-		{"Retro Saturday", "Vintage animated favorites."},
-	},
-	{
-		{"Breaking News Live", "Latest headlines from around the world."},
-		{"Market Watch", "Financial markets and business updates."},
-		{"World Report", "In-depth international coverage."},
-	},
-	{
-		{"Blockbuster Movie", "Tonight's featured film."},
-		{"Cinema Classics", "An acclaimed classic from the archives."},
-		{"Late Show Feature", "Independent and arthouse cinema."},
-	},
-	{
-		{"Chart Toppers", "This week's biggest hits."},
-		{"Acoustic Sessions", "Stripped-back live performances."},
-		{"Electronic Nights", "DJ-curated electronic tracks."},
-	},
-	{
-		{"Nature Uncovered", "Wildlife and ecosystem explorations."},
-		{"History Files", "Deep dives into major historical events."},
-		{"Science Frontier", "Latest discoveries and innovations."},
-	},
-	{
-		{"Stand-Up Special", "Tonight's featured comedian."},
-		{"Sitcom Marathon", "Back-to-back comedy favorites."},
-		{"Late Night Laughs", "Monologues and sketches."},
-	},
-	{
-		{"Kids Morning Block", "Age-appropriate shows for early risers."},
-		{"Family Adventure", "Stories the whole family can enjoy."},
-		{"Bedtime Stories", "Calming tales for little viewers."},
-	},
 }
 
 func (h *LiveTVHandler) handleGetChannelEPG(w http.ResponseWriter, r *http.Request) {

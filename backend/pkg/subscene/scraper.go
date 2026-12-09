@@ -123,7 +123,7 @@ func (s *Scraper) Download(ctx context.Context, downloadURL string) ([]byte, str
 		OriginalName string `json:"original_name"`
 		Error        string `json:"error"`
 	}
-	if err := json.Unmarshal(output, &resp); err != nil {
+	if err = json.Unmarshal(output, &resp); err != nil {
 		return nil, "", fmt.Errorf("subscene: parsing download response: %w", err)
 	}
 	if resp.Error != "" {

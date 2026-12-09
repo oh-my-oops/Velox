@@ -218,10 +218,10 @@ func (s *SubtitleService) SetDefault(ctx context.Context, mediaFileID, subtitleI
 	if err != nil {
 		return fmt.Errorf("begin tx: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	// Clear all defaults for this media file
-	if _, err := tx.ExecContext(ctx, "UPDATE subtitles SET is_default = 0 WHERE media_file_id = ?", mediaFileID); err != nil {
+	if _, err = tx.ExecContext(ctx, "UPDATE subtitles SET is_default = 0 WHERE media_file_id = ?", mediaFileID); err != nil {
 		return fmt.Errorf("clearing default subtitles for media file %d: %w", mediaFileID, err)
 	}
 
@@ -247,9 +247,9 @@ func (s *SubtitleService) SetDefault(ctx context.Context, mediaFileID, subtitleI
 // a permission error: a distinct 403 would confirm that a subtitle exists at
 // that ID, which is itself information about another user's uploads.
 func (s *SubtitleService) ServeContent(ctx context.Context, subtitleID, userID int64) ([]byte, error) {
-	sub, err := s.Get(ctx, subtitleID)
-	if err != nil {
-		return nil, err
+	sub, getErr := s.Get(ctx, subtitleID)
+	if getErr != nil {
+		return nil, getErr
 	}
 
 	if !sub.IsVisibleTo(userID) {
@@ -378,40 +378,17 @@ func (s *SubtitleService) TranslateSubtitle(
 	// Read source file content — extract embedded subs via FFmpeg if needed
 	var content string
 	if source.FilePath != "" && !source.IsEmbedded {
-		data, err := os.ReadFile(source.FilePath)
-		if err != nil {
-			return nil, fmt.Errorf("reading subtitle file: %w", err)
+		data, readErr := os.ReadFile(source.FilePath)
+		if readErr != nil {
+			return nil, fmt.Errorf("reading subtitle file: %w", readErr)
 		}
 		content = string(data)
 	} else if source.IsEmbedded {
 		// Extract embedded subtitle to a temp SRT file
-		mf, err := s.mediaFileRepo.GetByID(ctx, source.MediaFileID)
+		content, err = s.extractEmbeddedSRT(ctx, source, subtitleDir)
 		if err != nil {
-			return nil, fmt.Errorf("getting media file for extraction: %w", err)
+			return nil, err
 		}
-		inputPath, err := s.resolveFilePath(ctx, mf)
-		if err != nil {
-			return nil, fmt.Errorf("resolving cloud path for subtitle translation: %w", err)
-		}
-		extractDir := filepath.Join(subtitleDir, strconv.FormatInt(source.MediaFileID, 10))
-		if err := os.MkdirAll(extractDir, 0755); err != nil {
-			return nil, fmt.Errorf("creating extract dir: %w", err)
-		}
-		extractPath := filepath.Join(extractDir, fmt.Sprintf("extracted_%d.srt", source.StreamIndex))
-		cmd := exec.Command(ffmpegbin.FFmpeg(), "-y",
-			"-i", inputPath,
-			"-map", fmt.Sprintf("0:%d", source.StreamIndex),
-			"-c:s", "srt",
-			extractPath,
-		)
-		if err := cmd.Run(); err != nil {
-			return nil, fmt.Errorf("extracting embedded subtitle: %w", err)
-		}
-		data, err := os.ReadFile(extractPath)
-		if err != nil {
-			return nil, fmt.Errorf("reading extracted subtitle: %w", err)
-		}
-		content = string(data)
 	} else {
 		return nil, fmt.Errorf("subtitle has no file path")
 	}
@@ -539,6 +516,38 @@ func (s *SubtitleService) TranslateSubtitle(
 	)
 
 	return sub, nil
+}
+
+// extractEmbeddedSRT extracts an embedded subtitle stream to an SRT file under
+// subtitleDir via FFmpeg and returns its content.
+func (s *SubtitleService) extractEmbeddedSRT(ctx context.Context, source *model.Subtitle, subtitleDir string) (string, error) {
+	mf, err := s.mediaFileRepo.GetByID(ctx, source.MediaFileID)
+	if err != nil {
+		return "", fmt.Errorf("getting media file for extraction: %w", err)
+	}
+	inputPath, err := s.resolveFilePath(ctx, mf)
+	if err != nil {
+		return "", fmt.Errorf("resolving cloud path for subtitle translation: %w", err)
+	}
+	extractDir := filepath.Join(subtitleDir, strconv.FormatInt(source.MediaFileID, 10))
+	if err = os.MkdirAll(extractDir, 0755); err != nil {
+		return "", fmt.Errorf("creating extract dir: %w", err)
+	}
+	extractPath := filepath.Join(extractDir, fmt.Sprintf("extracted_%d.srt", source.StreamIndex))
+	cmd := exec.Command(ffmpegbin.FFmpeg(), "-y",
+		"-i", inputPath,
+		"-map", fmt.Sprintf("0:%d", source.StreamIndex),
+		"-c:s", "srt",
+		extractPath,
+	)
+	if err = cmd.Run(); err != nil {
+		return "", fmt.Errorf("extracting embedded subtitle: %w", err)
+	}
+	data, err := os.ReadFile(extractPath)
+	if err != nil {
+		return "", fmt.Errorf("reading extracted subtitle: %w", err)
+	}
+	return string(data), nil
 }
 
 func (s *SubtitleService) buildAITranslationContext(ctx context.Context, mediaFileID int64) *translate.AIContext {

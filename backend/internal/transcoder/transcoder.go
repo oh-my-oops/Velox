@@ -160,7 +160,7 @@ func (t *Transcoder) CancelTranscode(mediaID int64) int {
 	killed := 0
 	for path, job := range t.active {
 		if job.mediaID == mediaID && job.cancel != nil {
-			log.Printf("transcoder: cancelling transcode for media %d (%s)", mediaID, path)
+			log.Printf("transcoder: canceling transcode for media %d (%s)", mediaID, path)
 			job.cancel()
 			killed++
 		}
@@ -179,7 +179,7 @@ func (t *Transcoder) CancelTranscodeByStreamSessionID(streamSessionID string) in
 	killed := 0
 	for path, job := range t.active {
 		if job.streamSessionID == streamSessionID && job.cancel != nil {
-			log.Printf("transcoder: cancelling stream session %s (%s)", streamSessionID, path)
+			log.Printf("transcoder: canceling stream session %s (%s)", streamSessionID, path)
 			job.cancel()
 			killed++
 		}
@@ -200,7 +200,7 @@ func (t *Transcoder) CancelTranscodeByStreamSessionIDExcept(streamSessionID, kee
 		if job.streamSessionID != streamSessionID || path == keepMasterPath || job.cancel == nil {
 			continue
 		}
-		log.Printf("transcoder: cancelling superseded stream session %s (%s)", streamSessionID, path)
+		log.Printf("transcoder: canceling superseded stream session %s (%s)", streamSessionID, path)
 		job.cancel()
 		killed++
 	}

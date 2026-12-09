@@ -47,13 +47,6 @@ func NewSettingsHandler(settingsSvc SettingsServiceInterface) *SettingsHandler {
 	return &SettingsHandler{settingsSvc: settingsSvc}
 }
 
-// openSubsResponse is the JSON shape for GET /api/admin/settings/opensubtitles.
-type openSubsResponse struct {
-	APIKey      string `json:"api_key"`
-	Username    string `json:"username"`
-	PasswordSet bool   `json:"password_set"`
-}
-
 // openSubsRequest is the JSON shape for PUT /api/admin/settings/opensubtitles.
 type openSubsRequest struct {
 	APIKey   string `json:"api_key"`
@@ -87,12 +80,6 @@ func (h *SettingsHandler) UpdateOpenSubtitles(w http.ResponseWriter, r *http.Req
 		return
 	}
 	respondJSON(w, http.StatusOK, settings)
-}
-
-// tmdbResponse is the JSON shape for GET /api/admin/settings/tmdb.
-type tmdbResponse struct {
-	APIKey     string `json:"api_key"`
-	HasBuiltin bool   `json:"has_builtin"` // true if VELOX_TMDB_API_KEY env var is set
 }
 
 // tmdbRequest is the JSON shape for PUT /api/admin/settings/tmdb.
@@ -156,12 +143,6 @@ func (h *SettingsHandler) UpdateTMDb(w http.ResponseWriter, r *http.Request) {
 	respondJSON(w, http.StatusOK, settings)
 }
 
-// omdbResponse is the JSON shape for GET /api/admin/settings/omdb.
-type omdbResponse struct {
-	APIKey     string `json:"api_key"`
-	HasBuiltin bool   `json:"has_builtin"` // true if VELOX_OMDB_API_KEY env var is set
-}
-
 // omdbRequest is the JSON shape for PUT /api/admin/settings/omdb.
 type omdbRequest struct {
 	APIKey string `json:"api_key"`
@@ -193,12 +174,6 @@ func (h *SettingsHandler) UpdateOMDb(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	respondJSON(w, http.StatusOK, settings)
-}
-
-// tvdbResponse is the JSON shape for GET /api/admin/settings/tvdb.
-type tvdbResponse struct {
-	APIKey     string `json:"api_key"`
-	HasBuiltin bool   `json:"has_builtin"` // true if VELOX_TVDB_API_KEY env var is set
 }
 
 // tvdbRequest is the JSON shape for PUT /api/admin/settings/tvdb.
@@ -234,11 +209,6 @@ func (h *SettingsHandler) UpdateTVDB(w http.ResponseWriter, r *http.Request) {
 	respondJSON(w, http.StatusOK, settings)
 }
 
-// playbackResponse is the JSON shape for GET /api/admin/settings/playback.
-type playbackResponse struct {
-	PlaybackMode string `json:"playback_mode"` // "auto" or "direct_play"
-}
-
 // playbackRequest is the JSON shape for PUT /api/admin/settings/playback.
 type playbackRequest struct {
 	PlaybackMode string `json:"playback_mode"`
@@ -270,12 +240,6 @@ func (h *SettingsHandler) UpdatePlayback(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	respondJSON(w, http.StatusOK, settings)
-}
-
-// fanartResponse is the JSON shape for GET /api/admin/settings/fanart.
-type fanartResponse struct {
-	APIKey     string `json:"api_key"`
-	HasBuiltin bool   `json:"has_builtin"` // true if VELOX_FANART_API_KEY env var is set
 }
 
 // fanartRequest is the JSON shape for PUT /api/admin/settings/fanart.
@@ -311,11 +275,6 @@ func (h *SettingsHandler) UpdateFanart(w http.ResponseWriter, r *http.Request) {
 	respondJSON(w, http.StatusOK, settings)
 }
 
-// autoSubResponse is the JSON shape for GET /api/admin/settings/auto-subtitles.
-type autoSubResponse struct {
-	Languages string `json:"languages"` // comma-separated: "en,vi"
-}
-
 // autoSubRequest is the JSON shape for PUT /api/admin/settings/auto-subtitles.
 type autoSubRequest struct {
 	Languages string `json:"languages"`
@@ -347,12 +306,6 @@ func (h *SettingsHandler) UpdateAutoSubtitles(w http.ResponseWriter, r *http.Req
 		return
 	}
 	respondJSON(w, http.StatusOK, settings)
-}
-
-// subdlResponse is the JSON shape for GET /api/admin/settings/subdl.
-type subdlResponse struct {
-	APIKey     string `json:"api_key"`
-	HasBuiltin bool   `json:"has_builtin"` // true if VELOX_SUBDL_API_KEY env var is set
 }
 
 // subdlRequest is the JSON shape for PUT /api/admin/settings/subdl.
@@ -460,12 +413,6 @@ func (h *SettingsHandler) UpdateAITranslation(w http.ResponseWriter, r *http.Req
 	}
 
 	respondJSON(w, http.StatusOK, settings)
-}
-
-// autoTranslateResponse is the JSON shape for GET /api/admin/settings/auto-translate.
-type autoTranslateResponse struct {
-	Enabled   bool   `json:"enabled"`
-	Languages string `json:"languages"` // comma-separated: "en,vi"
 }
 
 // autoTranslateRequest is the JSON shape for PUT /api/admin/settings/auto-translate.

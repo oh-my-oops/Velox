@@ -33,7 +33,7 @@ func (h *SubtitleHandler) Upload(w http.ResponseWriter, r *http.Request) {
 	// Bound the request before parsing so an oversized body is rejected without
 	// being buffered to disk first.
 	r.Body = http.MaxBytesReader(w, r.Body, service.MaxSubtitleUploadBytes)
-	if err := r.ParseMultipartForm(service.MaxSubtitleUploadBytes); err != nil {
+	if err = r.ParseMultipartForm(service.MaxSubtitleUploadBytes); err != nil {
 		respondErr(w, r, subtitleerr.TooLarge())
 		return
 	}

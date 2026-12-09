@@ -30,9 +30,6 @@ var (
 	linuxPattern   = regexp.MustCompile(`(?i)linux`)
 	iosPattern     = regexp.MustCompile(`(?i)iphone|ipad|ipod`)
 	androidPattern = regexp.MustCompile(`(?i)android`)
-
-	// Mobile detection
-	mobilePattern = regexp.MustCompile(`(?i)mobile|android|iphone|ipad|ipod`)
 )
 
 // DetectClientFromUA detects browser and platform from User-Agent string

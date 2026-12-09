@@ -137,7 +137,7 @@ func (s *MetadataService) refreshEpisodeMetadata(ctx context.Context, media *mod
 	}
 	parseSource := primaryFile.FilePath
 	if strings.Contains(primaryFile.FilePath, "://") {
-		if u, err := url.Parse(primaryFile.FilePath); err == nil {
+		if u, parseErr := url.Parse(primaryFile.FilePath); parseErr == nil {
 			if name := u.Query().Get("name"); name != "" {
 				parseSource = name
 			} else {

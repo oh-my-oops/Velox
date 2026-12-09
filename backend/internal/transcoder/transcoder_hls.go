@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"log"
 	"log/slog"
 	"os"
 	"os/exec"
@@ -179,11 +178,11 @@ func (t *Transcoder) runHLSFFmpeg(ctx context.Context, inputPath, dir, prefix st
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
 		if ctx.Err() != nil {
-			t.log.Debug("ffmpeg cancelled",
+			t.log.Debug("ffmpeg canceled",
 				"master", filepath.Base(masterPath),
 				"ran_for", time.Since(ffmpegStart),
 			)
-			return fmt.Errorf("ffmpeg cancelled: %w", ctx.Err())
+			return fmt.Errorf("ffmpeg canceled: %w", ctx.Err())
 		}
 		stderrStr := stderr.String()
 		t.log.Error("ffmpeg failed",
@@ -341,7 +340,7 @@ func (t *Transcoder) GenerateHLSWithAudio(mediaID int64, streamSessionID string,
 		}
 
 		if job.err != nil && ctx.Err() != nil {
-			hlsLog.Debug("multi-audio transcode cancelled")
+			hlsLog.Debug("multi-audio transcode canceled")
 		} else if job.err != nil {
 			hlsLog.Error("multi-audio transcode failed", "error", job.err, "ran_for", time.Since(ffmpegStart))
 		} else {
@@ -449,8 +448,8 @@ func (t *Transcoder) runMultiOutputHLS(ctx context.Context, inputPath, dir, pref
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
 		if ctx.Err() != nil {
-			t.log.Debug("ffmpeg multi-output cancelled", "ran_for", time.Since(ffStart))
-			return fmt.Errorf("ffmpeg cancelled: %w", ctx.Err())
+			t.log.Debug("ffmpeg multi-output canceled", "ran_for", time.Since(ffStart))
+			return fmt.Errorf("ffmpeg canceled: %w", ctx.Err())
 		}
 		stderrStr := stderr.String()
 		t.log.Error("ffmpeg multi-output failed",
@@ -535,7 +534,7 @@ func (t *Transcoder) startHLSBackground(mediaID int64, streamSessionID, masterPa
 		}
 
 		if err != nil && ctx.Err() != nil {
-			bgLog.Debug("transcode cancelled")
+			bgLog.Debug("transcode canceled")
 		} else if err != nil {
 			bgLog.Error("background transcode failed", "error", err, "ran_for", time.Since(ffmpegStart))
 		} else {
@@ -554,52 +553,6 @@ func (t *Transcoder) startHLSBackground(mediaID int64, streamSessionID, masterPa
 	return t.waitForFirstSegment(job, firstSeg)
 }
 
-// startHLSAndWaitComplete is like startHLSBackground but waits for the full
-// transcode to finish instead of returning after the first segment.
-// Used for video copy mode where the transcode is fast (~30-90s) and we want
-// the complete playlist available immediately so seeking works to any position.
-func (t *Transcoder) startHLSAndWaitComplete(mediaID int64, streamSessionID, masterPath, firstSeg, inputPath, dir, prefix string, siIdx int, hdr bool, videoCopy bool, startOffset float64, maxHeight int) error {
-	t.CancelTranscodeByStreamSessionIDExcept(streamSessionID, masterPath)
-
-	t.mu.Lock()
-	if job, ok := t.active[masterPath]; ok {
-		t.mu.Unlock()
-		// Another goroutine is already transcoding — wait for it to finish.
-		<-job.done
-		return job.err
-	}
-	if isHLSComplete(masterPath) {
-		t.mu.Unlock()
-		return nil
-	}
-	ctx, cancel := context.WithCancel(context.Background())
-	job := &transcodeJob{
-		done:            make(chan struct{}),
-		cancel:          cancel,
-		mediaID:         mediaID,
-		streamSessionID: streamSessionID,
-		lastActivity:    time.Now(),
-	}
-	t.active[masterPath] = job
-	t.mu.Unlock()
-	defer cancel()
-
-	// Run synchronously — video copy is lightweight (no video encoding)
-	// and skips the semaphore, so it won't block other transcodes.
-	err := t.runHLSFFmpeg(ctx, inputPath, dir, prefix, siIdx, hdr, "", videoCopy, startOffset, maxHeight)
-	if err != nil {
-		log.Printf("transcoder: video copy transcode failed for %s: %v", masterPath, err)
-	}
-
-	t.mu.Lock()
-	job.err = err
-	close(job.done)
-	delete(t.active, masterPath)
-	t.mu.Unlock()
-
-	return err
-}
-
 // writeMasterPlaylistWithAudio creates the master playlist with #EXT-X-MEDIA tags.
 func (t *Transcoder) writeMasterPlaylistWithAudio(masterPath string, variants []AudioVariant, audioPaths map[int]string, prefix string) error {
 	var sb strings.Builder
@@ -613,7 +566,7 @@ func (t *Transcoder) writeMasterPlaylistWithAudio(masterPath string, variants []
 		if v.IsDefault {
 			yesNo = "YES"
 		}
-		sb.WriteString(fmt.Sprintf(
+		fmt.Fprintf(&sb,
 			"#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"%s\",LANGUAGE=\"%s\",NAME=\"%s\",DEFAULT=%s,AUTOSELECT=%s,URI=\"%s\"\n",
 			groupID,
 			v.Language,
@@ -621,14 +574,14 @@ func (t *Transcoder) writeMasterPlaylistWithAudio(masterPath string, variants []
 			yesNo,
 			yesNo,
 			filepath.Base(audioPaths[v.StreamIndex]),
-		))
+		)
 	}
 
 	// 4 Mbps is a realistic estimate for CRF=22 at typical 1080p content.
-	sb.WriteString(fmt.Sprintf(
+	fmt.Fprintf(&sb,
 		"#EXT-X-STREAM-INF:BANDWIDTH=4000000,AUDIO=\"%s\"\n",
 		groupID,
-	))
+	)
 	sb.WriteString(prefix + "video.m3u8\n")
 
 	return os.WriteFile(masterPath, []byte(sb.String()), 0644)
@@ -654,7 +607,7 @@ type V2EncoderOpts struct {
 
 // StartHLSV2Encoder launches a single jellyfin-ffmpeg process that produces
 // separate video and per-audio-track HLS fMP4 output streams. The process runs
-// continuously until the context is cancelled or playback ends; callers use
+// continuously until the context is canceled or playback ends; callers use
 // PrimeFromSegment to restart it at a new seek position.
 func StartHLSV2Encoder(ctx context.Context, opts V2EncoderOpts) (*exec.Cmd, error) {
 	args := []string{"-hide_banner", "-loglevel", "warning"}

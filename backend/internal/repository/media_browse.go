@@ -70,7 +70,7 @@ func (r *MediaFileRepo) BrowseFolders(ctx context.Context, libraryID int64, absD
 	dirCounts := map[string]int{}
 	for rows.Next() {
 		var fp string
-		if err := rows.Scan(&fp); err != nil {
+		if err = rows.Scan(&fp); err != nil {
 			return nil, fmt.Errorf("browse scanning path: %w", err)
 		}
 		// Strip prefix to get relative remainder: "SubFolder/file.mkv" or "file.mkv"
@@ -82,7 +82,7 @@ func (r *MediaFileRepo) BrowseFolders(ctx context.Context, libraryID int64, absD
 		}
 		// Files directly in this folder (no slash) are handled in Step 2
 	}
-	if err := rows.Err(); err != nil {
+	if err = rows.Err(); err != nil {
 		return nil, fmt.Errorf("browse iterating paths: %w", err)
 	}
 

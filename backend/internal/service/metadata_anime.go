@@ -373,7 +373,7 @@ func mapAnimeStatus(status string) string {
 		return "Returning Series"
 	case "FINISHED":
 		return "Ended"
-	case "CANCELLED":
+	case "CANCELLED": //nolint:misspell // AniList API status value
 		return "Canceled"
 	case "HIATUS":
 		return "Hiatus"

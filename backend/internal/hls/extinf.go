@@ -90,10 +90,10 @@ func RenderMediaPlaylist(opts RenderOpts) string {
 		}
 	}
 
-	sb.WriteString(fmt.Sprintf("#EXT-X-TARGETDURATION:%d\n", int(targetDuration)))
-	sb.WriteString(fmt.Sprintf("#EXT-X-MEDIA-SEQUENCE:%d\n", opts.SessionStartSeg))
+	fmt.Fprintf(&sb, "#EXT-X-TARGETDURATION:%d\n", int(targetDuration))
+	fmt.Fprintf(&sb, "#EXT-X-MEDIA-SEQUENCE:%d\n", opts.SessionStartSeg)
 	sb.WriteString("#EXT-X-START:TIME-OFFSET=0\n") // Prevent HLS.js from auto-seeking to Live Edge
-	sb.WriteString(fmt.Sprintf("#EXT-X-MAP:URI=\"%s\"\n", InitFilename(opts.Prefix, opts.Kind)))
+	fmt.Fprintf(&sb, "#EXT-X-MAP:URI=\"%s\"\n", InitFilename(opts.Prefix, opts.Kind))
 
 	// Find the longest contiguous range starting from SessionStartSeg
 	contiguousEnd := opts.SessionStartSeg - 1
@@ -115,8 +115,8 @@ func RenderMediaPlaylist(opts RenderOpts) string {
 
 	for i := opts.SessionStartSeg; i <= contiguousEnd; i++ {
 		dur := opts.ExtinfMap[i]
-		sb.WriteString(fmt.Sprintf("#EXTINF:%.6f,\n", dur))
-		sb.WriteString(fmt.Sprintf("%s\n", SegmentFilename(opts.Prefix, opts.Kind, i)))
+		fmt.Fprintf(&sb, "#EXTINF:%.6f,\n", dur)
+		fmt.Fprintf(&sb, "%s\n", SegmentFilename(opts.Prefix, opts.Kind, i))
 	}
 
 	lastSegNum := int(math.Ceil(opts.TotalDuration/opts.SegLength)) - 1

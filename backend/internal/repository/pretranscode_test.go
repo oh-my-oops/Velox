@@ -604,9 +604,9 @@ func TestPretranscodeRepo_CancelAllQueued(t *testing.T) {
 		(102, 1, 'encoding')`)
 	require.NoError(t, err)
 
-	cancelled, err := repo.CancelAllQueued(ctx)
+	canceled, err := repo.CancelAllQueued(ctx)
 	require.NoError(t, err)
-	assert.Equal(t, int64(2), cancelled)
+	assert.Equal(t, int64(2), canceled)
 
 	var queuedCount int
 	db.QueryRowContext(ctx, "SELECT COUNT(*) FROM pretranscode_queue WHERE status = 'queued'").Scan(&queuedCount)

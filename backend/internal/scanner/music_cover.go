@@ -62,7 +62,8 @@ func (s *MusicScanner) ensureAlbumCover(ctx context.Context, sc *musicScan, albu
 // level up from CD1/Disc 2 folders. Lookups are cached for the scan.
 func (sc *musicScan) folderCover(dir string) string {
 	if v, ok := sc.folderCovers.Load(dir); ok {
-		return v.(string)
+		p, _ := v.(string)
+		return p
 	}
 	p := findCoverFile(dir)
 	if p == "" && discFolderRe.MatchString(filepath.Base(dir)) {

@@ -77,9 +77,9 @@ func TestTranslateSRTDoesNotRetryNonLLMErrors(t *testing.T) {
 func buildTestSRT(count int) string {
 	var sb strings.Builder
 	for i := 1; i <= count; i++ {
-		sb.WriteString(fmt.Sprintf("%d\n", i))
+		fmt.Fprintf(&sb, "%d\n", i)
 		sb.WriteString("00:00:01,000 --> 00:00:02,000\n")
-		sb.WriteString(fmt.Sprintf("Line %d\n\n", i))
+		fmt.Fprintf(&sb, "Line %d\n\n", i)
 	}
 	return sb.String()
 }
@@ -521,18 +521,18 @@ func TestTranslateSRT_MalformedTiming_NoOverlap(t *testing.T) {
 	// even if fixed-size forces many interior boundaries in principle.
 	var sb strings.Builder
 	for i := 1; i <= 80; i++ {
-		sb.WriteString(fmt.Sprintf("%d\n", i))
+		fmt.Fprintf(&sb, "%d\n", i)
 		if i == 3 {
 			sb.WriteString("BROKEN TIMING -->\n")
 		} else {
 			// Stagger timing so cues are sequential and valid.
 			start := float64(i)
 			end := start + 0.5
-			sb.WriteString(fmt.Sprintf("00:00:%02d,%03d --> 00:00:%02d,%03d\n",
+			fmt.Fprintf(&sb, "00:00:%02d,%03d --> 00:00:%02d,%03d\n",
 				int(start), int((start-float64(int(start)))*1000),
-				int(end), int((end-float64(int(end)))*1000)))
+				int(end), int((end-float64(int(end)))*1000))
 		}
-		sb.WriteString(fmt.Sprintf("line %d\n\n", i))
+		fmt.Fprintf(&sb, "line %d\n\n", i)
 	}
 
 	translator := &contextCapturingTranslator{name: "openai_compatible"}

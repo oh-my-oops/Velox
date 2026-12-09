@@ -76,7 +76,7 @@ func (s *ImageStorage) Save(entityType string, id int64, imageType string, data 
 
 	// Ensure directory exists
 	dir := s.dir(entityType, id)
-	if err := os.MkdirAll(dir, 0755); err != nil {
+	if err = os.MkdirAll(dir, 0755); err != nil {
 		return "", ImageMetaResult{}, fmt.Errorf("creating image dir: %w", err)
 	}
 

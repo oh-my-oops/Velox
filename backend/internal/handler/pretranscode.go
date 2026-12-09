@@ -45,12 +45,12 @@ func (h *PretranscodeHandler) Start(w http.ResponseWriter, r *http.Request) {
 // Stop cancels queued jobs and pauses the scheduler.
 // POST /api/admin/pretranscode/stop
 func (h *PretranscodeHandler) Stop(w http.ResponseWriter, r *http.Request) {
-	cancelled, err := h.svc.CancelAll(r.Context())
+	canceled, err := h.svc.CancelAll(r.Context())
 	if err != nil {
 		respondErr(w, r, fmt.Errorf("stop pretranscode: %w", err))
 		return
 	}
-	respondJSON(w, http.StatusOK, map[string]int64{"cancelled": cancelled})
+	respondJSON(w, http.StatusOK, map[string]int64{"cancelled": canceled}) //nolint:misspell // "cancelled" is the API response key
 }
 
 // Resume resumes the paused scheduler.

@@ -209,10 +209,6 @@ func (s *MetadataService) fallbackMatchAsTVSeries(ctx context.Context, media *mo
 
 	log.Printf("metadata: movie fallback → TV series match for %q → %q (tmdb:%d)", media.Title, tvResult.SeriesTitle, tvResult.SeriesID)
 
-	seriesTitle := tvResult.SeriesTitle
-	if seriesTitle == "" {
-		seriesTitle = tvResult.Title
-	}
 	overview := tvResult.SeriesOverview
 	if overview == "" {
 		overview = tvResult.Overview

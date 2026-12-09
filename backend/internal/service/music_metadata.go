@@ -72,7 +72,7 @@ func (s *MusicMetadataService) LookUpLibrary(ctx context.Context, libraryID int6
 		if ctx.Err() != nil {
 			return
 		}
-		if err := s.lookUpArtist(ctx, a); err != nil {
+		if err = s.lookUpArtist(ctx, a); err != nil {
 			log.Printf("music metadata: artist %d (%s): %v", a.ID, a.Name, err)
 		}
 	}

@@ -28,7 +28,6 @@ var (
 	seasonEpisodePattern  = regexp.MustCompile(`[Ss](\d{1,2})[Ee](\d{1,4})(?:[-Ee]?(\d{1,4}))?`)
 	seasonEpisodePattern2 = regexp.MustCompile(`(\d{1,2})[xX](\d{1,4})(?:[-]?(\d{1,4}))?`)
 	seasonOnlyPattern     = regexp.MustCompile(`[Ss]eason\s*(\d{1,2})`)
-	episodeOnlyPattern    = regexp.MustCompile(`[Ee]pisode\s*(\d{1,4})`)
 	animeEpisodePattern   = regexp.MustCompile(`\s+-\s+(?:[Tt]ập\s*|[Ee]p(?:isode)?\s*)?(\d{1,4})(?:\s|\[|\(|$)`)
 	// Episode marker without a season: "Wild.China.E03.Tibet", "Show.2021.Ep004", "Show.2014.Tap29", "Show Tập 10"
 	bareEpisodePattern = regexp.MustCompile(`(?i)(?:^|[\s._-])(?:Ep?|Tập ?|Tap)(\d{2,4})(?:[\s._\-(\[]|$)`)

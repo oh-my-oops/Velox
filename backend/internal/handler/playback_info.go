@@ -56,9 +56,8 @@ func (h *PlaybackHandler) GetPlaybackInfo(w http.ResponseWriter, r *http.Request
 	// Parse client capabilities from request body (optional)
 	var clientCaps PlaybackInfoRequest
 	if r.ContentLength > 0 {
-		if err := json.NewDecoder(r.Body).Decode(&clientCaps); err != nil {
-			// Ignore decode errors, use UA detection
-		}
+		// Ignore decode errors, use UA detection
+		_ = json.NewDecoder(r.Body).Decode(&clientCaps)
 	}
 
 	// Select specific file version if requested, otherwise use primary (first)

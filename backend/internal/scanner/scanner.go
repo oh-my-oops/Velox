@@ -167,8 +167,8 @@ func (s *Scanner) ScanCloudLibrary(ctx context.Context, libraryID int64, provide
 					}
 
 					// Re-parse filename and update database title
-					if err := s.mediaRepo.UpdateTitle(ctx, existing.MediaID, displayTitle); err != nil {
-						log.Printf("cloud force: update title error: %v", err)
+					if titleErr := s.mediaRepo.UpdateTitle(ctx, existing.MediaID, displayTitle); titleErr != nil {
+						log.Printf("cloud force: update title error: %v", titleErr)
 					}
 
 					// Re-trigger metadata hook
@@ -213,8 +213,8 @@ func (s *Scanner) ScanCloudLibrary(ctx context.Context, libraryID int64, provide
 				displayTitle = parsed.Title + " - " + parsed.EpisodeTitle
 			}
 
-			if err := s.persistCloudMedia(ctx, lib.ID, displayTitle, storagePath, item, parsed, provider); err != nil {
-				log.Printf("cloud index failed for %s: %v", storagePath, err)
+			if persistErr := s.persistCloudMedia(ctx, lib.ID, displayTitle, storagePath, item, parsed, provider); persistErr != nil {
+				log.Printf("cloud index failed for %s: %v", storagePath, persistErr)
 				errCount++
 				return nil // non-fatal: skip file, continue walk
 			}
@@ -241,7 +241,7 @@ func (s *Scanner) persistCloudMedia(ctx context.Context, libraryID int64, title,
 	if err != nil {
 		return fmt.Errorf("beginning transaction: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	mediaRepo := s.mediaRepo.WithTx(tx)
 	mediaFileRepo := s.mediaFileRepo.WithTx(tx)
@@ -334,7 +334,7 @@ func (s *Scanner) persistCloudMedia(ctx context.Context, libraryID int64, title,
 				log.Printf("cloud probe: failed to begin tx: %v", err)
 				return nil
 			}
-			defer tx.Rollback()
+			defer func() { _ = tx.Rollback() }()
 
 			mfRepo := s.mediaFileRepo.WithTx(tx)
 			if err := mfRepo.Update(ctx, mf); err != nil {
@@ -404,7 +404,7 @@ func (s *Scanner) persistMedia(ctx context.Context, libraryID int64, title, path
 	if err != nil {
 		return fmt.Errorf("beginning transaction: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	mediaRepo := s.mediaRepo.WithTx(tx)
 	mediaFileRepo := s.mediaFileRepo.WithTx(tx)

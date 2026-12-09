@@ -328,7 +328,7 @@ func (g *Generator) tileFrames(frames []string, outputPath string) error {
 	defer os.Remove(listFilePath)
 
 	for _, frame := range frames {
-		if _, err := listFile.WriteString(fmt.Sprintf("file '%s'\n", frame)); err != nil {
+		if _, err := fmt.Fprintf(listFile, "file '%s'\n", frame); err != nil {
 			return fmt.Errorf("write list file: %w", err)
 		}
 	}

@@ -79,7 +79,7 @@ func (h *StreamHandler) DirectPlay(w http.ResponseWriter, r *http.Request) {
 	// Parse optional file ID — GetPlaybackInfo embeds ?fid= so we serve the exact same file.
 	var fileID int64
 	if fid := r.URL.Query().Get("fid"); fid != "" {
-		if n, err := strconv.ParseInt(fid, 10, 64); err == nil {
+		if n, parseErr := strconv.ParseInt(fid, 10, 64); parseErr == nil {
 			fileID = n
 		}
 	}
@@ -237,14 +237,14 @@ func (h *StreamHandler) HLSMaster(w http.ResponseWriter, r *http.Request) {
 
 	var fileID int64
 	if fid := r.URL.Query().Get("fid"); fid != "" {
-		if n, err := strconv.ParseInt(fid, 10, 64); err == nil {
+		if n, parseErr := strconv.ParseInt(fid, 10, 64); parseErr == nil {
 			fileID = n
 		}
 	}
 
 	subtitleIdx := -1
 	if si := r.URL.Query().Get("si"); si != "" {
-		if n, err := strconv.Atoi(si); err == nil {
+		if n, parseErr := strconv.Atoi(si); parseErr == nil {
 			subtitleIdx = n
 		}
 	}
@@ -253,7 +253,7 @@ func (h *StreamHandler) HLSMaster(w http.ResponseWriter, r *http.Request) {
 
 	maxHeight := 0
 	if mh := r.URL.Query().Get("mh"); mh != "" {
-		if n, err := strconv.Atoi(mh); err == nil {
+		if n, parseErr := strconv.Atoi(mh); parseErr == nil {
 			maxHeight = n
 		}
 	}
@@ -320,7 +320,7 @@ func (h *StreamHandler) HLSMaster(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
 	w.Header().Set("Cache-Control", "no-store")
-	w.Write(masterBytes)
+	_, _ = w.Write(masterBytes)
 }
 
 // HLSABRMaster serves the adaptive bitrate HLS master playlist.
@@ -339,7 +339,7 @@ func (h *StreamHandler) HLSABRMaster(w http.ResponseWriter, r *http.Request) {
 
 	var fileID int64
 	if fid := r.URL.Query().Get("fid"); fid != "" {
-		if n, err := strconv.ParseInt(fid, 10, 64); err == nil {
+		if n, parseErr := strconv.ParseInt(fid, 10, 64); parseErr == nil {
 			fileID = n
 		}
 	}
@@ -375,7 +375,7 @@ func (h *StreamHandler) serveV2HLSMedia(w http.ResponseWriter, r *http.Request) 
 		return false
 	}
 	// The route's access check covered {id}, so the file must be for it too.
-	if id, err := parseID(r, "id"); err != nil || id != key.MediaID {
+	if id, idErr := parseID(r, "id"); idErr != nil || id != key.MediaID {
 		respondErr(w, r, mediaerr.FileNotFound())
 		return true
 	}
@@ -426,7 +426,7 @@ func (h *StreamHandler) serveV2HLSMedia(w http.ResponseWriter, r *http.Request) 
 
 		w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
 		w.Header().Set("Cache-Control", "no-store")
-		w.Write(playlistBytes)
+		_, _ = w.Write(playlistBytes)
 		return true
 	}
 
@@ -575,7 +575,8 @@ func isValidSegmentName(name string) bool {
 		return false
 	}
 	for _, c := range name {
-		if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.') {
+		allowed := (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.'
+		if !allowed {
 			return false
 		}
 	}
@@ -609,107 +610,6 @@ func explicitPlaybackMethod(raw string) playback.PlaybackMethod {
 	}
 }
 
-// serveProjectedHLSPlaylist reads the FFmpeg-generated EVENT playlist, projects
-// remaining segments based on total duration, adds #EXT-X-ENDLIST, and serves
-// it as a VOD playlist. This lets hls.js seek to any position without polling
-// and without restarting FFmpeg (Jellyfin-style projected playlist).
-//
-// If the playlist is already complete (has ENDLIST), it's served as-is.
-func serveProjectedHLSPlaylist(w http.ResponseWriter, r *http.Request, playlistPath string, totalDuration, startOffset float64) {
-	content, err := os.ReadFile(playlistPath)
-	if err != nil {
-		respondErr(w, r, fmt.Errorf("read playlist: %w", err))
-		return
-	}
-
-	projected := projectPlaylistToVOD(content, totalDuration-startOffset)
-
-	w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Write(rewriteHLSPlaylist(projected, r.URL.Query()))
-}
-
-// projectPlaylistToVOD takes an EVENT playlist (possibly incomplete) and appends
-// projected segments + #EXT-X-ENDLIST so hls.js treats it as VOD.
-// If the playlist already has ENDLIST, returns it unchanged.
-func projectPlaylistToVOD(content []byte, adjustedDuration float64) []byte {
-	text := string(content)
-
-	// Already complete — nothing to project.
-	if strings.Contains(text, "#EXT-X-ENDLIST") {
-		return content
-	}
-
-	lines := strings.Split(text, "\n")
-
-	// Parse existing segments: count them, sum their durations, extract naming prefix.
-	var coveredTime float64
-	var lastSegNum int
-	var segPrefix string // e.g. "ss12345_vcf163_off5000_"
-	var segExt string    // ".ts" or ".m4s" — detected from first segment
-	const defaultSegDur = 6.0
-
-	for i, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "#EXTINF:") {
-			durStr := strings.TrimSuffix(strings.TrimPrefix(trimmed, "#EXTINF:"), ",")
-			if d, err := strconv.ParseFloat(durStr, 64); err == nil {
-				coveredTime += d
-			}
-		}
-		// Accept both .ts (MPEG-TS) and .m4s (fMP4) segment extensions.
-		if strings.HasSuffix(trimmed, ".ts") || strings.HasSuffix(trimmed, ".m4s") {
-			if segExt == "" {
-				if strings.HasSuffix(trimmed, ".m4s") {
-					segExt = ".m4s"
-				} else {
-					segExt = ".ts"
-				}
-			}
-			if idx := strings.Index(trimmed, "seg_"); idx >= 0 {
-				segPrefix = trimmed[:idx]
-				numStr := trimmed[idx+4 : len(trimmed)-len(segExt)] // between "seg_" and extension
-				if n, err := strconv.Atoi(numStr); err == nil {
-					lastSegNum = n
-				}
-			}
-			// Remove trailing empty lines after last segment for clean append.
-			_ = i
-		}
-	}
-
-	if segPrefix == "" || adjustedDuration <= 0 {
-		return content
-	}
-
-	remaining := adjustedDuration - coveredTime
-	if remaining < 1.0 {
-		// Nearly done — just close the playlist.
-		return []byte(text + "#EXT-X-ENDLIST\n")
-	}
-
-	// Project remaining segments with estimated 6-second durations.
-	var sb strings.Builder
-	sb.WriteString(text)
-	nextSeg := lastSegNum + 1
-	for remaining > 0 {
-		dur := defaultSegDur
-		if remaining < defaultSegDur {
-			dur = remaining
-		}
-		sb.WriteString(fmt.Sprintf("#EXTINF:%.6f,\n", dur))
-		sb.WriteString(fmt.Sprintf("%sseg_%04d%s\n", segPrefix, nextSeg, segExt))
-		remaining -= dur
-		nextSeg++
-	}
-	sb.WriteString("#EXT-X-ENDLIST\n")
-
-	// Change playlist type from EVENT to VOD so hls.js doesn't poll.
-	result := strings.Replace(sb.String(), "#EXT-X-PLAYLIST-TYPE:EVENT", "#EXT-X-PLAYLIST-TYPE:VOD", 1)
-
-	return []byte(result)
-}
-
 func serveHLSPlaylist(w http.ResponseWriter, r *http.Request, playlistPath string) {
 	content, err := os.ReadFile(playlistPath)
 	if err != nil {
@@ -719,7 +619,7 @@ func serveHLSPlaylist(w http.ResponseWriter, r *http.Request, playlistPath strin
 
 	w.Header().Set("Content-Type", "application/vnd.apple.mpegurl")
 	w.Header().Set("Cache-Control", "no-store")
-	w.Write(rewriteHLSPlaylist(content, r.URL.Query()))
+	_, _ = w.Write(rewriteHLSPlaylist(content, r.URL.Query()))
 }
 
 func rewriteHLSPlaylist(content []byte, original url.Values) []byte {

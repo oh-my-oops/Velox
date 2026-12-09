@@ -174,7 +174,7 @@ func (s *DownloadService) swapToLocalFile(ctx context.Context, task *model.Downl
 	existing, err := s.mediaFileRepo.FindByPath(ctx, newFilePath)
 	if err == nil {
 		if !existing.IsPrimary {
-			if err := s.mediaFileRepo.SetPrimary(ctx, task.MediaID, existing.ID); err != nil {
+			if err = s.mediaFileRepo.SetPrimary(ctx, task.MediaID, existing.ID); err != nil {
 				return fmt.Errorf("failed to upgrade existing local file to primary: %w", err)
 			}
 		}
@@ -186,11 +186,11 @@ func (s *DownloadService) swapToLocalFile(ctx context.Context, task *model.Downl
 		FilePath:  newFilePath,
 		IsPrimary: false,
 	}
-	if err := s.mediaFileRepo.Create(ctx, newMf); err != nil {
+	if err = s.mediaFileRepo.Create(ctx, newMf); err != nil {
 		return fmt.Errorf("failed to create new local media file: %w", err)
 	}
 
-	if err := s.mediaFileRepo.SetPrimary(ctx, task.MediaID, newMf.ID); err != nil {
+	if err = s.mediaFileRepo.SetPrimary(ctx, task.MediaID, newMf.ID); err != nil {
 		return fmt.Errorf("failed to set new local file as primary: %w", err)
 	}
 	// Mark media as no longer cloud

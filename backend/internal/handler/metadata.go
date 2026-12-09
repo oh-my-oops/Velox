@@ -50,7 +50,7 @@ func (h *MetadataHandler) Identify(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req identifyRequest
-	if err := parseJSON(r, &req); err != nil {
+	if err = parseJSON(r, &req); err != nil {
 		respondErr(w, r, apperror.Validation("body", "invalid JSON body"))
 		return
 	}
@@ -299,7 +299,7 @@ func (h *MetadataHandler) uploadImage(w http.ResponseWriter, r *http.Request, en
 
 	// Verify entity exists before processing upload
 	if entityType == "media" {
-		if _, err := h.mediaSvc.Get(r.Context(), id); errors.Is(err, service.ErrNotFound) {
+		if _, err = h.mediaSvc.Get(r.Context(), id); errors.Is(err, service.ErrNotFound) {
 			respondErr(w, r, mediaerr.NotFound())
 			return
 		} else if err != nil {
@@ -307,7 +307,7 @@ func (h *MetadataHandler) uploadImage(w http.ResponseWriter, r *http.Request, en
 			return
 		}
 	} else {
-		if _, err := h.metadataSvc.GetSeries(r.Context(), id); errors.Is(err, service.ErrNotFound) {
+		if _, err = h.metadataSvc.GetSeries(r.Context(), id); errors.Is(err, service.ErrNotFound) {
 			respondErr(w, r, serieserr.NotFound())
 			return
 		} else if err != nil {
@@ -317,7 +317,7 @@ func (h *MetadataHandler) uploadImage(w http.ResponseWriter, r *http.Request, en
 	}
 
 	r.Body = http.MaxBytesReader(w, r.Body, maxUploadSize)
-	if err := r.ParseMultipartForm(maxUploadSize); err != nil {
+	if err = r.ParseMultipartForm(maxUploadSize); err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
 			respondErr(w, r, metadataerr.ImageTooLarge())

@@ -86,7 +86,7 @@ func (c *Client) startLimiter() {
 	}()
 }
 
-// wait blocks until a rate limit token is available or ctx is cancelled.
+// wait blocks until a rate limit token is available or ctx is canceled.
 func (c *Client) wait(ctx context.Context) error {
 	select {
 	case <-c.limiter:

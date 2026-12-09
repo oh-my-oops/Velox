@@ -44,7 +44,7 @@ func (s *MusicPlaylistService) Get(ctx context.Context, id, userID int64) (*mode
 	if err != nil {
 		return nil, err
 	}
-	if err := s.attachCovers(ctx, p); err != nil {
+	if err = s.attachCovers(ctx, p); err != nil {
 		return nil, err
 	}
 	items, err := s.repo.ListItems(ctx, id)
@@ -77,16 +77,16 @@ func (s *MusicPlaylistService) Create(ctx context.Context, userID int64, name st
 		return nil, err
 	}
 	if len(trackIDs) > 0 {
-		if err := s.checkTracks(ctx, userID, trackIDs); err != nil {
+		if err = s.checkTracks(ctx, userID, trackIDs); err != nil {
 			return nil, err
 		}
 	}
 
 	var id int64
 	err = s.inTx(ctx, func(repo *repository.MusicPlaylistRepo) error {
-		var err error
-		if id, err = repo.Create(ctx, userID, name); err != nil {
-			return err
+		var createErr error
+		if id, createErr = repo.Create(ctx, userID, name); createErr != nil {
+			return createErr
 		}
 		return repo.AppendTracks(ctx, id, trackIDs)
 	})

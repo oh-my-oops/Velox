@@ -87,7 +87,7 @@ func (r *Runner) Up() error {
 		}
 
 		if err := m.Up(tx); err != nil {
-			tx.Rollback()
+			_ = tx.Rollback()
 			return fmt.Errorf("migrate %03d_%s up: %w", m.Version, m.Name, err)
 		}
 
@@ -95,7 +95,7 @@ func (r *Runner) Up() error {
 			"INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)",
 			m.Version, m.Name, time.Now().UTC(),
 		); err != nil {
-			tx.Rollback()
+			_ = tx.Rollback()
 			return fmt.Errorf("record migration %03d_%s: %w", m.Version, m.Name, err)
 		}
 
@@ -151,12 +151,12 @@ func (r *Runner) Rollback() error {
 	}
 
 	if err := target.Down(tx); err != nil {
-		tx.Rollback()
+		_ = tx.Rollback()
 		return fmt.Errorf("migrate %03d_%s down: %w", version, name, err)
 	}
 
 	if _, err := tx.Exec("DELETE FROM schema_migrations WHERE version = ?", version); err != nil {
-		tx.Rollback()
+		_ = tx.Rollback()
 		return err
 	}
 

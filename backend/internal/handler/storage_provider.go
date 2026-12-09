@@ -359,7 +359,7 @@ func (h *StorageProviderHandler) ValidateURL(w http.ResponseWriter, r *http.Requ
 	var body struct {
 		URL string `json:"url"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+	if err = json.NewDecoder(r.Body).Decode(&body); err != nil {
 		respondErr(w, r, apperror.Validation("body", "invalid body"))
 		return
 	}

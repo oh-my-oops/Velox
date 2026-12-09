@@ -46,22 +46,6 @@ func normalizeLanguageCode(language string) string {
 	}
 }
 
-func normalizeContainerValue(container string) string {
-	container = strings.TrimSpace(strings.ToLower(container))
-	switch container {
-	case "mp4", "mpeg4", "m4v":
-		return playback.ContainerMP4
-	case "webm":
-		return playback.ContainerWebM
-	case "mkv", "matroska", "matroska,webm":
-		return playback.ContainerMKV
-	case "mov", "qt":
-		return playback.ContainerMOV
-	default:
-		return container
-	}
-}
-
 func languageMatches(lhs, rhs string) bool {
 	if lhs == "" || rhs == "" {
 		return false
