@@ -202,9 +202,9 @@ func (s *Scanner) ScanCloudLibrary(ctx context.Context, libraryID int64, provide
 					}
 				}
 				return nil
-			} else if !errors.Is(err, repository.ErrNotFound) {
+			} else if !errors.Is(checkErr, repository.ErrNotFound) {
 				errCount++
-				return fmt.Errorf("check existing %s: %w", storagePath, err)
+				return fmt.Errorf("check existing %s: %w", storagePath, checkErr)
 			}
 
 			parsed := nameparser.ParseWithParents(relativePath)
