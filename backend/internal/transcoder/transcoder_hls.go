@@ -725,6 +725,12 @@ func StartHLSV2Encoder(ctx context.Context, opts V2EncoderOpts) (*exec.Cmd, erro
 		}
 		args = append(args, encArgs...)
 	}
+	if !opts.VideoCopy {
+		// A keyframe every SegLength seconds makes every segment SegLength long, so
+		// segment N starts at N*SegLength, as seeks and session restarts assume.
+		// t counts from the session's first frame, which -ss puts on that grid.
+		args = append(args, "-force_key_frames:0", fmt.Sprintf("expr:gte(t,n_forced*%v)", opts.SegLength))
+	}
 
 	var videoHLSArgs []string
 	if opts.VideoCopy {
