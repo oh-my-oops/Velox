@@ -33,6 +33,8 @@ import com.velox.app.domain.model.ContinueWatchingItem
 import com.velox.app.presentation.tv.components.TvMediaCard
 import com.velox.app.presentation.viewmodel.HomeViewModel
 import kotlin.math.ceil
+import androidx.compose.ui.res.stringResource
+import com.velox.app.R
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -80,7 +82,7 @@ fun TvHomeScreen(
         if (uiState.continueWatching.isNotEmpty()) {
             item(key = "continue") {
                 TvCarouselSection(
-                    title = "Continue Watching",
+                    title = stringResource(R.string.home_continue_watching),
                     items = uiState.continueWatching,
                     itemKey = { it.mediaId },
                     focusCard = focusCard,
@@ -93,7 +95,7 @@ fun TvHomeScreen(
         if (uiState.recentChannels.isNotEmpty()) {
             item(key = "channels") {
                 TvCarouselSection(
-                    title = "Recently Watched Channels",
+                    title = stringResource(R.string.tv_home_recent_channels),
                     items = uiState.recentChannels,
                     itemKey = { it.id },
                     focusCard = focusCard,
@@ -107,7 +109,7 @@ fun TvHomeScreen(
         if (uiState.recentlyAddedMovies.isNotEmpty()) {
             item(key = "movies") {
                 TvCarouselSection(
-                    title = "Recently Added Movies",
+                    title = stringResource(R.string.tv_home_recent_movies),
                     items = uiState.recentlyAddedMovies,
                     itemKey = { it.id },
                     focusCard = focusCard,
@@ -120,7 +122,7 @@ fun TvHomeScreen(
         if (uiState.recentlyAddedSeries.isNotEmpty()) {
             item(key = "series") {
                 TvCarouselSection(
-                    title = "Recently Added Series",
+                    title = stringResource(R.string.tv_home_recent_series),
                     items = uiState.recentlyAddedSeries,
                     itemKey = { it.id },
                     focusCard = focusCard,
@@ -228,7 +230,7 @@ private fun TvContinueWatchingCard(
         onClick = onClick,
         modifier = modifier,
         isLandscape = true,
-        subtitle = if (remainingMinutes > 0) "${remainingMinutes}m remaining" else null,
+        subtitle = if (remainingMinutes > 0) stringResource(R.string.tv_remaining_minutes, remainingMinutes) else null,
         progress = duration?.let { item.position / it } ?: 0f
     )
 }

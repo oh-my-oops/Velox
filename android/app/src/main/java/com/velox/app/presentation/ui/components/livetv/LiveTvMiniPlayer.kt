@@ -63,6 +63,8 @@ import com.velox.app.ui.theme.NetflixWhite
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import androidx.compose.ui.res.stringResource
+import com.velox.app.R
 
 private val timeFormatter = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault())
 
@@ -85,7 +87,7 @@ fun LiveTvMiniPlayer(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = "Select a channel to watch",
+                text = stringResource(R.string.livetv_select_channel),
                 color = NetflixLightGray,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,

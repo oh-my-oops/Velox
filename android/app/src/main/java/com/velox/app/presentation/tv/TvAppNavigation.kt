@@ -2,18 +2,23 @@ package com.velox.app.presentation.tv
 
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
-import androidx.navigation.NamedNavArgument
 import androidx.navigation.NavType
+import androidx.navigation.NamedNavArgument
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import com.velox.app.presentation.tv.components.TvNavigationDrawer
+import com.velox.app.presentation.tv.components.TvSection
 import com.velox.app.presentation.tv.screens.TvHomeScreen
 import com.velox.app.presentation.tv.screens.TvLoginScreen
 import com.velox.app.presentation.tv.screens.TvMediaDetailScreen
+import com.velox.app.presentation.tv.screens.TvMoviesScreen
 import com.velox.app.presentation.tv.screens.TvSearchScreen
+import com.velox.app.presentation.tv.screens.TvSeriesScreen
+import com.velox.app.presentation.tv.screens.TvSettingsScreen
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -33,13 +38,8 @@ fun TvAppNavigation(startDestination: String = "login") {
 
 
 
-        composable("home") {
-            TvNavigationDrawer(
-                initialSelectedIndex = 0,
-                onNavigateHome = { /* Already here */ },
-                onNavigateSearch = { navController.navigate("search") },
-                onNavigateLiveTv = { navController.navigate("livetv") }
-            ) {
+        composable(TvSection.HOME.route) {
+            DrawerScreen(TvSection.HOME, navController) {
                 TvHomeScreen(
                     onNavigateToMedia = { mediaId ->
                         navController.navigate("details/$mediaId")
@@ -54,21 +54,20 @@ fun TvAppNavigation(startDestination: String = "login") {
             }
         }
 
-        composable("search") {
-            TvNavigationDrawer(
-                initialSelectedIndex = 1,
-                onNavigateHome = {
-                    navController.navigate("home") {
-                        popUpTo("home") { inclusive = true }
-                    }
-                },
-                onNavigateSearch = { /* Already here */ },
-                onNavigateLiveTv = {
-                    navController.navigate("livetv") {
-                        popUpTo("home") { saveState = true }
-                    }
-                }
-            ) {
+        composable(TvSection.MOVIES.route) {
+            DrawerScreen(TvSection.MOVIES, navController) {
+                TvMoviesScreen(onNavigateToMedia = { mediaId -> navController.navigate("details/$mediaId") })
+            }
+        }
+
+        composable(TvSection.SERIES.route) {
+            DrawerScreen(TvSection.SERIES, navController) {
+                TvSeriesScreen(onNavigateToSeries = { seriesId -> navController.navigate("series/$seriesId") })
+            }
+        }
+
+        composable(TvSection.SEARCH.route) {
+            DrawerScreen(TvSection.SEARCH, navController) {
                 TvSearchScreen(
                     onNavigateToMedia = { mediaId ->
                         navController.navigate("details/$mediaId")
@@ -80,24 +79,23 @@ fun TvAppNavigation(startDestination: String = "login") {
             }
         }
 
-        composable("livetv") {
-            TvNavigationDrawer(
-                initialSelectedIndex = 2,
-                onNavigateHome = {
-                    navController.navigate("home") {
-                        popUpTo("home") { inclusive = true }
-                    }
-                },
-                onNavigateSearch = {
-                    navController.navigate("search") {
-                        popUpTo("home") { saveState = true }
-                    }
-                },
-                onNavigateLiveTv = { /* Already here */ }
-            ) {
+        composable(TvSection.LIVE_TV.route) {
+            DrawerScreen(TvSection.LIVE_TV, navController) {
                 com.velox.app.presentation.tv.screens.TvLiveTvScreen(
                     onChannelClick = { channelId ->
                         navController.navigate("livetv_player/$channelId")
+                    }
+                )
+            }
+        }
+
+        composable(TvSection.SETTINGS.route) {
+            DrawerScreen(TvSection.SETTINGS, navController) {
+                TvSettingsScreen(
+                    onSignedOut = {
+                        navController.navigate("login") {
+                            popUpTo(navController.graph.id) { inclusive = true }
+                        }
                     }
                 )
             }
@@ -155,4 +153,21 @@ fun TvAppNavigation(startDestination: String = "login") {
             )
         }
     }
+}
+
+// Drawer destinations sit one level above Home, as tabs do: Back from any of them goes Home,
+// and each keeps its scroll and focus while another is shown.
+@Composable
+private fun DrawerScreen(section: TvSection, navController: NavHostController, content: @Composable () -> Unit) {
+    TvNavigationDrawer(
+        selected = section,
+        onNavigate = { target ->
+            navController.navigate(target.route) {
+                popUpTo(TvSection.HOME.route) { saveState = true }
+                launchSingleTop = true
+                restoreState = true
+            }
+        },
+        content = content,
+    )
 }

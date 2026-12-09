@@ -36,6 +36,10 @@ import com.velox.app.presentation.tv.components.TvArtwork
 import com.velox.app.presentation.tv.components.TvEpisodePicker
 import com.velox.app.presentation.viewmodel.SeriesDetailViewModel
 import com.velox.app.ui.theme.NetflixRed
+import androidx.compose.ui.res.stringResource
+import com.velox.app.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.runtime.saveable.rememberSaveable
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -48,6 +52,16 @@ fun TvSeriesDetailScreen(
     val context = LocalContext.current
     var isStartingDownload by remember { mutableStateOf(false) }
     var isDeletingDownload by remember { mutableStateOf(false) }
+
+    // Back from the player lands on the episode just played, with its progress reloaded, instead
+    // of on the Play button. Saved with the screen; focusEpisode moves the focus once per return.
+    var lastPlayedEpisode by rememberSaveable { mutableStateOf<Int?>(null) }
+    var focusEpisode by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(Unit) {
+        val episode = lastPlayedEpisode ?: return@LaunchedEffect
+        viewModel.refreshProgress().join()
+        focusEpisode = episode
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         uiState.series?.let { series ->
@@ -76,7 +90,7 @@ fun TvSeriesDetailScreen(
                     TvArtwork(
                         image = series.poster,
                         url = series.posterPath,
-                        contentDescription = "Poster",
+                        contentDescription = stringResource(R.string.tv_poster),
                         modifier = Modifier
                             .width(160.dp)
                             .height(240.dp)
@@ -100,7 +114,7 @@ fun TvSeriesDetailScreen(
                         Spacer(modifier = Modifier.height(8.dp))
 
                         Text(
-                            text = "${series.seasons.size} Seasons",
+                            text = pluralStringResource(R.plurals.tv_season_count, series.seasons.size, series.seasons.size),
                             fontSize = 18.sp,
                             color = Color.LightGray
                         )
@@ -108,7 +122,7 @@ fun TvSeriesDetailScreen(
                         Spacer(modifier = Modifier.height(12.dp))
 
                         Text(
-                            text = series.overview ?: "No overview available.",
+                            text = series.overview ?: stringResource(R.string.tv_no_overview),
                             fontSize = 16.sp,
                             color = Color.White,
                             lineHeight = 24.sp,
@@ -123,12 +137,12 @@ fun TvSeriesDetailScreen(
 
                         val sourceName = when {
                             firstEpisode?.filePath?.startsWith("fshare://", ignoreCase = true) == true -> "Fshare"
-                            firstEpisode != null -> "Local"
-                            else -> "Unknown"
+                            firstEpisode != null -> stringResource(R.string.tv_source_local)
+                            else -> stringResource(R.string.tv_source_unknown)
                         }
                         // Always laid out (empty while a season loads), so the rows below don't jump.
                         Text(
-                            text = if (firstEpisode != null) "Source: $sourceName" else "",
+                            text = if (firstEpisode != null) stringResource(R.string.tv_source, sourceName) else "",
                             fontSize = 16.sp,
                             color = Color.Gray
                         )
@@ -152,7 +166,7 @@ fun TvSeriesDetailScreen(
                                             .padding(end = 16.dp)
                                     ) {
                                         Text(
-                                            text = "PLAY FIRST EPISODE",
+                                            text = stringResource(R.string.tv_play_first_episode),
                                             fontSize = 20.sp,
                                             fontWeight = FontWeight.Bold
                                         )
@@ -167,7 +181,7 @@ fun TvSeriesDetailScreen(
                                                     isStartingDownload = false
                                                     android.widget.Toast.makeText(
                                                         context,
-                                                        if (success) "Download started!" else "Failed to start download.",
+                                                        context.getString(if (success) R.string.tv_download_started else R.string.tv_download_failed),
                                                         android.widget.Toast.LENGTH_SHORT
                                                     ).show()
                                                 }
@@ -176,7 +190,7 @@ fun TvSeriesDetailScreen(
                                             modifier = Modifier.height(56.dp).padding(end = 16.dp)
                                         ) {
                                             Text(
-                                                text = if (isStartingDownload) "STARTING..." else "DOWNLOAD TO NAS",
+                                                text = stringResource(if (isStartingDownload) R.string.tv_download_starting else R.string.tv_download_to_nas),
                                                 fontSize = 20.sp,
                                                 fontWeight = FontWeight.Bold
                                             )
@@ -192,7 +206,7 @@ fun TvSeriesDetailScreen(
                                                     isDeletingDownload = false
                                                     android.widget.Toast.makeText(
                                                         context,
-                                                        if (success) "Deleted successfully!" else "Failed to delete.",
+                                                        context.getString(if (success) R.string.tv_delete_done else R.string.tv_delete_failed),
                                                         android.widget.Toast.LENGTH_SHORT
                                                     ).show()
                                                 }
@@ -201,7 +215,7 @@ fun TvSeriesDetailScreen(
                                             modifier = Modifier.height(56.dp)
                                         ) {
                                             Text(
-                                                text = if (isDeletingDownload) "DELETING..." else "DELETE LOCAL DOWNLOAD",
+                                                text = stringResource(if (isDeletingDownload) R.string.tv_deleting else R.string.tv_delete_download),
                                                 fontSize = 20.sp,
                                                 fontWeight = FontWeight.Bold
                                             )
@@ -210,13 +224,13 @@ fun TvSeriesDetailScreen(
                                 }
                             } else if (uiState.areEpisodesLoading) {
                                 Text(
-                                    text = "Loading episodes...",
+                                    text = stringResource(R.string.tv_loading_episodes),
                                     color = Color.Gray,
                                     fontSize = 16.sp,
                                 )
                             } else {
                                 Text(
-                                    text = "No episodes available.",
+                                    text = stringResource(R.string.tv_no_episodes),
                                     color = Color.Gray,
                                     fontSize = 16.sp,
                                 )
@@ -233,15 +247,20 @@ fun TvSeriesDetailScreen(
                     episodes = uiState.episodes,
                     episodeProgress = uiState.episodeProgress,
                     onSelectSeason = viewModel::selectSeason,
-                    onPlayEpisode = onNavigateToPlayer,
-                    modifier = Modifier.padding(bottom = 24.dp)
+                    onPlayEpisode = { id ->
+                        lastPlayedEpisode = id
+                        onNavigateToPlayer(id)
+                    },
+                    modifier = Modifier.padding(bottom = 24.dp),
+                    focusEpisodeId = focusEpisode,
+                    onEpisodeFocused = { focusEpisode = null }
                 )
             }
         }
 
         if (uiState.isLoading) {
             Text(
-                text = "Loading...",
+                text = stringResource(R.string.tv_loading),
                 color = Color.White,
                 modifier = Modifier.align(Alignment.Center)
             )

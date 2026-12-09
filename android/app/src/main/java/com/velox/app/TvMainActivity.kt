@@ -1,5 +1,7 @@
 package com.velox.app
 
+import android.content.Context
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -14,8 +16,11 @@ import androidx.tv.material3.Text
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import com.velox.app.presentation.tv.TvAppNavigation
+import com.velox.app.presentation.tv.TvPrefs
+import com.velox.app.presentation.tv.screens.TvUpdateNotice
 import com.velox.app.domain.repository.AuthRepository
 import dagger.hilt.android.AndroidEntryPoint
+import java.util.Locale
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -23,6 +28,16 @@ class TvMainActivity : ComponentActivity() {
 
     @Inject
     lateinit var authRepository: AuthRepository
+
+    // The language picked in the TV settings, on the whole activity so dialogs get it too. None
+    // picked: the TV's own language.
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase)
+        val language = TvPrefs.language(newBase) ?: return
+        val locale = Locale.forLanguageTag(language)
+        Locale.setDefault(locale)
+        applyOverrideConfiguration(Configuration().apply { setLocale(locale) })
+    }
 
     @OptIn(ExperimentalTvMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -41,6 +56,7 @@ class TvMainActivity : ComponentActivity() {
                     val startDestination = if (isLoggedIn == true) "home" else "login"
                     TvAppNavigation(startDestination = startDestination)
                 }
+                TvUpdateNotice()
             }
         }
     }

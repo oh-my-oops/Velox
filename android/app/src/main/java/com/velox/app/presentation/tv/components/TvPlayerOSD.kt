@@ -162,7 +162,7 @@ fun TvPlayerOSD(
                         Spacer(modifier = Modifier.weight(1f))
 
                         Text(
-                            text = if (isPlaying) "⏸ PAUSE" else "▶ PLAY",
+                            text = stringResource(if (isPlaying) R.string.tv_osd_pause else R.string.tv_osd_play),
                             color = Color.White,
                             fontSize = 24.sp,
                             fontWeight = FontWeight.Bold

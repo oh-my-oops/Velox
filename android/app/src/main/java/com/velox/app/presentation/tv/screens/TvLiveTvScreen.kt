@@ -58,6 +58,9 @@ import com.velox.app.ui.theme.NetflixLightGray
 import com.velox.app.ui.theme.NetflixRed
 import com.velox.app.ui.theme.NetflixWhite
 import java.time.Instant
+import androidx.compose.ui.res.stringResource
+import com.velox.app.R
+import androidx.compose.ui.res.pluralStringResource
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -131,7 +134,7 @@ fun TvLiveTvScreen(
                 ) {
                     Column {
                         Text(
-                            "LIVE CHANNELS",
+                            stringResource(R.string.tv_live_channels),
                             color = NetflixLightGray,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
@@ -139,14 +142,14 @@ fun TvLiveTvScreen(
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = sidebarLabel(selectedGroup),
+                            text = if (selectedGroup == LiveTvViewModel.GROUP_ALL) stringResource(R.string.tv_live_all_channels) else selectedGroup,
                             color = NetflixWhite,
                             fontSize = 22.sp,
                             fontWeight = FontWeight.Bold,
                         )
                     }
                     Text(
-                        text = "${channels.size} ${if (channels.size == 1) "channel" else "channels"}",
+                        text = pluralStringResource(R.plurals.tv_channel_count, channels.size, channels.size),
                         color = NetflixLightGray,
                         fontSize = 13.sp,
                     )
@@ -161,7 +164,7 @@ fun TvLiveTvScreen(
                                 .fillMaxWidth()
                                 .height(200.dp),
                             contentAlignment = Alignment.Center,
-                        ) { Text("Loading…", color = NetflixLightGray) }
+                        ) { Text(stringResource(R.string.tv_loading), color = NetflixLightGray) }
                     }
                 }
                 channels.isEmpty() && channelsResult is DataResult.Success -> {
@@ -173,7 +176,7 @@ fun TvLiveTvScreen(
                                 .background(NetflixDark),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("No channels available in this category.", color = NetflixLightGray)
+                            Text(stringResource(R.string.tv_live_empty), color = NetflixLightGray)
                         }
                     }
                 }
@@ -184,7 +187,7 @@ fun TvLiveTvScreen(
                                 .fillMaxWidth()
                                 .height(200.dp),
                             contentAlignment = Alignment.Center,
-                        ) { Text("Failed to load channels.", color = NetflixLightGray) }
+                        ) { Text(stringResource(R.string.tv_live_failed), color = NetflixLightGray) }
                     }
                 }
                 else -> {
@@ -220,7 +223,7 @@ private fun TvSidebar(
             .padding(horizontal = 20.dp, vertical = 28.dp),
     ) {
         Text(
-            text = "LIVE TV",
+            text = stringResource(R.string.tv_live_tv),
             color = NetflixLightGray,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
@@ -228,7 +231,7 @@ private fun TvSidebar(
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = "Categories",
+            text = stringResource(R.string.tv_live_categories),
             color = NetflixWhite,
             fontSize = 22.sp,
             fontWeight = FontWeight.Bold,
@@ -236,15 +239,17 @@ private fun TvSidebar(
         Spacer(modifier = Modifier.height(20.dp))
 
         if (isLoading) {
-            Text("Loading…", color = NetflixLightGray, fontSize = 13.sp)
+            Text(stringResource(R.string.tv_loading), color = NetflixLightGray, fontSize = 13.sp)
             return@Column
         }
 
-        val displayGroups = remember(groups) {
+        val allLabel = stringResource(R.string.tv_live_all)
+        val hiddenLabel = stringResource(R.string.tv_live_hidden)
+        val displayGroups = remember(groups, allLabel, hiddenLabel) {
             buildList {
-                add(LiveTvViewModel.GROUP_ALL to "All")
+                add(LiveTvViewModel.GROUP_ALL to allLabel)
                 groups.filter { it.isNotBlank() }.forEach { add(it to it) }
-                add(LiveTvViewModel.GROUP_HIDDEN to "Hidden")
+                add(LiveTvViewModel.GROUP_HIDDEN to hiddenLabel)
             }
         }
 
@@ -364,7 +369,7 @@ private fun TvChannelCard(
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "LIVE",
+                        text = stringResource(R.string.tv_live_badge),
                         color = NetflixWhite,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
@@ -382,7 +387,7 @@ private fun TvChannelCard(
                             .padding(horizontal = 6.dp, vertical = 3.dp),
                     ) {
                         Text(
-                            text = "HIDDEN",
+                            text = stringResource(R.string.tv_live_badge_hidden),
                             color = NetflixLightGray,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
@@ -401,7 +406,7 @@ private fun TvChannelCard(
                             .padding(horizontal = 6.dp, vertical = 3.dp),
                     ) {
                         Text(
-                            text = "PLAYING",
+                            text = stringResource(R.string.tv_live_badge_playing),
                             color = NetflixWhite,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
@@ -425,7 +430,7 @@ private fun TvChannelCard(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = channel.groupTitle.ifBlank { "Live channel" },
+                    text = channel.groupTitle.ifBlank { stringResource(R.string.tv_live_channel) },
                     color = NetflixLightGray,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
@@ -469,7 +474,3 @@ private fun findCurrentProgram(programs: List<LiveProgram>): LiveProgram? {
     }
 }
 
-private fun sidebarLabel(selectedGroup: String): String = when (selectedGroup) {
-    LiveTvViewModel.GROUP_ALL -> "All Channels"
-    else -> selectedGroup
-}

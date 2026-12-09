@@ -159,16 +159,20 @@ their D-pad keys move the focus. These scenarios use a fake remote instead.
 
 | ID | Scenario | Depends on |
 |----|----------|------------|
-| T01 | The sign-in screen opens with the focus on "Scan local network"; OK lists "Velox 0.2.0 · 10.0.2.2:8098" and moves the focus to it; OK opens the account step with "Connected"; admin / secret123 → Sign In opens Home | Fresh app data, the forward |
+| T01 | The sign-in screen opens with the focus on "Scan local network"; OK lists the server ("Velox <version>" over "10.0.2.2:8098") and moves the focus to it; OK opens the account step with "Connected"; admin / secret123 → Sign In opens Home (dismiss Google TV's "Set up Device Lock" pop-up if it shows, then `am start` again) | Fresh app data, the forward |
 | T02 | Home's cards show their pictures, and the landscape ones their title too; Search "bad" shows the Breaking Bad poster; movie pages show the poster and the backdrop | T01 |
 | T03 | Big Buck Bunny plays; paused, the OSD shows the time moving and "03:00"; the server log has `PUT /api/profile/progress/…` with status 200 about every 10 s | T01 |
 | T04 | In the player, down opens the menu: Subtitles (Off, eng, vie) and Audio (English · AAC 1ch, Vietnamese · AAC 2ch). "eng" shows "English line N" at the bottom, above the controls while the OSD shows. Vietnamese audio moves the tick. Back closes the menu, and OK then pauses | T03 |
 | T05 | With the OSD showing, back hides it; back again leaves the player for the movie page, and once more goes Home | T03 |
-| T06 | Breaking Bad's page fits on one screen: the info, the "Season 1" and "Season 2" chips, and episode cards with pictures. "Season 2" lists "1. Seven Thirty-Seven", which plays; back, with the OSD hidden, returns to the series page | T01 |
+| T06 | Breaking Bad's page fits on one screen: the info, the "Season 1" and "Season 2" chips, and episode cards with pictures. "Season 2" lists "1. Seven Thirty-Seven", which plays; back, with the OSD hidden (it hides by itself after a few seconds), returns to the series page | T01 |
 | T07 | Big Buck Bunny's page reads "2008 \| 3m \| ⭐ 6.5", and PLAY turns white while focused (so does PLAY FIRST EPISODE on Breaking Bad's page). Back puts the focus on the Big Buck Bunny card, not on the drawer | T01 |
 | T08 | Back on Home after playing: "Continue Watching" shows the movie with "Nm remaining" and a red bar, and the focus is on the card that was opened. An episode reads "S1E1 · Breaking Bad". The card just watched comes first, and the focus follows it there | T03, T06 |
 | T09 | With Vietnamese preferred (`PUT /api/profile/preferences` `{"audio_language":"vie"}`) and Big Buck Bunny's progress at 1:00 (`PUT /api/profile/progress/{id}` `{"position":60}`), PLAY starts at about 1:00 from the file itself: the server log has `GET /api/stream/{id}` with status 206, no remux. The menu ticks "Vietnamese · AAC 2ch", `adb -s emulator-5558 shell dumpsys media.audio_flinger` shows the active track as stereo (`00000003`) at 48000 Hz, and right and left jump about 10 s. Set the language back to `""` afterwards | T03 |
 | T10 | In the player, down opens the menu: Quality lists Original (720p), 480p, 360p, 240p and Auto, ticked. 480p goes on from where the movie was within about 10 s (the server log has `Starting V2 HLS Encoder` with `start_seg` about the time / 6), and the tick moves to it. Original plays the file again (`GET /api/stream/{id}` 206) from the same time | T03 |
+| T11 | The drawer lists Home, Movies, Series, Search, Live TV and Settings; OK on one opens it with the focus on that item, not on Home. Movies shows the Big Buck Bunny and Sintel posters under the sort chips; "Title A-Z" puts Big Buck Bunny first. Series shows Breaking Bad. Back from a movie page puts the focus on its poster; back again goes Home | T01 |
+| T12 | On Breaking Bad's page, play an episode without a red bar (e.g. "2. Cat's in the Bag...") for about 20 s; back (once the OSD has hidden itself) returns to the series page with the focus on that card, which now has a red bar | T06 |
+| T13 | Settings shows "Signed in as Admin" and "Server: http://10.0.2.2:8098". Tiếng Việt reloads the app in Vietnamese, with the focus on Settings in the drawer: the drawer reads Trang chủ, Phim lẻ, Phim bộ, Tìm kiếm, Truyền hình, Cài đặt, and Home "Tiếp tục xem". "Same as the TV" brings English back; then "Check for updates" reads "You have the latest version." | T01 |
+| T14 | Settings → Sign out opens the sign-in screen with the server filled in as `http://10.0.2.2:8098` (no `/api`); signing in again opens Home. A language picked before signing out is still in use after | T13 |
 
 Afterwards, stop the remote, the forward and the server, and delete the work dir.
 
@@ -212,4 +216,5 @@ These have no scenario. Check them by hand when you change them:
 - **Android:** library access (Android has no admin UI for it) and Android Auto browsing.
 - **macOS and Windows desktop builds:** they are built and checked by hand. Music downloads and the per-output Audio Lab (CoreAudio, MMDevice) have only been checked on Linux.
 - **Desktop confirm dialogs:** the dialog plugin shows them natively, out of the driver's reach; D13 answers "yes" in the page instead.
+- **Google TV update notice:** it shows only when the server's latest version (from GitHub's latest release) is newer than the app, so a test build can't trigger it.
 - **Other features:** Live TV, subtitles (search, download, upload), the fallback to HLS when direct play fails, Chromecast and cloud storage libraries.

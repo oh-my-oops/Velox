@@ -17,8 +17,13 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Devices
@@ -55,6 +60,8 @@ fun TvEpisodePicker(
     onSelectSeason: (Season) -> Unit,
     onPlayEpisode: (mediaId: Int) -> Unit,
     modifier: Modifier = Modifier,
+    focusEpisodeId: Int? = null,
+    onEpisodeFocused: (mediaId: Int) -> Unit = {},
 ) {
     Column(modifier = modifier) {
         LazyRow(
@@ -90,10 +97,17 @@ fun TvEpisodePicker(
             horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             items(episodes, key = { it.id }) { episode ->
+                val focusRequester = remember { FocusRequester() }
+                if (episode.mediaId == focusEpisodeId) {
+                    LaunchedEffect(Unit) { focusRequester.requestFocus() }
+                }
                 TvEpisodeCard(
                     episode = episode,
                     progress = episodeProgress[episode.mediaId],
-                    onClick = { onPlayEpisode(episode.mediaId) }
+                    onClick = { onPlayEpisode(episode.mediaId) },
+                    modifier = Modifier
+                        .focusRequester(focusRequester)
+                        .onFocusChanged { if (it.isFocused) onEpisodeFocused(episode.mediaId) }
                 )
             }
         }
@@ -106,10 +120,12 @@ private fun TvEpisodeCard(
     episode: Episode,
     progress: WatchProgress?,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     Column(modifier = Modifier.width(200.dp)) {
         Card(
             onClick = onClick,
+            modifier = modifier,
             scale = CardDefaults.scale(focusedScale = 1.05f),
             border = CardDefaults.border(
                 focusedBorder = Border(

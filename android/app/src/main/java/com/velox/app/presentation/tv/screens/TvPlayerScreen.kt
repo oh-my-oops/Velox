@@ -32,6 +32,8 @@ import com.velox.app.presentation.viewmodel.PlayerViewModel
 import com.velox.app.presentation.viewmodel.SubtitleBackgroundUi
 import com.velox.app.presentation.viewmodel.SubtitleSizeUi
 import kotlinx.coroutines.delay
+import androidx.compose.ui.res.stringResource
+import com.velox.app.R
 
 @Composable
 fun TvPlayerScreen(
@@ -117,7 +119,7 @@ fun TvPlayerScreen(
         // TV Optimized OSD Overlay
         TvPlayerOSD(
             isPlaying = uiState.isPlaying,
-            title = uiState.mediaTitle ?: uiState.mediaDetail?.title ?: "Playing...",
+            title = uiState.mediaTitle ?: uiState.mediaDetail?.title ?: stringResource(R.string.tv_playing),
             currentPosition = uiState.currentPosition,
             duration = uiState.effectiveDuration,
             onPlayPause = { viewModel.togglePlayPause() },

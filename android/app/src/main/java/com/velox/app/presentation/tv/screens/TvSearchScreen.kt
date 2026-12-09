@@ -29,6 +29,8 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
 import com.velox.app.presentation.tv.components.TvMediaCard
 import com.velox.app.presentation.viewmodel.SearchViewModel
+import androidx.compose.ui.res.stringResource
+import com.velox.app.R
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -45,7 +47,7 @@ fun TvSearchScreen(
             .padding(32.dp)
     ) {
         Text(
-            text = "Search Library",
+            text = stringResource(R.string.tv_search_title),
             fontSize = 32.sp,
             fontWeight = FontWeight.Bold,
             color = Color.White
@@ -56,7 +58,7 @@ fun TvSearchScreen(
         OutlinedTextField(
             value = uiState.query,
             onValueChange = { viewModel.setQuery(it) },
-            label = { androidx.compose.material3.Text("Type what you want to watch...") },
+            label = { androidx.compose.material3.Text(stringResource(R.string.tv_search_hint)) },
             singleLine = true,
             modifier = Modifier.fillMaxWidth(),
             colors = OutlinedTextFieldDefaults.colors(
@@ -69,11 +71,11 @@ fun TvSearchScreen(
 
         if (uiState.isSearching) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(text = "Searching...", color = Color.Gray)
+                Text(text = stringResource(R.string.tv_searching), color = Color.Gray)
             }
         } else if (uiState.movies.isEmpty() && uiState.series.isEmpty() && uiState.query.isNotEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(text = "No results found for '${uiState.query}'", color = Color.Gray)
+                Text(text = stringResource(R.string.tv_search_no_results, uiState.query), color = Color.Gray)
             }
         } else {
             val allResults = uiState.movies + uiState.series

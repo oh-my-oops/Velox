@@ -33,6 +33,8 @@ import com.velox.app.presentation.tv.components.TvArtwork
 import com.velox.app.presentation.viewmodel.MediaDetailUiState
 import com.velox.app.presentation.viewmodel.MediaDetailViewModel
 import com.velox.app.ui.theme.NetflixRed
+import androidx.compose.ui.res.stringResource
+import com.velox.app.R
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -72,7 +74,7 @@ fun TvMediaDetailScreen(
                 TvArtwork(
                     image = media.poster,
                     url = media.posterPath,
-                    contentDescription = "Poster",
+                    contentDescription = stringResource(R.string.tv_poster),
                     modifier = Modifier
                         .width(300.dp)
                         .height(450.dp)
@@ -108,7 +110,7 @@ fun TvMediaDetailScreen(
                     Spacer(modifier = Modifier.height(24.dp))
 
                     Text(
-                        text = media.overview ?: "No overview available.",
+                        text = media.overview ?: stringResource(R.string.tv_no_overview),
                         fontSize = 16.sp,
                         color = Color.White,
                         lineHeight = 24.sp
@@ -118,10 +120,10 @@ fun TvMediaDetailScreen(
 
                     val sourceName = when {
                         uiState.primaryFile?.filePath?.startsWith("fshare://", ignoreCase = true) == true -> "Fshare"
-                        else -> "Local"
+                        else -> stringResource(R.string.tv_source_local)
                     }
                     Text(
-                        text = "Source: $sourceName",
+                        text = stringResource(R.string.tv_source, sourceName),
                         fontSize = 16.sp,
                         color = Color.Gray
                     )
@@ -137,7 +139,7 @@ fun TvMediaDetailScreen(
                                 .padding(end = 16.dp)
                         ) {
                             Text(
-                                text = "PLAY",
+                                text = stringResource(R.string.tv_play),
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -152,7 +154,7 @@ fun TvMediaDetailScreen(
                                         isStartingDownload = false
                                         android.widget.Toast.makeText(
                                             context,
-                                            if (success) "Download started!" else "Failed to start download.",
+                                            context.getString(if (success) R.string.tv_download_started else R.string.tv_download_failed),
                                             android.widget.Toast.LENGTH_SHORT
                                         ).show()
                                     }
@@ -161,7 +163,7 @@ fun TvMediaDetailScreen(
                                 modifier = Modifier.height(56.dp).padding(end = 16.dp)
                             ) {
                                 Text(
-                                    text = if (isStartingDownload) "STARTING..." else "DOWNLOAD TO NAS",
+                                    text = stringResource(if (isStartingDownload) R.string.tv_download_starting else R.string.tv_download_to_nas),
                                     fontSize = 20.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -177,7 +179,7 @@ fun TvMediaDetailScreen(
                                         isDeletingDownload = false
                                         android.widget.Toast.makeText(
                                             context,
-                                            if (success) "Deleted successfully!" else "Failed to delete.",
+                                            context.getString(if (success) R.string.tv_delete_done else R.string.tv_delete_failed),
                                             android.widget.Toast.LENGTH_SHORT
                                         ).show()
                                     }
@@ -186,7 +188,7 @@ fun TvMediaDetailScreen(
                                 modifier = Modifier.height(56.dp)
                             ) {
                                 Text(
-                                    text = if (isDeletingDownload) "DELETING..." else "DELETE LOCAL DOWNLOAD",
+                                    text = stringResource(if (isDeletingDownload) R.string.tv_deleting else R.string.tv_delete_download),
                                     fontSize = 20.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -199,7 +201,7 @@ fun TvMediaDetailScreen(
 
         if (uiState.isLoading) {
             Text(
-                text = "Loading...",
+                text = stringResource(R.string.tv_loading),
                 color = Color.White,
                 modifier = Modifier.align(Alignment.Center)
             )

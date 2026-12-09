@@ -13,6 +13,8 @@ import com.velox.app.domain.model.SeriesDetail
 import com.velox.app.domain.model.WatchProgress
 import com.velox.app.domain.repository.MediaRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -109,20 +111,27 @@ class SeriesDetailViewModel @Inject constructor(
 
             mediaRepository.getEpisodes(seriesId, season.id).onSuccess { episodes ->
                 _uiState.update { it.copy(areEpisodesLoading = false, episodes = episodes) }
-                // Fetch progress for all loaded episodes concurrently
-                episodes.forEach { ep ->
-                    launch {
-                        mediaRepository.getProgress(ep.mediaId).onSuccess { progress ->
-                            if (progress != null) {
-                                _uiState.update { state ->
-                                    state.copy(episodeProgress = state.episodeProgress + (ep.mediaId to progress))
-                                }
-                            }
+                loadProgress(episodes)
+            }.onFailure { error ->
+                _uiState.update { it.copy(areEpisodesLoading = false, error = error.message) }
+            }
+        }
+    }
+
+    /** Reloads the watch progress of the episodes shown, e.g. after one was played. */
+    fun refreshProgress(): Job = viewModelScope.launch { loadProgress(_uiState.value.episodes) }
+
+    // Fetches the progress of all the episodes concurrently.
+    private fun CoroutineScope.loadProgress(episodes: List<Episode>) {
+        episodes.forEach { ep ->
+            launch {
+                mediaRepository.getProgress(ep.mediaId).onSuccess { progress ->
+                    if (progress != null) {
+                        _uiState.update { state ->
+                            state.copy(episodeProgress = state.episodeProgress + (ep.mediaId to progress))
                         }
                     }
                 }
-            }.onFailure { error ->
-                _uiState.update { it.copy(areEpisodesLoading = false, error = error.message) }
             }
         }
     }
