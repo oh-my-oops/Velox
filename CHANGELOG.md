@@ -1,5 +1,36 @@
 # Changelog
 
+## v0.3.1 [2026-12-09]
+
+Maintenance release, mostly for the server. Highlights: the server no longer fills its disk with old video segments, users limited to some libraries no longer see traces of the others, and converted videos seek exactly. No Android changes (the APK is rebuilt with the new version number only); the desktop app gets the web fixes below.
+
+### Fixed
+
+- **Disk space:** converted (HLS) video segments are now deleted when playback ends, and leftovers from earlier runs are removed when the server starts. One server had 15 GB of them.
+- **Library access** (for users an admin limited to some libraries):
+  - Seek thumbnails (trickplay) of other libraries can no longer be opened, and they now need a signed-in user.
+  - Playlists hide songs from libraries the user lost access to. They come back if access is given back.
+  - "Scan complete" and "New files detected" notifications go only to users who can see that library.
+  - A user can no longer stop other people's playback of the same movie.
+- Converted video now starts a new segment exactly every 6 seconds (it was 5 or 10 seconds on Intel GPUs), so seeking and resuming land where they should.
+- Cloud (FShare) libraries: scanning never added new files.
+- Servers with an AMD GPU picked Intel Quick Sync, so every converted video failed to play; they now use VAAPI.
+- Web: "Add User" without a display name failed with a generic error; it now uses the username.
+- Web on small phones: the A–Z index on Movies and Series was partly hidden behind the music mini player.
+- Web: the Movies and Series filters, counts and empty pages are translated into Vietnamese.
+- Desktop: confirmation dialogs (delete playlist, clear history, sign out, delete library…) went ahead without waiting for your answer.
+- Web and desktop: the Movies & TV tab on phones now remembers whether you were on Movies or Series after the app reopens.
+- Setting a user's library access with a library that doesn't exist answers "bad request" instead of a server error.
+
+### Changed
+
+- The server image uses FFmpeg 8 (Jellyfin build) and Go 1.26; libraries updated (bcrypt, JWT, SQLite driver, React Router, i18next, Vite).
+- The database cleans up one kind of leftover row (migration 057).
+
+### Notes
+
+- Update the server to get the fixes; all apps keep working with it. Android users don't need to update.
+
 ## v0.3.0 [2026-12-02]
 
 9 commits since v0.2.0. Highlights: find your server on the local network and sign in in two steps, playback that keeps your place when you change quality or audio track, and a much better Google TV app. **Read "Before you update" first: the Android and desktop apps get new package names.** Optional Android update.
