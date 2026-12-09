@@ -342,6 +342,12 @@ func All() []Migration {
 			Up:      up056,
 			Down:    down056,
 		},
+		{
+			Version: 57,
+			Name:    "delete_media_orphans",
+			Up:      up057,
+			Down:    down057,
+		},
 	}
 }
 
