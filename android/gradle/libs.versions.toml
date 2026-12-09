@@ -24,9 +24,9 @@ junitVersion = "1.2.1"
 mockk = "1.13.15"
 turbine = "3.1.0"
 mockwebserver = "5.5.1"
-blurhash = "0.2.0"
+blurhash = "0.3.0"
 androidxTv = "1.1.0"
-reorderable = "2.4.3"
+reorderable = "3.1.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
