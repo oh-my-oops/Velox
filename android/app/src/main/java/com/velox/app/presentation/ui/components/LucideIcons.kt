@@ -74,6 +74,7 @@ import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Upload
 import androidx.compose.material.icons.rounded.Videocam
@@ -174,4 +175,5 @@ object LucideIcons {
     val DragHandle get() = Icons.Rounded.DragHandle
     val ChevronDown get() = Icons.Rounded.KeyboardArrowDown
     val Sort get() = Icons.Rounded.SwapVert
+    val Tune get() = Icons.Rounded.Tune
 }

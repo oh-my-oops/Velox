@@ -6,7 +6,8 @@ Needs a signed-in user and "Velox Test Album"; "Morning Light" has synced lyrics
 <action>Tap the "Music" tab in the bottom navigation bar, then tap "Albums"</action>
 <action>Tap "Velox Test Album", then tap "Morning Light". A mini player showing "Morning Light" should appear</action>
 <action>Tap the mini player to open the full-screen player</action>
-<action>Scroll down slowly below the player controls to the "Lyrics", "Up next" and "Sound" tabs, and tap "Lyrics". Verify the lyric lines "Open up the window" and "Let the music play" are shown</action>
+<action>Under the player controls are three buttons: "Lyrics", "Up next" and "Sound". Tap "Lyrics". Verify the cover shrinks into a small one beside the title and the lyric lines "Open up the window" and "Let the music play" are shown</action>
 <action>Tap "Up next". Verify the panel lists "Evening Walk" and "Night Drive"</action>
+<action>Press the Back button. Verify the large cover is back and the player is still open</action>
 </actions>
 </journey>

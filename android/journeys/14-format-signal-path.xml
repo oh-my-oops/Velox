@@ -7,6 +7,6 @@ streamed as it is. ReplayGain and the equalizer must be off, as after a fresh in
 <action>Tap the "Music" tab in the bottom navigation bar, tap "Albums", tap "Velox Test Album", then tap "Morning Light". Tap the mini player to open the full-screen player</action>
 <action>Verify that under the song's title, a "Lossless" badge is shown next to "FLAC · 16-bit / 44.1 kHz"</action>
 <action>Tap "FLAC · 16-bit / 44.1 kHz". A "Signal path" sheet should open. Verify "Source" starts with "FLAC · 16-bit · 44.1 kHz", "Stream" reads "Original file" and "Processing" reads "None"</action>
-<action>Close the sheet with the Back button. Scroll down below the player controls, tap "Sound" and scroll the panel to its end. Verify its "Signal path" card shows the same "Source", "Stream" and "Processing"</action>
+<action>Close the sheet with the Back button. Tap the "Sound" button under the player controls and scroll the panel to its end. Verify its "Signal path" card shows the same "Source", "Stream" and "Processing"</action>
 </actions>
 </journey>

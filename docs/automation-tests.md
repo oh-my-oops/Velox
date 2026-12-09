@@ -121,7 +121,7 @@ Open a movie from its page (Resume or Play): Chrome blocks sound autoplay on a `
 | J01 | Sign in to the test server | Fresh app data |
 | J02 | Home library cards show their type, not "0 items" | Empty Movies library |
 | J03 | Browse music, play an album, Next, Pause | J01 |
-| J04 | Lyrics and up next | J01 |
+| J04 | Lyrics and up next replace the cover in the player; Back brings the cover back | J01 |
 | J05 | Create the "Road Trip" playlist from a song | No "Road Trip" yet |
 | J06 | Add a music library (the type list is right) | `NEW_MUSIC_DIR` |
 | J07 | A song added to the new library shows up without a scan | Right after J06 |

@@ -50,16 +50,25 @@ private val UNDER_COVER = 256.dp
 // The panels' height on a phone, where they scroll with the player.
 private val PANEL_HEIGHT = 560.dp
 
+// The least height (under the bar) for the compact player; the cover shrinks
+// to fit, so below this it would get too small.
+private val COMPACT_MIN_HEIGHT = 520.dp
+
+// How wide the compact player gets on a tablet held upright.
+private val COMPACT_MAX_WIDTH = 600.dp
+
 private val White72 = Color.White.copy(alpha = 0.72f)
 
-// Phone: the player, then the panels under it, all scrolling. Tablet: the
-// player on the left, its cover as large as the height allows, and the
-// panels filling the right (.np-body).
+// Phone and tablet held upright: compact, one screen with no scrolling.
+// Phone on its side (too short for that): the player, then the panels under
+// it, all scrolling. Wide: the player on the left, its cover as large as the
+// height allows, and the panels filling the right (.np-body).
 @Composable
 fun NowPlayingLayout(
     bar: @Composable () -> Unit,
     main: @Composable ColumnScope.() -> Unit,
     side: @Composable ColumnScope.() -> Unit,
+    compact: @Composable ColumnScope.() -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         bar()
@@ -82,16 +91,26 @@ fun NowPlayingLayout(
                 }
             }
         } else {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(start = musicGutter(), end = musicGutter(), top = 8.dp, bottom = 32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Column(modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(), content = main)
-                Column(modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(top = 28.dp), content = side)
+            BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                if (maxHeight >= COMPACT_MIN_HEIGHT) {
+                    Column(
+                        modifier = Modifier.fillMaxSize().padding(start = musicGutter(), end = musicGutter(), top = 8.dp, bottom = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Column(modifier = Modifier.widthIn(max = COMPACT_MAX_WIDTH).fillMaxWidth().weight(1f), content = compact)
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(start = musicGutter(), end = musicGutter(), top = 8.dp, bottom = 32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Column(modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(), content = main)
+                        Column(modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(top = 28.dp), content = side)
+                    }
+                }
             }
         }
     }
@@ -164,9 +183,14 @@ fun NowPlayingCover(artworkUrl: String?) {
 // Title and artist, and a ring with a plus adding the song to a playlist
 // (.np-title-row).
 @Composable
-fun NowPlayingTitle(current: MusicQueueItem, onArtistClick: (Long) -> Unit, onAddToPlaylist: () -> Unit) {
+fun NowPlayingTitle(
+    current: MusicQueueItem,
+    onArtistClick: (Long) -> Unit,
+    onAddToPlaylist: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+        modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -235,14 +259,20 @@ fun <T> PanelTabs(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> 
 }
 
 // The card holding a panel: the cover's colour behind lyrics, a dark glass
-// otherwise (.panel). It fills the right side of a tablet.
+// otherwise (.panel). It fills the right side of a tablet, or (fill) the
+// room left in the compact player.
 @Composable
-fun ColumnScope.PlayerPanel(color: Color?, content: @Composable () -> Unit) {
+fun ColumnScope.PlayerPanel(
+    color: Color?,
+    modifier: Modifier = Modifier,
+    fill: Boolean = isWideLayout(),
+    content: @Composable () -> Unit,
+) {
     val shape = RoundedCornerShape(12.dp)
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
-            .then(if (isWideLayout()) Modifier.weight(1f) else Modifier.height(PANEL_HEIGHT))
+            .then(if (fill) Modifier.weight(1f) else Modifier.height(PANEL_HEIGHT))
             .then(if (color != null) Modifier.shadow(24.dp, shape) else Modifier)
             .clip(shape)
             .background(color ?: Color.Black.copy(alpha = 0.28f)),

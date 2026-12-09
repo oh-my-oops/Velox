@@ -8,7 +8,7 @@ with LRCLIB up, so first make the server forget that lookup (README.md says how)
 <actions>
 <action>Tap the "Music" tab in the bottom navigation bar, tap "Albums", tap "Second Album", then tap "AAC Song". A mini player showing "AAC Song" should appear</action>
 <action>Tap the mini player to open the full-screen player</action>
-<action>Scroll down below the player controls and tap "Lyrics". Verify the panel reads "Lyrics could not be loaded. Try again later." above a "Retry" button, and not "No lyrics for this song"</action>
+<action>Tap the "Lyrics" button under the player controls. Verify the panel reads "Lyrics could not be loaded. Try again later." above a "Retry" button, and not "No lyrics for this song"</action>
 <action>Tap "Retry". Verify the same message and the "Retry" button are shown again</action>
 </actions>
 </journey>

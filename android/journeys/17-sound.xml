@@ -6,7 +6,7 @@ which cuts the server off from the internet. Turns ReplayGain and the equalizer 
 </description>
 <actions>
 <action>Tap the "Music" tab in the bottom navigation bar, tap "Albums", tap "Velox Test Album", then tap "Morning Light". Tap the mini player to open the full-screen player</action>
-<action>Scroll down below the player controls and tap "Sound". Under "ReplayGain", tap "Track". Verify the panel reads "This song: +3.8 dB (Track)"</action>
+<action>Tap the "Sound" button under the player controls. Under "ReplayGain", tap "Track". Verify the panel reads "This song: +3.8 dB (Track)"</action>
 <action>Scroll the panel down to "Equalizer" and switch it on with the switch next to its title. Tap "Headphones" (then "Change" if a profile is still chosen from an earlier run) and type "HD 650" in the search field. Verify "Sennheiser HD 650" is listed with "oratory1990"</action>
 <action>Tap that "Sennheiser HD 650" row. Verify the panel shows "Sennheiser HD 650", "Measured by oratory1990" and "Preamp −6.1 dB"</action>
 <action>Scroll the panel to its end. Verify the "Signal path" card's "Processing" lists "ReplayGain +3.8 dB (Track)" and "EQ (Sennheiser HD 650)"</action>

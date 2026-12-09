@@ -7,9 +7,9 @@ Needs a signed-in user and the test Music library. Sets crossfade back to Off at
 </description>
 <actions>
 <action>Tap the "Music" tab in the bottom navigation bar, tap the "Songs" tab, then tap "AAC Song". A mini player showing "AAC Song" should appear. Tap it to open the full-screen player</action>
-<action>Scroll down below the player controls and tap "Sound". Drag the "Length" slider under "Crossfade" until it reads "6 s"</action>
-<action>Scroll back up and tap the seek bar near its right end, so the elapsed time reads about 2:50 of 3:00. Keep watching the player: verify it moves on to "Evening Walk" when "AAC Song" is at about 2:54, 6 seconds before its end</action>
+<action>Tap the "Sound" button under the player controls. Drag the "Length" slider under "Crossfade" until it reads "6 s"</action>
+<action>Tap the seek bar near its right end, so the elapsed time reads about 2:50 of 3:00. Keep watching the player: verify it moves on to "Evening Walk" when "AAC Song" is at about 2:54, 6 seconds before its end</action>
 <action>Close the full-screen player. Verify the mini player shows "Evening Walk"</action>
-<action>Tap the mini player, scroll down, tap "Sound" and drag the Crossfade "Length" slider all the way to the left. Verify it reads "Off"</action>
+<action>Tap the mini player, tap the "Sound" button and drag the Crossfade "Length" slider all the way to the left. Verify it reads "Off"</action>
 </actions>
 </journey>
