@@ -37,24 +37,29 @@ func writeSubtitleFile(t *testing.T, name, content string) string {
 }
 
 // The translator parses SRT only; an ASS file used to fail with "no subtitle
-// cues found".
+// cues found". The scanner stores files it finds next to a video without a
+// codec, so the extension has to tell.
 func TestTranslateSubtitle_ConvertsASSToSRT(t *testing.T) {
-	svc, cacheDir := setupUploadTestService(t)
-	ctx := context.Background()
+	for _, codec := range []string{"ass", ""} {
+		t.Run("codec "+codec, func(t *testing.T) {
+			svc, cacheDir := setupUploadTestService(t)
+			ctx := context.Background()
 
-	source := &model.Subtitle{
-		MediaFileID: 500, Language: "en", Codec: "ass", StreamIndex: -1,
-		FilePath: writeSubtitleFile(t, "movie.en.ass", validASS),
+			source := &model.Subtitle{
+				MediaFileID: 500, Language: "en", Codec: codec, StreamIndex: -1,
+				FilePath: writeSubtitleFile(t, "movie.en.ass", validASS),
+			}
+			require.NoError(t, svc.Create(ctx, source))
+
+			translated, err := svc.TranslateSubtitle(ctx, source.ID, "vi", fakeAIConfig(t), "", cacheDir)
+			require.NoError(t, err)
+
+			data, err := os.ReadFile(translated.FilePath)
+			require.NoError(t, err)
+			assert.Contains(t, string(data), "Xin chào")
+			assert.Contains(t, string(data), "00:00:05,000 --> 00:00:08,000")
+		})
 	}
-	require.NoError(t, svc.Create(ctx, source))
-
-	translated, err := svc.TranslateSubtitle(ctx, source.ID, "vi", fakeAIConfig(t), "", cacheDir)
-	require.NoError(t, err)
-
-	data, err := os.ReadFile(translated.FilePath)
-	require.NoError(t, err)
-	assert.Contains(t, string(data), "Xin chào")
-	assert.Contains(t, string(data), "00:00:05,000 --> 00:00:08,000")
 }
 
 func TestTranslateSubtitle_RejectsImageBased(t *testing.T) {

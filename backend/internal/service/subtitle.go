@@ -523,9 +523,14 @@ func (s *SubtitleService) TranslateSubtitle(
 
 // readExternalAsSRT returns an external subtitle file as SRT text. The
 // translator only parses SRT, so ASS, SSA and WebVTT files go through FFmpeg.
+// Files the scanner found next to a video have no codec; their extension tells.
 func readExternalAsSRT(source *model.Subtitle) (string, error) {
-	switch strings.ToLower(source.Codec) {
-	case "subrip", "srt", "":
+	codec := strings.ToLower(source.Codec)
+	if codec == "" {
+		codec = strings.TrimPrefix(strings.ToLower(filepath.Ext(source.FilePath)), ".")
+	}
+	switch codec {
+	case "subrip", "srt":
 		data, err := os.ReadFile(source.FilePath)
 		if err != nil {
 			return "", fmt.Errorf("reading subtitle file: %w", err)
