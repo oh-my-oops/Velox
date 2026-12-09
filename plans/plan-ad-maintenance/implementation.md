@@ -9,7 +9,13 @@
   - 1.1 làm khác plan một chút: `Session.Close` xoá file của phiên, server khởi động thì xoá sạch `data/hls` (phiên cũ không sống qua restart) thay cho job dọn hằng giờ.
   - 1.5: mật khẩu keystore đã đổi, nằm trong `~/.config/velox/keystore.env` (ngoài git, quyền 600); chứng chỉ giữ nguyên `ba68a584…6585c`.
   - 1.7: golangci-lint v2.15.0 chạy được: 130 lỗi (errcheck 32, govet 50, unused 22, misspell 12, staticcheck 10, sqlclosecheck 2, gofmt 1, ineffassign 1).
-- 🚧 Đợt 2.
+- ⚠️ Sự cố 2026-12-09 12:49–13:06: bản `0.3.0-ad1` làm web hỏng mọi trang ("reading 'useCallback'"): pnpm cài cho `packages/shared` một React 19.2.4 riêng, bundle có 2 bản React. Đã quay NAS về `velox:0.3.0-release`; sửa bằng `resolve.dedupe` trong `webapp/vite.config.ts` (398e84b), đã kiểm tra trên trình duyệt.
+- 🚧 Đợt 2:
+  - ✅ 2.1 (e8c5037): trickplay bắt đăng nhập + quyền thư viện (link sprite kèm `api_key` 2 giờ); playlist ẩn bài của thư viện bị thu quyền; thông báo quét/watcher chỉ gửi người thấy thư viện; dừng phiên không kèm `ssid` chỉ admin; thư viện lạ → 400. Ảnh poster (`/api/images/*`) vẫn công khai: Android/TV/cast tải ảnh không kèm token, chặn thì hỏng ảnh các bản app đã cài.
+  - ✅ 2.2 (8f8638f): DB NAS chỉ còn 1 dòng mồ côi (`user_data` của phim xoá tháng 4 bằng sqlite3 không bật FK; 120 `media_files` đã hết từ trước). App luôn bật FK nên không có lỗi gốc trong code. Migration 057 dọn, chạy thử trên bản sao DB NAS: `foreign_key_check` sạch.
+  - ✅ 2.3 phần chuyển mã (64e00c4): `-force_key_frames expr:gte(t,n_forced*6)`, trên NAS (VAAPI, HDR) segment đều 6,000 s (trước: 10/5/5/5/5/10). Phần copy (Android lệch tối đa 1 GOP khi phiên copy bắt đầu giữa phim) chuyển sang đợt 3: server ghi `#EXT-X-PROGRAM-DATE-TIME` theo keyframe thật, Android đọc để tính offset. Web (hls.js dùng PTS) và desktop (mpv dùng PTS) không bị.
+  - 🚧 2.4 lint.
+  - ✅ 2.5 (d8dff40): (a) Add User không tên hiển thị → dùng username; (b) thanh A–Z vừa màn 320×568, không bị mini player che; (c) bộ lọc/đếm/tiêu đề Phim/Series có tiếng Việt (web; Android ở đợt 3); (d) mọi hộp xác nhận đều `await` (desktop); (e) nhớ Phim/Series sau khi mở lại (web; Android ở đợt 3).
 
 **Hiện trạng NAS lúc rà:** v0.3.0, CPU 0,1%, RAM ~100 MB, 0 lỗi trong 24 giờ. `data/` 19 GB, trong đó `data/hls` 15,7 GB toàn file cũ (tháng 4 → 21/10).
 
@@ -58,7 +64,7 @@
 |---|---|---|---|
 | 3.1 | Nâng nền | Media3 1.4.1 → 1.8.x (nhiều sửa lỗi phát), Kotlin 2.0.21 → 2.2.x, AGP 8.7.3 → 8.13.x, Compose BOM, Hilt, coroutines, serialization. Từng bước một, build + test sau mỗi bước | `./gradlew build`, J01–J23 trên emulator, T01–T10 trên `Velox_GoogleTV`, phát thử trên tablet thật (DV, HLS, đổi audio) |
 | 3.2 | Google TV (theo Q3) | (a) Back từ tập phim về trang series: focus về đúng tập vừa xem + cập nhật thanh tiến độ; (b) đăng xuất / đổi server; (c) thông báo cập nhật (hiện chỉ có ở `MainActivity`); (d) duyệt Phim/Series; (e) chuyển chữ cứng tiếng Anh sang `strings.xml` (vi + en) | T01–T10 + T11–T14 mới |
-| 3.3 | Lỗi Android cũ | (a) đăng xuất điền sẵn URL có `/api/`; (b) trang chi tiết trên điện thoại không hiện thời lượng (`media.duration` null → dùng `primaryFile.duration` như TV) | J09 + ca mới |
+| 3.3 | Lỗi Android cũ | (a) đăng xuất điền sẵn URL có `/api/`; (b) trang chi tiết trên điện thoại không hiện thời lượng (`media.duration` null → dùng `primaryFile.duration` như TV); (c) phiên HLS copy bắt đầu giữa phim lệch tối đa 1 GOP: server ghi `#EXT-X-PROGRAM-DATE-TIME` theo keyframe thật, Android tính offset từ đó (chuyển từ 2.3); (d) nhớ Phim/Series + chữ tiếng Việt bộ lọc (Q5, 2.5c/e phía Android) | J09 + ca mới |
 | 3.4 | Phần F (Q4) | Test lại 5 journey đã sửa; ổn thì commit riêng | J04, J11, J14, J17, J18 |
 
 ## Đợt 4 — Desktop + quy trình phát hành (→ v0.4.0)
