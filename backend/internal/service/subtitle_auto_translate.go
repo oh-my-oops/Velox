@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/pkg/ffprobe"
 )
 
 // AutoTranslateAll checks all media files and translates missing subtitles
@@ -91,19 +92,24 @@ func (s *SubtitleService) AutoTranslateAll(ctx context.Context) error {
 				continue // If no subtitles exist at all -> skip it (can't translate logic)
 			}
 
-			// Find what languages exist
+			// Find what languages exist. Codes are normalized: the scanner stores
+			// "eng"/"vie" while the setting holds "en"/"vi".
 			existingLangs := make(map[string]bool)
 			// Also find a good source subtitle (e.g. English, or just the first valid one)
 			var sourceSub *model.Subtitle
 
 			for _, sub := range subs {
-				lang := strings.ToLower(sub.Language)
+				lang := normalizeSubtitleLanguage(sub.Language)
 				existingLangs[lang] = true
 
+				// Image-based subtitles (PGS, VobSub) have no text to translate.
+				if ffprobe.IsImageBasedSubtitle(sub.Codec) {
+					continue
+				}
 				// Prefer english as source if possible
 				if sourceSub == nil {
 					sourceSub = &sub // copy first sub
-				} else if lang == "en" {
+				} else if lang == "eng" && normalizeSubtitleLanguage(sourceSub.Language) != "eng" {
 					englishSub := sub // local copy
 					sourceSub = &englishSub
 				}
@@ -117,12 +123,7 @@ func (s *SubtitleService) AutoTranslateAll(ctx context.Context) error {
 			for _, target := range targetLangs {
 				target = strings.ToLower(target)
 
-				// Same language
-				if strings.ToLower(sourceSub.Language) == target {
-					continue
-				}
-
-				if !existingLangs[target] {
+				if !existingLangs[normalizeSubtitleLanguage(target)] {
 					// Missing language => Translate
 					slog.Info("auto-translate: translating missing subtitle",
 						"media_file_id", mf.ID,

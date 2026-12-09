@@ -97,6 +97,7 @@
     <string name="error_subtitle_10010">Không tìm thấy phụ đề phù hợp</string>
     <string name="error_subtitle_10011">Phụ đề đã ở ngôn ngữ này</string>
     <string name="error_subtitle_10012">Không dịch được phụ đề</string>
+    <string name="error_subtitle_10013">Phụ đề dạng hình ảnh không dịch được</string>
     <string name="error_trickplay_10001">Chưa bật ảnh xem trước khi tua</string>
     <string name="error_trickplay_10002">Nội dung trên đám mây không có ảnh xem trước khi tua</string>
     <string name="error_trickplay_10003">Không tìm thấy ảnh xem trước</string>

@@ -97,6 +97,7 @@
     <string name="error_subtitle_10010">No matching subtitles found</string>
     <string name="error_subtitle_10011">The subtitle is already in that language</string>
     <string name="error_subtitle_10012">Subtitle translation failed</string>
+    <string name="error_subtitle_10013">Image-based subtitles cannot be translated</string>
     <string name="error_trickplay_10001">Trickplay is not enabled</string>
     <string name="error_trickplay_10002">Trickplay is not available for cloud media</string>
     <string name="error_trickplay_10003">Thumbnail sheet not found</string>

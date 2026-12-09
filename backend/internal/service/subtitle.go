@@ -17,6 +17,7 @@ import (
 	"github.com/oh-my-oops/velox/internal/repository"
 	"github.com/oh-my-oops/velox/internal/scanner"
 	"github.com/oh-my-oops/velox/pkg/ffmpegbin"
+	"github.com/oh-my-oops/velox/pkg/ffprobe"
 	subtitlepkg "github.com/oh-my-oops/velox/pkg/subtitle"
 	"github.com/oh-my-oops/velox/pkg/translate"
 )
@@ -371,18 +372,20 @@ func (s *SubtitleService) TranslateSubtitle(
 		return nil, fmt.Errorf("getting source subtitle: %w", err)
 	}
 
-	if source.Language == targetLang {
+	if normalizeSubtitleLanguage(source.Language) == normalizeSubtitleLanguage(targetLang) {
 		return nil, subtitleerr.SameLanguage()
+	}
+	if ffprobe.IsImageBasedSubtitle(source.Codec) {
+		return nil, subtitleerr.ImageBased()
 	}
 
 	// Read source file content — extract embedded subs via FFmpeg if needed
 	var content string
 	if source.FilePath != "" && !source.IsEmbedded {
-		data, readErr := os.ReadFile(source.FilePath)
-		if readErr != nil {
-			return nil, fmt.Errorf("reading subtitle file: %w", readErr)
+		content, err = readExternalAsSRT(source)
+		if err != nil {
+			return nil, err
 		}
-		content = string(data)
 	} else if source.IsEmbedded {
 		// Extract embedded subtitle to a temp SRT file
 		content, err = s.extractEmbeddedSRT(ctx, source, subtitleDir)
@@ -516,6 +519,27 @@ func (s *SubtitleService) TranslateSubtitle(
 	)
 
 	return sub, nil
+}
+
+// readExternalAsSRT returns an external subtitle file as SRT text. The
+// translator only parses SRT, so ASS, SSA and WebVTT files go through FFmpeg.
+func readExternalAsSRT(source *model.Subtitle) (string, error) {
+	switch strings.ToLower(source.Codec) {
+	case "subrip", "srt", "":
+		data, err := os.ReadFile(source.FilePath)
+		if err != nil {
+			return "", fmt.Errorf("reading subtitle file: %w", err)
+		}
+		return string(data), nil
+	}
+	out, err := exec.Command(ffmpegbin.FFmpeg(), "-v", "error",
+		"-i", source.FilePath,
+		"-c:s", "srt", "-f", "srt", "-",
+	).Output()
+	if err != nil {
+		return "", fmt.Errorf("converting %s subtitle to srt: %w", source.Codec, err)
+	}
+	return string(out), nil
 }
 
 // extractEmbeddedSRT extracts an embedded subtitle stream to an SRT file under

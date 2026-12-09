@@ -267,6 +267,7 @@ Thêm hoặc đổi mã thì thêm luôn câu en + vi ở client trong cùng tha
 | `SUBTITLE:10010` | 404 | No matching subtitles found | Không tìm thấy phụ đề phù hợp |
 | `SUBTITLE:10011` | 500 | The subtitle is already in that language | Phụ đề đã ở ngôn ngữ này |
 | `SUBTITLE:10012` | 500 | Subtitle translation failed | Không dịch được phụ đề |
+| `SUBTITLE:10013` | 422 | Image-based subtitles cannot be translated | Phụ đề dạng hình ảnh không dịch được |
 
 **TRICKPLAY**
 

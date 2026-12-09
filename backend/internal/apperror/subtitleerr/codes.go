@@ -75,3 +75,9 @@ func SameLanguage() apperror.AppError {
 func TranslationFailed() apperror.AppError {
 	return apperror.Internal("SUBTITLE:10012", "Subtitle translation failed")
 }
+
+// ImageBased — 10013 422: the subtitle is a picture (PGS, VobSub, DVB), so it
+// has no text to translate.
+func ImageBased() apperror.AppError {
+	return apperror.UnprocessableEntity("SUBTITLE:10013", "Image-based subtitles cannot be translated")
+}

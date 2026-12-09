@@ -103,6 +103,7 @@ internal val API_ERROR_TEXTS: Map<String, Int> = mapOf(
     "SUBTITLE:10010" to R.string.error_subtitle_10010,
     "SUBTITLE:10011" to R.string.error_subtitle_10011,
     "SUBTITLE:10012" to R.string.error_subtitle_10012,
+    "SUBTITLE:10013" to R.string.error_subtitle_10013,
     "TRICKPLAY:10001" to R.string.error_trickplay_10001,
     "TRICKPLAY:10002" to R.string.error_trickplay_10002,
     "TRICKPLAY:10003" to R.string.error_trickplay_10003,
