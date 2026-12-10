@@ -105,6 +105,15 @@ func TestAutoTranslateAll_PicksTextSourceAndNormalizesLanguages(t *testing.T) {
 			},
 			wantNew: 0,
 		},
+		{
+			// Like subtitle 5526 on the NAS: a RAR archive downloaded as .srt.
+			name: "a broken download is not used as the source",
+			subs: []model.Subtitle{
+				{Language: "en", Codec: "srt", StreamIndex: -1, FilePath: "rar"},
+				{Language: "eng", Codec: "subrip", StreamIndex: -1, FilePath: "srt"},
+			},
+			wantNew: 1,
+		},
 	}
 
 	for _, tt := range tests {
@@ -136,6 +145,8 @@ func TestAutoTranslateAll_PicksTextSourceAndNormalizesLanguages(t *testing.T) {
 					sub.FilePath = writeSubtitleFile(t, "movie.en.ass", validASS)
 				case "srt":
 					sub.FilePath = writeSubtitleFile(t, "movie."+sub.Language+".srt", validSRT)
+				case "rar":
+					sub.FilePath = writeSubtitleFile(t, "download.srt", "Rar!\x1a\x07\x00 not a subtitle")
 				}
 				require.NoError(t, svc.Create(ctx, &sub))
 			}

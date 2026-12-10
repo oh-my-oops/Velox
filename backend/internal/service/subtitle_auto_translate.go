@@ -91,6 +91,9 @@ func (s *SubtitleService) AutoTranslateAll(ctx context.Context) error {
 			if err != nil || len(subs) == 0 {
 				continue // If no subtitles exist at all -> skip it (can't translate logic)
 			}
+			// Skip broken downloads (an HTML page or an archive saved as .srt), as
+			// the subtitle list does.
+			subs = filterMalformedExternalSubtitles(subs)
 
 			// Find what languages exist. Codes are normalized: the scanner stores
 			// "eng"/"vie" while the setting holds "en"/"vi".
