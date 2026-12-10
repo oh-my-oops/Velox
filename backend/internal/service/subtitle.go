@@ -563,7 +563,9 @@ func (s *SubtitleService) extractEmbeddedSRT(ctx context.Context, source *model.
 		return "", fmt.Errorf("creating extract dir: %w", err)
 	}
 	extractPath := filepath.Join(extractDir, fmt.Sprintf("extracted_%d.srt", source.StreamIndex))
-	cmd := exec.Command(ffmpegbin.FFmpeg(), "-y",
+	// CommandContext: for a cloud video FFmpeg downloads the whole file, so it
+	// must stop when the caller gives up.
+	cmd := exec.CommandContext(ctx, ffmpegbin.FFmpeg(), "-y",
 		"-i", inputPath,
 		"-map", fmt.Sprintf("0:%d", source.StreamIndex),
 		"-c:s", "srt",

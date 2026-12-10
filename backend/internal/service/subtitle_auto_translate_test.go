@@ -4,7 +4,9 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/oh-my-oops/velox/internal/apperror/subtitleerr"
 	"github.com/oh-my-oops/velox/internal/model"
@@ -120,23 +122,7 @@ func TestAutoTranslateAll_PicksTextSourceAndNormalizesLanguages(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			svc, _ := setupUploadTestService(t)
 			ctx := context.Background()
-
-			_, err := svc.db.Exec(`CREATE TABLE app_settings (
-				key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '', updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)`)
-			require.NoError(t, err)
-			settings := repository.NewAppSettingsRepo(svc.db)
-			ai := fakeAIConfig(t)
-			for k, v := range map[string]string{
-				model.SettingAutoTranslateEnabled:   "true",
-				model.SettingAutoTranslateLanguages: "vi",
-				model.SettingAITranslationProvider:  string(ai.Provider),
-				model.SettingAITranslationAPIKey:    ai.APIKey,
-				model.SettingAITranslationBaseURL:   ai.BaseURL,
-				model.SettingAITranslationModel:     ai.Model,
-			} {
-				require.NoError(t, settings.Set(ctx, k, v))
-			}
-			svc.SetSettingsRepo(settings)
+			enableAutoTranslate(t, svc)
 
 			for _, sub := range tt.subs {
 				sub.MediaFileID = 500
@@ -158,4 +144,69 @@ func TestAutoTranslateAll_PicksTextSourceAndNormalizesLanguages(t *testing.T) {
 			assert.Len(t, after, len(tt.subs)+tt.wantNew)
 		})
 	}
+}
+
+// enableAutoTranslate turns the job on for Vietnamese, translating with
+// fakeAIConfig's stub.
+func enableAutoTranslate(t *testing.T, svc *SubtitleService) {
+	t.Helper()
+	ctx := context.Background()
+	_, err := svc.db.Exec(`CREATE TABLE app_settings (
+		key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '', updated_at DATETIME DEFAULT CURRENT_TIMESTAMP)`)
+	require.NoError(t, err)
+	settings := repository.NewAppSettingsRepo(svc.db)
+	ai := fakeAIConfig(t)
+	for k, v := range map[string]string{
+		model.SettingAutoTranslateEnabled:   "true",
+		model.SettingAutoTranslateLanguages: "vi",
+		model.SettingAITranslationProvider:  string(ai.Provider),
+		model.SettingAITranslationAPIKey:    ai.APIKey,
+		model.SettingAITranslationBaseURL:   ai.BaseURL,
+		model.SettingAITranslationModel:     ai.Model,
+	} {
+		require.NoError(t, settings.Set(ctx, k, v))
+	}
+	svc.SetSettingsRepo(settings)
+}
+
+// On the NAS one Fshare video took FFmpeg 44 minutes to download, past the
+// job's 30-minute limit, so the job never reached the files after it. A cloud
+// extraction now waits until the other files are done and gets its own limit,
+// after which FFmpeg is killed.
+func TestAutoTranslateAll_CloudExtractionDoesNotBlockTheJob(t *testing.T) {
+	svc, _ := setupUploadTestService(t)
+	ctx := context.Background()
+	enableAutoTranslate(t, svc)
+
+	old := autoTranslateCloudTimeout
+	autoTranslateCloudTimeout = 300 * time.Millisecond
+	t.Cleanup(func() { autoTranslateCloudTimeout = old })
+
+	// The cloud video "resolves" to a FIFO nobody writes to: FFmpeg hangs
+	// reading it, like a download that takes forever.
+	fifo := filepath.Join(t.TempDir(), "never.mkv")
+	require.NoError(t, syscall.Mkfifo(fifo, 0o644))
+	svc.SetCloudResolver(func(context.Context, int64, *model.MediaFile) (string, error) { return fifo, nil })
+
+	// The cloud file comes first (lower id), the local one after it.
+	_, err := svc.db.Exec(`INSERT INTO media_files (id, media_id, file_path) VALUES (400, 100, 'fshare://SLOWFILE')`)
+	require.NoError(t, err)
+	require.NoError(t, svc.Create(ctx, &model.Subtitle{
+		MediaFileID: 400, Language: "eng", Codec: "subrip", IsEmbedded: true, StreamIndex: 2,
+	}))
+	require.NoError(t, svc.Create(ctx, &model.Subtitle{
+		MediaFileID: 500, Language: "eng", Codec: "subrip", StreamIndex: -1,
+		FilePath: writeSubtitleFile(t, "movie.eng.srt", validSRT),
+	}))
+
+	start := time.Now()
+	require.NoError(t, svc.AutoTranslateAll(ctx))
+	assert.Less(t, time.Since(start), 10*time.Second, "FFmpeg must be killed at the limit")
+
+	local, err := svc.subtitleRepo.ListSystemByMediaFileID(ctx, 500)
+	require.NoError(t, err)
+	assert.Len(t, local, 2, "the local file is translated")
+	cloud, err := svc.subtitleRepo.ListSystemByMediaFileID(ctx, 400)
+	require.NoError(t, err)
+	assert.Len(t, cloud, 1, "the stuck cloud file is not")
 }

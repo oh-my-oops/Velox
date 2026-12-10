@@ -4,9 +4,12 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"math/rand/v2"
 	"strings"
+	"time"
 
 	"github.com/oh-my-oops/velox/internal/model"
+	"github.com/oh-my-oops/velox/internal/scanner"
 	"github.com/oh-my-oops/velox/pkg/ffprobe"
 )
 
@@ -56,6 +59,9 @@ func (s *SubtitleService) AutoTranslateAll(ctx context.Context) error {
 	offset := 0
 	count := 0
 	translatedCount := 0
+	// Translations that pull the source out of a cloud video wait until every
+	// other file is done: they download the whole video.
+	var cloudJobs []autoTranslateJob
 
 	for {
 		// Stop if context canceled
@@ -125,25 +131,16 @@ func (s *SubtitleService) AutoTranslateAll(ctx context.Context) error {
 			// Check missing targets
 			for _, target := range targetLangs {
 				target = strings.ToLower(target)
-
-				if !existingLangs[normalizeSubtitleLanguage(target)] {
-					// Missing language => Translate
-					slog.Info("auto-translate: translating missing subtitle",
-						"media_file_id", mf.ID,
-						"source_lang", sourceSub.Language,
-						"target", target,
-					)
-
-					_, err := s.translate(ctx, sourceSub.ID, target)
-					if err != nil {
-						slog.Warn("auto-translate: failed to translate",
-							"subtitle_id", sourceSub.ID,
-							"target", target,
-							"error", err,
-						)
-					} else {
-						translatedCount++
-					}
+				if existingLangs[normalizeSubtitleLanguage(target)] {
+					continue
+				}
+				job := autoTranslateJob{mediaFileID: mf.ID, source: *sourceSub, target: target}
+				if sourceSub.IsEmbedded && scanner.IsCloudPath(mf.FilePath) {
+					cloudJobs = append(cloudJobs, job)
+					continue
+				}
+				if s.runAutoTranslateJob(ctx, job) {
+					translatedCount++
 				}
 			}
 		}
@@ -151,6 +148,51 @@ func (s *SubtitleService) AutoTranslateAll(ctx context.Context) error {
 		offset += limit
 	}
 
-	slog.Info("subtitle auto-translation finished", "scanned_files", count, "translated_subs", translatedCount)
+	// Each cloud job gets a time limit and a random turn, so a video too big to
+	// download in time stops (FFmpeg is killed) without keeping the others from
+	// their turn on later runs.
+	rand.Shuffle(len(cloudJobs), func(i, j int) { cloudJobs[i], cloudJobs[j] = cloudJobs[j], cloudJobs[i] })
+	for _, job := range cloudJobs {
+		if ctx.Err() != nil {
+			break
+		}
+		jobCtx, cancel := context.WithTimeout(ctx, autoTranslateCloudTimeout)
+		if s.runAutoTranslateJob(jobCtx, job) {
+			translatedCount++
+		}
+		cancel()
+	}
+
+	slog.Info("subtitle auto-translation finished", "scanned_files", count,
+		"translated_subs", translatedCount, "cloud_jobs", len(cloudJobs))
 	return nil
+}
+
+// autoTranslateCloudTimeout bounds one translation whose source is embedded in
+// a cloud video: FFmpeg has to download the whole video to pull the subtitle out.
+var autoTranslateCloudTimeout = 10 * time.Minute
+
+type autoTranslateJob struct {
+	mediaFileID int64
+	source      model.Subtitle
+	target      string
+}
+
+// runAutoTranslateJob translates job.source into job.target and reports
+// whether it worked.
+func (s *SubtitleService) runAutoTranslateJob(ctx context.Context, job autoTranslateJob) bool {
+	slog.Info("auto-translate: translating missing subtitle",
+		"media_file_id", job.mediaFileID,
+		"source_lang", job.source.Language,
+		"target", job.target,
+	)
+	if _, err := s.translate(ctx, job.source.ID, job.target); err != nil {
+		slog.Warn("auto-translate: failed to translate",
+			"subtitle_id", job.source.ID,
+			"target", job.target,
+			"error", err,
+		)
+		return false
+	}
+	return true
 }
