@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.4.2 [2026-12-10]
+
+Server fix release: automatic subtitle translation, as found on a real server after v0.4.1. Nothing changed in the apps (the Android update is optional).
+
+### Fixed
+
+- Automatic subtitle translation got stuck on cloud (Fshare) videos whose only text subtitle is inside the video. Pulling it out means downloading the whole video; one took 44 minutes, past the job's 30-minute limit, so the translation failed, the job stopped about a sixth of the way through the library, and every run downloaded the same video again. Those videos now wait until every other file is done, take turns in random order, and each stops after 10 minutes.
+- Automatic subtitle translation skips broken subtitle downloads (a web page or an archive saved as `.srt`), as the subtitle list already does.
+- `.ass` subtitle files found next to a video (stored without a format) are now converted before translating too.
+
+### Notes
+
+- Update the server: the fix is on the server side.
+
 ## v0.4.1 [2026-12-10]
 
 Server fix release: automatic subtitle translation works again. Optional Android update (the app only gets one new error message).
