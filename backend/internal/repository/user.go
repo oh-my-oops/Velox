@@ -141,6 +141,34 @@ func (r *UserRepo) UpdatePassword(ctx context.Context, userID int64, hash string
 	return nil
 }
 
+// GetSubsonicPassword returns the user's password sealed for Subsonic
+// clients, "" when none is stored yet.
+func (r *UserRepo) GetSubsonicPassword(ctx context.Context, userID int64) (string, error) {
+	var sealed string
+	err := r.db.QueryRowContext(ctx, "SELECT subsonic_password FROM users WHERE id = ?", userID).Scan(&sealed)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	if err != nil {
+		return "", fmt.Errorf("get subsonic password for user %d: %w", userID, err)
+	}
+	return sealed, nil
+}
+
+// SetSubsonicPassword stores the user's password sealed for Subsonic clients
+// ("" forgets it).
+func (r *UserRepo) SetSubsonicPassword(ctx context.Context, userID int64, sealed string) error {
+	res, err := r.db.ExecContext(ctx, "UPDATE users SET subsonic_password = ? WHERE id = ?", sealed, userID)
+	if err != nil {
+		return fmt.Errorf("set subsonic password for user %d: %w", userID, err)
+	}
+	n, _ := res.RowsAffected()
+	if n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 // Delete removes a user
 func (r *UserRepo) Delete(ctx context.Context, id int64) error {
 	res, err := r.db.ExecContext(ctx, "DELETE FROM users WHERE id = ?", id)

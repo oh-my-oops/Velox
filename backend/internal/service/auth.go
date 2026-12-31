@@ -30,6 +30,16 @@ type AuthService struct {
 	// userDataCleanup runs just before a user record is deleted, while their
 	// rows are still present. Optional; see SetUserDataCleanup.
 	userDataCleanup func(context.Context, int64) error
+
+	// subsonicBox seals the password Subsonic clients sign in with. Optional;
+	// see SetSubsonicBox.
+	subsonicBox *auth.SecretBox
+}
+
+// SetSubsonicBox makes the service keep each user's password, sealed, for
+// Subsonic clients: on sign in, user creation and password change.
+func (s *AuthService) SetSubsonicBox(box *auth.SecretBox) {
+	s.subsonicBox = box
 }
 
 // SetUserDataCleanup registers a callback invoked immediately before a user is
@@ -113,6 +123,7 @@ func (s *AuthService) CreateUser(ctx context.Context, username, password, displa
 	if err := s.userRepo.Create(ctx, user); err != nil {
 		return nil, fmt.Errorf("creating user: %w", err)
 	}
+	s.rememberSubsonicPassword(ctx, user.ID, password)
 
 	// Grant access to all existing libraries
 	if err := s.userRepo.GrantAllLibraries(ctx, user.ID); err != nil {
@@ -137,6 +148,7 @@ func (s *AuthService) Login(ctx context.Context, username, password, deviceName,
 	if !auth.CheckPassword(user.PasswordHash, password) {
 		return nil, nil, autherr.InvalidCredentials()
 	}
+	s.rememberSubsonicPassword(ctx, user.ID, password)
 
 	// Generate tokens
 	tokens, err := s.createSession(ctx, user.ID, user.IsAdmin, deviceName, ipAddress, userAgent)
@@ -337,6 +349,18 @@ func (s *AuthService) ResetPassword(ctx context.Context, userID int64, newPass s
 			return ErrNotFound
 		}
 		return fmt.Errorf("updating password: %w", err)
+	}
+	// The old password must stop working for Subsonic clients too; without a
+	// box (the reset-password command) they wait for the next sign in.
+	sealed := ""
+	if s.subsonicBox != nil {
+		var sealErr error
+		if sealed, sealErr = s.subsonicBox.Seal(newPass); sealErr != nil {
+			return fmt.Errorf("sealing subsonic password: %w", sealErr)
+		}
+	}
+	if err := s.userRepo.WithTx(tx).SetSubsonicPassword(ctx, userID, sealed); err != nil {
+		return fmt.Errorf("updating subsonic password: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, "DELETE FROM refresh_tokens WHERE user_id = ?", userID); err != nil {
 		return fmt.Errorf("deleting refresh tokens: %w", err)

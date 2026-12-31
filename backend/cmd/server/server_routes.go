@@ -31,6 +31,8 @@ var authSkipPaths = []string{
 	// channel URLs; proxy URLs are HMAC-signed with short expiry.
 	"/api/livetv/stream/*",
 	"/api/livetv/proxy",
+	// Subsonic API: the handler checks the Subsonic credentials itself.
+	"/rest/*",
 }
 
 func (app *serverApp) newHTTPServer() *http.Server {
@@ -87,6 +89,7 @@ func (app *serverApp) newMux() *http.ServeMux {
 	app.registerDownloadRoutes(mux)
 	app.registerLiveTVRoutes(mux)
 	app.handlers.music.RegisterRoutes(mux, app.visible)
+	mux.Handle("/rest/", app.handlers.subsonic)
 
 	return mux
 }

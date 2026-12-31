@@ -30,7 +30,8 @@ func setupAuthTestDB(t *testing.T) (*sql.DB, *AuthService) {
 			is_admin      INTEGER DEFAULT 0,
 			avatar_path   TEXT DEFAULT '',
 			created_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
-			updated_at    DATETIME DEFAULT CURRENT_TIMESTAMP
+			updated_at    DATETIME DEFAULT CURRENT_TIMESTAMP,
+			subsonic_password TEXT NOT NULL DEFAULT ''
 		);
 
 		CREATE TABLE user_library_access (

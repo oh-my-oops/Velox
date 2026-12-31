@@ -143,3 +143,10 @@ type LyricsLine struct {
 	Time float64 `json:"time"` // seconds from track start; 0 when not synced
 	Text string  `json:"text"`
 }
+
+// MusicGenre is a track genre with how many tracks and albums carry it.
+type MusicGenre struct {
+	Name       string
+	TrackCount int
+	AlbumCount int
+}

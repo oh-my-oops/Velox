@@ -37,6 +37,14 @@ var audioContentTypes = map[string]string{
 	".tta":  "audio/x-tta",
 }
 
+// AudioContentType is the MIME type of an audio file, from its extension.
+func AudioContentType(path string) string {
+	if ct := audioContentTypes[strings.ToLower(filepath.Ext(path))]; ct != "" {
+		return ct
+	}
+	return "application/octet-stream"
+}
+
 // StreamFile returns the path and content type to serve for a track: the
 // original file, or for format "flac" a cached FLAC copy for clients that
 // can't decode the original (ALAC in Chrome, APE, WavPack, DSD…). Both are
@@ -52,11 +60,7 @@ func (s *MusicService) StreamFile(ctx context.Context, id int64, format string) 
 
 	switch format {
 	case "":
-		ct := audioContentTypes[strings.ToLower(filepath.Ext(t.FilePath))]
-		if ct == "" {
-			ct = "application/octet-stream"
-		}
-		return t.FilePath, ct, nil
+		return t.FilePath, AudioContentType(t.FilePath), nil
 	case "flac":
 		path, err := s.flacCopy(t)
 		return path, "audio/flac", err

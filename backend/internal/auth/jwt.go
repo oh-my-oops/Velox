@@ -45,7 +45,12 @@ func NewJWTManager(secret []byte) *JWTManager {
 
 // LoadOrCreateSecret loads JWT secret from file or creates a new one
 func LoadOrCreateSecret(dataDir string) ([]byte, error) {
-	secretPath := filepath.Join(dataDir, ".jwt_secret")
+	return loadOrCreateKey(dataDir, ".jwt_secret")
+}
+
+// loadOrCreateKey loads a 32-byte key from <dataDir>/<name>, or creates it.
+func loadOrCreateKey(dataDir, name string) ([]byte, error) {
+	secretPath := filepath.Join(dataDir, name)
 
 	// Try to load existing secret
 	if data, err := os.ReadFile(secretPath); err == nil {
@@ -59,7 +64,7 @@ func LoadOrCreateSecret(dataDir string) ([]byte, error) {
 	// Generate new secret
 	secret := make([]byte, 32)
 	if _, err := rand.Read(secret); err != nil {
-		return nil, fmt.Errorf("generating JWT secret: %w", err)
+		return nil, fmt.Errorf("generating %s: %w", name, err)
 	}
 
 	// Save to file
@@ -67,7 +72,7 @@ func LoadOrCreateSecret(dataDir string) ([]byte, error) {
 		return nil, fmt.Errorf("creating data dir: %w", err)
 	}
 	if err := os.WriteFile(secretPath, secret, 0600); err != nil {
-		return nil, fmt.Errorf("saving JWT secret: %w", err)
+		return nil, fmt.Errorf("saving %s: %w", name, err)
 	}
 
 	return secret, nil

@@ -366,6 +366,12 @@ func All() []Migration {
 			Up:      up060,
 			Down:    down060,
 		},
+		{
+			Version: 61,
+			Name:    "subsonic",
+			Up:      up061,
+			Down:    down061,
+		},
 	}
 }
 

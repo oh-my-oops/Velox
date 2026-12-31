@@ -66,6 +66,7 @@ Notable tests:
 - `cmd/server/library_access_test.go`: per-user library access over HTTP, on about 40 routes.
 - `internal/apperror/error_test.go`, `internal/handler/respond_test.go`, `internal/middleware/auth_test.go`: the response envelope, error codes, pagination block and middleware errors. Each handler's `*_test.go` checks its module's `errorCode`s.
 - `internal/database/migrate/migrate_test.go`: the real migrations.
+- `internal/handler/subsonic_test.go`: the Subsonic API (`/rest/`): token and password sign in, XML and JSON shape, library access, stream with Range, cover art, favorites, playlists, lyrics.
 
 ## Web
 
@@ -217,4 +218,5 @@ These have no scenario. Check them by hand when you change them:
 - **macOS and Windows desktop builds:** they are built and checked by hand. Music downloads and the per-output Audio Lab (CoreAudio, MMDevice) have only been checked on Linux.
 - **Desktop confirm dialogs:** the dialog plugin shows them natively, out of the driver's reach; D13 answers "yes" in the page instead.
 - **Google TV update notice:** it shows only when the server's latest version (from GitHub's latest release) is newer than the app, so a test build can't trigger it.
+- **Subsonic clients:** the API is tested in Go, but real apps (Mochy's Navidrome module, Symfonium…) are checked by hand against the NAS.
 - **Other features:** Live TV, subtitles (search, download, upload), the fallback to HLS when direct play fails, Chromecast and cloud storage libraries.

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/oh-my-oops/velox/internal/auth"
@@ -164,6 +165,7 @@ type serverHandlers struct {
 	storageProvider *handler.StorageProviderHandler
 	liveTV          *handler.LiveTVHandler
 	music           *handler.MusicHandler
+	subsonic        *handler.SubsonicHandler
 }
 
 func newServerApp(cfg *config.Config) (*serverApp, error) {
@@ -377,6 +379,11 @@ func (app *serverApp) initServices() error {
 	app.services.streamManager = transcoder.NewManager(outDir, app.hwAccel, app.cfg.EnableHwTonemap)
 
 	app.services.auth = service.NewAuthService(repos.user, repos.refreshToken, repos.session, app.jwtManager, app.db)
+	subsonicBox, err := auth.LoadOrCreateSecretBox(app.cfg.DataDir)
+	if err != nil {
+		return fmt.Errorf("initialize subsonic key: %w", err)
+	}
+	app.services.auth.SetSubsonicBox(subsonicBox)
 	app.services.userData = service.NewUserDataService(repos.userData)
 	app.services.subtitle = service.NewSubtitleService(app.db, repos.subtitle, repos.mediaFile, repos.media, repos.genre)
 	app.services.subtitle.SetSettingsRepo(repos.appSettings)
@@ -553,6 +560,8 @@ func (app *serverApp) initHandlers() {
 		app.cfg.Cloud.SecretKey,
 	)
 	app.handlers.music = handler.NewMusicHandler(services.music, services.musicPlaylist, app.apiKeyStore)
+	app.handlers.subsonic = handler.NewSubsonicHandler(services.auth, services.music, services.musicPlaylist,
+		storage.NewImageStorage(app.cfg.DataDir), app.repos.user.CanSee, services.library, strings.TrimPrefix(version, "velox v"))
 	app.handlers.liveTV = handler.NewLiveTVHandler(app.repos.liveTV, services.liveTV, services.auth, app.cfg.Cloud.SecretKey)
 
 	app.handlers.auth.SetActivityService(services.activity)

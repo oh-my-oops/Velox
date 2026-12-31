@@ -203,6 +203,20 @@ server {
         client_max_body_size 0;
     }
 
+    # Subsonic API (music apps) → backend, streams included
+    location /rest/ {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_buffering off;
+        proxy_request_buffering off;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+
     # SPA fallback — all non-file routes → index.html
     location / {
         try_files $uri $uri/ /index.html;

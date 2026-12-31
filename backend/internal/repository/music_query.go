@@ -18,7 +18,12 @@ type MusicAlbumFilter struct {
 	ArtistID     int64
 	Search       string
 	Quality      string // "" | lossless | hires: albums with at least one such track
-	Sort         string // title | artist | year | added
+	Genre        string
+	FromYear     int // with ToYear: albums of these years (either order)
+	ToYear       int
+	StarredBy    int64  // non-zero: only this user's favorites
+	PlayedBy     int64  // non-zero: only albums this user played, for sort recent / most_played
+	Sort         string // title | artist | year | year_asc | added | random | recent | most_played (need PlayedBy)
 	Limit        int
 	Offset       int
 }
@@ -27,6 +32,7 @@ type MusicArtistFilter struct {
 	LibraryID    int64
 	AccessUserID int64 // non-zero: only the libraries this user may see
 	Search       string
+	StarredBy    int64  // non-zero: only this user's favorites
 	Sort         string // name | added
 	Limit        int
 	Offset       int
@@ -39,6 +45,10 @@ type MusicTrackFilter struct {
 	ArtistID     int64 // matches the track artist or the album artist
 	Search       string
 	Quality      string // "" | lossless | hires
+	Genre        string
+	FromYear     int // with ToYear: tracks of these years (either order)
+	ToYear       int
+	StarredBy    int64  // non-zero: only this user's favorites
 	PlayedBy     int64  // non-zero: only tracks this user played, with PlayCount and LastPlayedAt
 	Sort         string // title | artist | album | added | random | recent | most_played (need PlayedBy)
 	Limit        int
@@ -148,6 +158,22 @@ func (f MusicAlbumFilter) where() (string, []any) {
 	if cond := qualityCond("q", f.Quality); cond != "" {
 		where = append(where, "EXISTS (SELECT 1 FROM music_tracks q WHERE q.album_id = al.id AND "+cond+")")
 	}
+	if f.Genre != "" {
+		where = append(where, "al.genre = ? COLLATE NOCASE")
+		args = append(args, f.Genre)
+	}
+	if f.FromYear > 0 || f.ToYear > 0 {
+		where = append(where, "al.year BETWEEN ? AND ?")
+		args = append(args, min(f.FromYear, f.ToYear), max(f.FromYear, f.ToYear))
+	}
+	if f.StarredBy > 0 {
+		where = append(where, starredCond("album", "al.id"))
+		args = append(args, f.StarredBy)
+	}
+	if f.PlayedBy > 0 {
+		where = append(where, "EXISTS (SELECT 1 FROM music_plays p JOIN music_tracks pt ON pt.id = p.track_id WHERE p.user_id = ? AND pt.album_id = al.id)")
+		args = append(args, f.PlayedBy)
+	}
 	return whereClause(where), args
 }
 
@@ -160,8 +186,23 @@ func (r *MusicRepo) ListAlbums(ctx context.Context, f MusicAlbumFilter) ([]model
 		order = "ar.name COLLATE NOCASE, al.year, al.title COLLATE NOCASE"
 	case "year":
 		order = "al.year DESC, al.title COLLATE NOCASE"
+	case "year_asc":
+		order = "al.year, al.title COLLATE NOCASE"
 	case "added":
 		order = "al.created_at DESC, al.id DESC"
+	case "random":
+		order = "RANDOM()"
+	case "recent", "most_played":
+		if f.PlayedBy > 0 {
+			agg := "MAX(p.played_at)"
+			if f.Sort == "most_played" {
+				agg = "COUNT(*)"
+			}
+			order = "(SELECT " + agg + " FROM music_plays p JOIN music_tracks pt ON pt.id = p.track_id WHERE p.user_id = ? AND pt.album_id = al.id) DESC, al.id DESC"
+			args = append(args, f.PlayedBy)
+			break
+		}
+		order = "al.title COLLATE NOCASE"
 	default:
 		order = "al.title COLLATE NOCASE"
 	}
@@ -248,6 +289,10 @@ func (f MusicArtistFilter) where() (string, []any) {
 		where = append(where, cond)
 		args = append(args, condArgs...)
 	}
+	if f.StarredBy > 0 {
+		where = append(where, starredCond("artist", "ar.id"))
+		args = append(args, f.StarredBy)
+	}
 	return whereClause(where), args
 }
 
@@ -329,6 +374,18 @@ func (f MusicTrackFilter) where() (string, []any) {
 	}
 	if cond := qualityCond("t", f.Quality); cond != "" {
 		where = append(where, cond)
+	}
+	if f.Genre != "" {
+		where = append(where, "t.genre = ? COLLATE NOCASE")
+		args = append(args, f.Genre)
+	}
+	if f.FromYear > 0 || f.ToYear > 0 {
+		where = append(where, "t.year BETWEEN ? AND ?")
+		args = append(args, min(f.FromYear, f.ToYear), max(f.FromYear, f.ToYear))
+	}
+	if f.StarredBy > 0 {
+		where = append(where, starredCond("track", "t.id"))
+		args = append(args, f.StarredBy)
 	}
 	return whereClause(where), args
 }
@@ -498,6 +555,12 @@ func qualityCond(alias, quality string) string {
 		return fmt.Sprintf("(%[2]s AND (%[1]s.bit_depth >= 24 OR %[1]s.sample_rate > 48000))", alias, lossless)
 	}
 	return ""
+}
+
+// starredCond matches the items of kind itemType (column id) that a user
+// starred. It takes the user ID as its argument.
+func starredCond(itemType, id string) string {
+	return "EXISTS (SELECT 1 FROM music_favorites f WHERE f.user_id = ? AND f.item_type = '" + itemType + "' AND f.item_id = " + id + ")"
 }
 
 func whereClause(conds []string) string {
