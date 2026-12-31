@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Text
 import com.velox.app.domain.model.ContinueWatchingItem
@@ -146,6 +147,15 @@ private fun <T> TvCarouselSection(
     onItemClick: (T) -> Unit,
     isLandscape: Boolean = true
 ) {
+    val rowState = rememberLazyListState()
+    // The reload can move the card out of the part of the row on screen (the one just watched goes
+    // first), and a card that isn't composed can't take the focus: bring it in first.
+    LaunchedEffect(focusCard, items) {
+        val index = items.indexOfFirst { "$title/${itemKey(it)}" == focusCard }
+        if (index >= 0 && rowState.layoutInfo.visibleItemsInfo.none { it.index == index }) {
+            rowState.scrollToItem(index)
+        }
+    }
     Column(modifier = Modifier.padding(bottom = 24.dp)) {
         Text(
             text = title,
@@ -155,6 +165,7 @@ private fun <T> TvCarouselSection(
             modifier = Modifier.padding(start = 32.dp, bottom = 8.dp)
         )
         LazyRow(
+            state = rowState,
             contentPadding = PaddingValues(horizontal = 24.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {

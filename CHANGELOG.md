@@ -17,6 +17,7 @@ Highlights: music apps that speak Subsonic can play your Velox library, Dolby mo
   - Movies with Dolby sound (AC3, E-AC3) played without sound on phones and tablets that have no Dolby decoder. The app now tells the server what the device can really play, and the server converts the rest.
   - The keyboard covered the username and password fields on the sign-in screen.
   - The number on the notification bell was off centre.
+  - Google TV: after playing a movie from further along Continue Watching, the focus jumped to the menu on the left. It now goes back to that movie.
 - **Subtitles:**
   - Downloading from OpenSubtitles failed every time.
   - Searching OpenSubtitles found nothing for cloud videos with a meaningless file name. It now searches by the movie's IMDb/TMDb id first.
