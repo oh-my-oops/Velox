@@ -5,15 +5,19 @@ import android.content.Intent
 import android.net.Uri
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioCapabilities
 import androidx.media3.exoplayer.hls.HlsManifest
+import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.velox.app.domain.repository.MediaRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -140,6 +144,33 @@ class PlaybackManager @Inject constructor(
                     .build()
                 playerInternal = this
             }
+    }
+
+    /**
+     * The audio codecs this device can play, for the server to choose between the original file and
+     * AAC. Many phones have no Dolby decoder, and ExoPlayer then plays the picture without sound. A
+     * TV may also pass Dolby on to its speakers or receiver undecoded.
+     */
+    fun playableAudioCodecs(): List<String> {
+        val attributes = ensurePlayer().audioAttributes
+        val output = AudioCapabilities.getCapabilities(context, attributes, null)
+        val dolby = mapOf("ac3" to MimeTypes.AUDIO_AC3, "eac3" to MimeTypes.AUDIO_E_AC3)
+            .filterValues { mimeType ->
+                val format = Format.Builder()
+                    .setSampleMimeType(mimeType)
+                    .setChannelCount(6)
+                    .setSampleRate(48_000)
+                    .build()
+                output.isPassthroughPlaybackSupported(format, attributes) || hasDecoder(mimeType)
+            }
+        return listOf("aac", "opus", "mp3", "flac") + dolby.keys
+    }
+
+    private fun hasDecoder(mimeType: String): Boolean = try {
+        MediaCodecUtil.getDecoderInfos(mimeType, false, false).isNotEmpty()
+    } catch (e: MediaCodecUtil.DecoderQueryException) {
+        Timber.w(e, "Listing decoders for %s failed", mimeType)
+        false
     }
 
     fun buildSessionPlayer(): Player {

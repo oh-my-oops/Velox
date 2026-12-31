@@ -430,7 +430,7 @@ class PlayerViewModel @Inject constructor(
             val currentMaxQuality = _uiState.value.maxQuality
             val request = com.velox.app.domain.model.PlaybackInfoParams(
                 videoCodecs = supportedVideoCodecs,
-                audioCodecs = listOf("aac", "opus", "mp3", "flac", "ac3", "eac3"),
+                audioCodecs = playbackManager.playableAudioCodecs(),
                 containers = listOf("mp4", "mkv", "webm", "ts"),
                 maxHeight = if (currentMaxQuality > 0) currentMaxQuality else null
             )
@@ -839,6 +839,13 @@ class PlayerViewModel @Inject constructor(
         _player?.let { player ->
             val track = _uiState.value.playbackInfo?.audioTracks?.getOrNull(trackIndex)
             if (track != null) {
+                // The device can't decode this track: the server converts it.
+                if (currentPlaybackSource == "direct" && track.codec in setOf("ac3", "eac3", "dts", "truehd") &&
+                    track.codec !in playbackManager.playableAudioCodecs()
+                ) {
+                    currentPlaybackSource = "hls"
+                    fallbackOrder = emptyList()
+                }
                 if (currentPlaybackSource == "hls") {
                     val info = _uiState.value.playbackInfo
                     val url = info?.hlsUrl
