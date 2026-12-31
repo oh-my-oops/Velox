@@ -201,6 +201,8 @@ func (c *Client) Download(ctx context.Context, fileID string) ([]byte, string, e
 	req.Header.Set("Api-Key", c.apiKey)
 	req.Header.Set("Authorization", "Bearer "+c.token)
 	req.Header.Set("Content-Type", "application/json")
+	// Without Accept, /download answers with a 503 HTML page.
+	req.Header.Set("Accept", "application/json")
 	req.Header.Set("User-Agent", userAgent)
 
 	resp, err := c.http.Do(req)
@@ -232,6 +234,10 @@ func (c *Client) Download(ctx context.Context, fileID string) ([]byte, string, e
 		return nil, "", fmt.Errorf("fetching subtitle file: %w", err)
 	}
 	defer fileResp.Body.Close()
+
+	if fileResp.StatusCode != http.StatusOK {
+		return nil, "", fmt.Errorf("fetching subtitle file (%d)", fileResp.StatusCode)
+	}
 
 	data, err := io.ReadAll(fileResp.Body)
 	if err != nil {
