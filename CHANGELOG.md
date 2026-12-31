@@ -1,5 +1,34 @@
 # Changelog
 
+## v0.4.3 [2026-12-31]
+
+Highlights: music apps that speak Subsonic can play your Velox library, Dolby movies have sound on Android devices without a Dolby decoder, and OpenSubtitles downloads work again. Optional Android update.
+
+### Added
+
+- **Subsonic API for music apps** (Mochy, Symfonium, Feishin…): browse, search, play, playlists, favorites, lyrics and cover art, signed in with your Velox account. Each user sees only the libraries they have access to.
+  - Server address in the app: your Velox address, the same one you open in the browser.
+  - Accounts created before this version must sign in to Velox once before a Subsonic app accepts them.
+  - Not included: the folder-based browsing of old Subsonic clients, and converting songs to another format or bitrate.
+
+### Fixed
+
+- **Android:**
+  - Movies with Dolby sound (AC3, E-AC3) played without sound on phones and tablets that have no Dolby decoder. The app now tells the server what the device can really play, and the server converts the rest.
+  - The keyboard covered the username and password fields on the sign-in screen.
+  - The number on the notification bell was off centre.
+- **Subtitles:**
+  - Downloading from OpenSubtitles failed every time.
+  - Searching OpenSubtitles found nothing for cloud videos with a meaningless file name. It now searches by the movie's IMDb/TMDb id first.
+  - A subtitle inside a cloud video could show up empty or cut short when it was opened while still being extracted, and stayed that way.
+- **Music search:** typing the title and the artist together (like "Yêu 5 Rhymastic") now finds the song.
+- **Scheduled tasks:** an interval changed right after the server started could go back to the default.
+
+### Notes
+
+- Update the server for Subsonic, subtitles and music search; update the Android app for the Android fixes. Nothing changed in the desktop apps.
+- Subsonic apps need your password in a form the server can read, so it is also stored encrypted in the database. The key is `.subsonic_key` in the data folder: keep it private, and include it when you back up or move the server.
+
 ## v0.4.2 [2026-12-10]
 
 Server fix release: automatic subtitle translation, as found on a real server after v0.4.1. Nothing changed in the apps (the Android update is optional).
