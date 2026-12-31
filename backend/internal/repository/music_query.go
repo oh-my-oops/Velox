@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/oh-my-oops/velox/internal/model"
 )
@@ -139,8 +141,9 @@ func (f MusicAlbumFilter) where() (string, []any) {
 		args = append(args, f.ArtistID)
 	}
 	if f.Search != "" {
-		where = append(where, "(al.title LIKE '%' || ? || '%' OR ar.name LIKE '%' || ? || '%')")
-		args = append(args, f.Search, f.Search)
+		cond, condArgs := searchCond(f.Search, "al.title", "ar.name")
+		where = append(where, cond)
+		args = append(args, condArgs...)
 	}
 	if cond := qualityCond("q", f.Quality); cond != "" {
 		where = append(where, "EXISTS (SELECT 1 FROM music_tracks q WHERE q.album_id = al.id AND "+cond+")")
@@ -241,8 +244,9 @@ func (f MusicArtistFilter) where() (string, []any) {
 		args = append(args, f.AccessUserID)
 	}
 	if f.Search != "" {
-		where = append(where, "ar.name LIKE '%' || ? || '%'")
-		args = append(args, f.Search)
+		cond, condArgs := searchCond(f.Search, "ar.name")
+		where = append(where, cond)
+		args = append(args, condArgs...)
 	}
 	return whereClause(where), args
 }
@@ -319,8 +323,9 @@ func (f MusicTrackFilter) where() (string, []any) {
 		args = append(args, f.ArtistID, f.ArtistID)
 	}
 	if f.Search != "" {
-		where = append(where, "(t.title LIKE '%' || ? || '%' OR t.artist_name LIKE '%' || ? || '%' OR al.title LIKE '%' || ? || '%')")
-		args = append(args, f.Search, f.Search, f.Search)
+		cond, condArgs := searchCond(f.Search, "t.title", "t.artist_name", "al.title")
+		where = append(where, cond)
+		args = append(args, condArgs...)
 	}
 	if cond := qualityCond("t", f.Quality); cond != "" {
 		where = append(where, cond)
@@ -444,6 +449,39 @@ func (r *MusicRepo) CountTracks(ctx context.Context, accessUserID int64, ids []i
 		return 0, fmt.Errorf("count music tracks: %w", err)
 	}
 	return n, nil
+}
+
+// searchCond is the condition, and its arguments, that one of columns holds
+// query, or that each of its words is in some column: clients search
+// "title artist" as one text. A one-letter word must start a word there, or
+// the B of "Artist B" would be found in "Album".
+func searchCond(query string, columns ...string) (string, []any) {
+	var args []any
+	anyColumn := func(pattern string) string {
+		var matches []string
+		for _, column := range columns {
+			matches = append(matches, "' ' || "+column+" LIKE ?")
+			args = append(args, pattern)
+		}
+		return "(" + strings.Join(matches, " OR ") + ")"
+	}
+
+	phrase := anyColumn("%" + query + "%")
+	var words []string
+	for _, word := range strings.Fields(query) {
+		word = strings.TrimFunc(word, func(r rune) bool { return unicode.IsPunct(r) || unicode.IsSymbol(r) })
+		switch utf8.RuneCountInString(word) {
+		case 0:
+		case 1:
+			words = append(words, anyColumn("% "+word+"%"))
+		default:
+			words = append(words, anyColumn("%"+word+"%"))
+		}
+	}
+	if len(words) == 0 {
+		return phrase, args
+	}
+	return "(" + phrase + " OR (" + strings.Join(words, " AND ") + "))", args
 }
 
 // qualityCond is the condition a track (as alias) meets for a quality

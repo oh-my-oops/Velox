@@ -280,7 +280,7 @@ func TestMusicRepo_CountsMatchLists(t *testing.T) {
 	require.NoError(t, err)
 	addTrack(t, repo, model.MusicTrack{LibraryID: libID, AlbumID: albumX, ArtistID: &artistA, Title: "One", FilePath: "/music/x/1.flac"})
 	addTrack(t, repo, model.MusicTrack{LibraryID: libID, AlbumID: albumX, ArtistID: &artistA, Title: "Two", FilePath: "/music/x/2.flac"})
-	addTrack(t, repo, model.MusicTrack{LibraryID: libID, AlbumID: albumY, ArtistID: &artistA, Title: "Guest", FilePath: "/music/y/1.flac"})
+	addTrack(t, repo, model.MusicTrack{LibraryID: libID, AlbumID: albumY, ArtistID: &artistA, ArtistName: "Artist A", Title: "Guest", FilePath: "/music/y/1.flac"})
 
 	t.Run("albums", func(t *testing.T) {
 		tests := []struct {
@@ -291,6 +291,7 @@ func TestMusicRepo_CountsMatchLists(t *testing.T) {
 			{"all", repository.MusicAlbumFilter{}, 2},
 			{"artist", repository.MusicAlbumFilter{ArtistID: artistB}, 1},
 			{"search artist name", repository.MusicAlbumFilter{Search: "Artist B"}, 1},
+			{"search title and artist", repository.MusicAlbumFilter{Search: "Album Y Artist B"}, 1},
 			{"visible library", repository.MusicAlbumFilter{AccessUserID: 1}, 2},
 			{"hidden library", repository.MusicAlbumFilter{AccessUserID: 2}, 0},
 		}
@@ -317,6 +318,7 @@ func TestMusicRepo_CountsMatchLists(t *testing.T) {
 			{"all", repository.MusicArtistFilter{}, 2},
 			{"library", repository.MusicArtistFilter{LibraryID: libID}, 2},
 			{"search", repository.MusicArtistFilter{Search: "B"}, 1},
+			{"search needs every word", repository.MusicArtistFilter{Search: "Guest Artist B"}, 0},
 			{"hidden library", repository.MusicArtistFilter{AccessUserID: 2}, 0},
 		}
 		for _, tt := range tests {
@@ -343,6 +345,10 @@ func TestMusicRepo_CountsMatchLists(t *testing.T) {
 			{"album", repository.MusicTrackFilter{AlbumID: albumX}, 2},
 			{"album artist", repository.MusicTrackFilter{ArtistID: artistB}, 1},
 			{"search album title", repository.MusicTrackFilter{Search: "Album Y"}, 1},
+			{"search title and artist", repository.MusicTrackFilter{Search: "guest Artist A"}, 1},
+			{"search with separators", repository.MusicTrackFilter{Search: "Guest - Artist A, Album Y"}, 1},
+			{"search needs every word", repository.MusicTrackFilter{Search: "Guest Nobody"}, 0},
+			{"search punctuation only", repository.MusicTrackFilter{Search: "!!!"}, 0},
 			{"hidden library", repository.MusicTrackFilter{AccessUserID: 2}, 0},
 		}
 		for _, tt := range tests {
