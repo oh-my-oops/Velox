@@ -7,9 +7,15 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"sync"
 
 	"github.com/oh-my-oops/velox/pkg/ffmpegbin"
 )
+
+// extractLocks holds one mutex per output path, so a request that arrives
+// while FFmpeg is still writing that file waits for it instead of starting a
+// second FFmpeg. Reading a cloud file to its end can take minutes.
+var extractLocks sync.Map
 
 // ExtractSubtitle extracts an embedded subtitle stream from a video file and
 // writes it as a WebVTT file. Results are cached on disk: if the output file
@@ -30,10 +36,20 @@ func ExtractSubtitle(videoPath string, streamIndex int, outputDir string) (strin
 
 	outputPath := filepath.Join(outputDir, strconv.Itoa(streamIndex)+".vtt")
 
-	// Cache hit: skip FFmpeg if file already exists.
-	if _, err := os.Stat(outputPath); err == nil {
+	v, _ := extractLocks.LoadOrStore(outputPath, &sync.Mutex{})
+	mu, _ := v.(*sync.Mutex)
+	mu.Lock()
+	defer mu.Unlock()
+
+	// Cache hit: skip FFmpeg if the file already exists. A valid WebVTT file
+	// is never empty; an empty one was left by an interrupted run.
+	if info, err := os.Stat(outputPath); err == nil && info.Size() > 0 {
 		return outputPath, nil
 	}
+
+	// FFmpeg writes to a temporary name; only a finished file gets the cached
+	// name, so a half-written file is never served.
+	partPath := outputPath + ".part"
 
 	// Use absolute stream index (-map 0:N) — consistent with how AudioTrack and
 	// Subtitle rows are populated by the scanner (absolute FFprobe stream index).
@@ -41,15 +57,20 @@ func ExtractSubtitle(videoPath string, streamIndex int, outputDir string) (strin
 		"-i", videoPath,
 		"-map", fmt.Sprintf("0:%d", streamIndex),
 		"-c:s", "webvtt",
+		"-f", "webvtt",
 		"-y",
-		outputPath,
+		partPath,
 	)
 	cmd.Stderr = os.Stderr
 
 	if err := cmd.Run(); err != nil {
 		// Remove any partial file so a retry can succeed.
-		os.Remove(outputPath)
+		os.Remove(partPath)
 		return "", fmt.Errorf("extracting subtitle stream %d from %q: %w", streamIndex, videoPath, err)
+	}
+	if err := os.Rename(partPath, outputPath); err != nil {
+		os.Remove(partPath)
+		return "", fmt.Errorf("saving extracted subtitle: %w", err)
 	}
 
 	return outputPath, nil
