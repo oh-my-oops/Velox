@@ -162,7 +162,10 @@ private fun LoginScreenContent(
         modifier = Modifier
             .fillMaxSize()
             .background(NetflixBlack)
-            .systemBarsPadding(),
+            .systemBarsPadding()
+            // Edge-to-edge: the window no longer resizes for the keyboard, so make
+            // room for it here or it covers the fields.
+            .imePadding(),
     ) {
         // Back button - only shown on CREDENTIALS step
         if (currentStep == LoginStep.CREDENTIALS) {
