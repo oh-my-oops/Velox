@@ -80,20 +80,17 @@ func (s *Scheduler) Register(name string, defaultInterval time.Duration, fn func
 		NextRun:  nextRun,
 	}
 
-	// Upsert initial/current state back to DB ensuring it gets tracked
-	go func() {
-		ctx2, cancel2 := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel2()
-		var lst *time.Time
-		if !lastRun.IsZero() {
-			lst = &lastRun
-		}
-		_ = s.repo.Upsert(ctx2, &repository.ScheduledTask{
-			Name:            name,
-			LastRun:         lst,
-			IntervalSeconds: int(interval.Seconds()),
-		})
-	}()
+	// Upsert initial/current state back to DB ensuring it gets tracked. Done
+	// before returning, or it could overwrite an interval the user sets next.
+	var lst *time.Time
+	if !lastRun.IsZero() {
+		lst = &lastRun
+	}
+	_ = s.repo.Upsert(ctx, &repository.ScheduledTask{
+		Name:            name,
+		LastRun:         lst,
+		IntervalSeconds: int(interval.Seconds()),
+	})
 }
 
 // Start begins the scheduler loop, checking every minute for tasks that need to run.

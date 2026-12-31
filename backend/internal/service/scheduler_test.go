@@ -19,6 +19,8 @@ func setupSchedulerTestDB(t *testing.T) *sql.DB {
 	if err != nil {
 		t.Fatalf("open db: %v", err)
 	}
+	// Each connection to :memory: is its own empty database.
+	db.SetMaxOpenConns(1)
 
 	schema := `
 	CREATE TABLE scheduled_tasks (
