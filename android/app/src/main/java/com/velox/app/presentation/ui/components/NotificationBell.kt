@@ -16,10 +16,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -81,6 +84,7 @@ fun NotificationBell(
         }
         if (unreadCount > 0) {
             val countText = if (unreadCount > 9) "9+" else unreadCount.toString()
+            val badgeTextSize = with(LocalDensity.current) { 11.dp.toSp() }
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -97,10 +101,21 @@ fun NotificationBell(
                 Text(
                     text = countText,
                     color = NetflixWhite,
-                    fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(horizontal = 4.dp).offset(y = (-0.5).dp)
+                    // Centred on the glyphs, without the font's top padding, and
+                    // sized in dp: a large system font size would push the number
+                    // off centre or out of the circle.
+                    style = TextStyle(
+                        fontSize = badgeTextSize,
+                        lineHeight = badgeTextSize,
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        lineHeightStyle = LineHeightStyle(
+                            alignment = LineHeightStyle.Alignment.Center,
+                            trim = LineHeightStyle.Trim.Both,
+                        ),
+                    ),
+                    modifier = Modifier.padding(horizontal = 4.dp)
                 )
             }
         }
