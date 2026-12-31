@@ -166,6 +166,30 @@ func subtitleTitle(langCode, provider string) string {
 	return fmt.Sprintf("%s (%s)", name, provider)
 }
 
+// buildOpenSubsSearchParams builds the OpenSubtitles query. OpenSubtitles ANDs
+// every filter, so a file name that matches no release name (e.g. a cloud
+// file called "T3MN4BZRMKOGWZXH") would hide all results the ids find; the
+// file name is only sent when there is no id to search by.
+func buildOpenSubsSearchParams(media *model.Media, lang, query string, manual bool) opensubs.SearchParams {
+	params := opensubs.SearchParams{Query: query, Language: lang}
+	if manual {
+		return params
+	}
+	if media.ImdbID != nil && *media.ImdbID != "" {
+		params.ImdbID = *media.ImdbID
+	}
+	if media.TmdbID != nil && *media.TmdbID > 0 {
+		params.TmdbID = int(*media.TmdbID)
+	}
+	if year := extractYear(media.ReleaseDate); year > 0 {
+		params.Year = year
+	}
+	if params.ImdbID != "" || params.TmdbID > 0 {
+		params.Query = ""
+	}
+	return params
+}
+
 func buildSubdlSearchParams(
 	media *model.Media,
 	epInfo *episodeInfo,

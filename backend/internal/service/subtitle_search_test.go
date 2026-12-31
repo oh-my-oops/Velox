@@ -109,3 +109,32 @@ func TestBuildSubdlSearchParamsUsesFileNameWithoutCanonicalIDs(t *testing.T) {
 		t.Fatalf("expected filename fallback without canonical IDs, got %+v", params)
 	}
 }
+
+func TestBuildOpenSubsSearchParams(t *testing.T) {
+	imdb := "tt1375666"
+	tmdb := int64(27205)
+	withIDs := &model.Media{Title: "Inception", ReleaseDate: "2010-07-15", ImdbID: &imdb, TmdbID: &tmdb}
+	noIDs := &model.Media{Title: "Inception", ReleaseDate: "2010-07-15"}
+
+	tests := []struct {
+		name      string
+		media     *model.Media
+		manual    bool
+		wantQuery string
+		wantTmdb  int
+		wantYear  int
+	}{
+		{"ids drop the file name", withIDs, false, "", 27205, 2010},
+		{"no ids keep the file name", noIDs, false, "T3MN4BZRMKOGWZXH", 0, 2010},
+		{"manual query ignores ids", withIDs, true, "T3MN4BZRMKOGWZXH", 0, 0},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := buildOpenSubsSearchParams(tt.media, "vi", "T3MN4BZRMKOGWZXH", tt.manual)
+			if got.Query != tt.wantQuery || got.TmdbID != tt.wantTmdb || got.Year != tt.wantYear || got.Language != "vi" {
+				t.Fatalf("buildOpenSubsSearchParams(...) = %+v, want query %q tmdb %d year %d", got, tt.wantQuery, tt.wantTmdb, tt.wantYear)
+			}
+		})
+	}
+}

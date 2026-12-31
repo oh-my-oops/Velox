@@ -14,7 +14,6 @@ import (
 	"github.com/oh-my-oops/velox/internal/model"
 	"github.com/oh-my-oops/velox/internal/repository"
 	"github.com/oh-my-oops/velox/pkg/bsplayer"
-	"github.com/oh-my-oops/velox/pkg/opensubs"
 	"github.com/oh-my-oops/velox/pkg/opensubslegacy"
 	"github.com/oh-my-oops/velox/pkg/podnapisi"
 	"github.com/oh-my-oops/velox/pkg/subprovider"
@@ -156,19 +155,14 @@ func (s *SubtitleSearchService) Search(ctx context.Context, mediaID int64, lang,
 	osClient, osErr := s.buildOpenSubsClient(ctx)
 	if osErr == nil && osClient != nil {
 		// REST v2 (user has configured API key + credentials)
-		osParams := opensubs.SearchParams{Query: query, Language: lang}
-		if !manual {
-			if media.ImdbID != nil && *media.ImdbID != "" {
-				osParams.ImdbID = *media.ImdbID
-			}
-			if media.TmdbID != nil && *media.TmdbID > 0 {
-				osParams.TmdbID = int(*media.TmdbID)
-			}
-			if year := extractYear(media.ReleaseDate); year > 0 {
-				osParams.Year = year
-			}
-		}
+		osParams := buildOpenSubsSearchParams(media, lang, query, manual)
 		osResults, searchErr := osClient.Search(ctx, osParams)
+		// The id-only search found nothing: retry with the file name as well,
+		// which is how every search was sent before ids took over.
+		if searchErr == nil && len(osResults) == 0 && osParams.Query == "" && query != "" {
+			osParams.Query = query
+			osResults, searchErr = osClient.Search(ctx, osParams)
+		}
 		if searchErr != nil {
 			log.Printf("opensubtitles v2 search error: %v", searchErr)
 		} else {
